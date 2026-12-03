@@ -16,7 +16,8 @@ const path = require('path');
 const os = require('os');
 
 const HUBCFG = 'starry.hubcfg', REPORT_REQ = 'starry.report.request', REPORT = 'starry.report';
-const USAGE_REQ = 'starry.usage.request', USAGE = 'starry.usage';   // 手机自己存的使用记录（电脑没开那几天也能补）
+const USAGE_REQ = 'starry.usage.request', USAGE = 'starry.usage';
+const CTL_REQ = 'starry.ctl.request', CTL = 'starry.ctl';   // 星链控制：让手机读屏幕 / 点 / 输入（手机上的无障碍服务执行）   // 手机自己存的使用记录（电脑没开那几天也能补）
 const CHAT = 'starry.chat', ACK = 'starry.ack', SHARE = 'kdeconnect.share.request', FIND = 'kdeconnect.findmyphone.request', BATTERY = 'kdeconnect.battery';
 // 通知同步（手机通知显示在电脑上，能回复 / 划掉）+ 电脑命令（手机上点一下让电脑执行）：都是 KDE Connect 的标准包
 const NOTIF = 'kdeconnect.notification', NREPLY = 'kdeconnect.notification.reply', NREQ = 'kdeconnect.notification.request',
@@ -100,6 +101,10 @@ class StarlinkAdapter extends Adapter {
   // ---------- 收包 ----------
   async onPacket(d, p) {
     const b = p.body || {};
+    if (p.type === CTL) {
+      const w = this.waiting['c' + (p.body || {}).rid]; if (w) { delete this.waiting['c' + p.body.rid]; w(p.body); }
+      return;
+    }
     if (p.type === USAGE) {
       const w = this.waiting['u' + (p.body || {}).rid]; if (w) { delete this.waiting['u' + p.body.rid]; w(p.body); }
       return;
@@ -254,6 +259,19 @@ class StarlinkAdapter extends Adapter {
     const rid = Math.random().toString(36).slice(2), k = 'u' + rid;
     const got = new Promise(res => { this.waiting[k] = res; setTimeout(() => { if (this.waiting[k]) { delete this.waiting[k]; res(null); } }, timeoutMs); });
     if (!this.sl.send(d, packet(USAGE_REQ, { rid, since }))) { delete this.waiting[k]; return null; }
+    return got;
+  }
+
+  /** 星链控制：能走星链吗（已配对、在线、手机支持） */
+  linkOnline(hubId) { const d = this.sl.devices.get((this.hubMap || {})[hubId]); return !!(d && d.pair === 'paired' && this.sl.connected(d)); }
+  ctlReady(hubId) { const d = this.sl.devices.get((this.hubMap || {})[hubId]); return !!(d && d.pair === 'paired' && this.sl.connected(d) && this.sl.supports(d, CTL_REQ)); }
+  /** 经星链让手机做一个控制操作 → { ok, result } / { ok:false, error }；走不通返回 null */
+  async ctl(hubId, op, args, timeoutMs = 15000) {
+    const d = this.sl.devices.get((this.hubMap || {})[hubId]);
+    if (!this.ctlReady(hubId)) return null;
+    const rid = Math.random().toString(36).slice(2), k = 'c' + rid;
+    const got = new Promise(res => { this.waiting[k] = res; setTimeout(() => { if (this.waiting[k]) { delete this.waiting[k]; res(null); } }, timeoutMs); });
+    if (!this.sl.send(d, packet(CTL_REQ, { rid, op, args: args || {} }))) { delete this.waiting[k]; return null; }
     return got;
   }
 
