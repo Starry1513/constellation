@@ -576,6 +576,8 @@ const server = http.createServer(async (req, res) => {
       try {
         const sl = u.searchParams.get('sl');   // 星链页：走群星链接发
         if (sl) return json(res, 200, { ok: true, via: 'starlink', result: await hub.action('starlink', 'sendFile', { id: sl, file }) });
+        const ls = u.searchParams.get('ls');   // LocalSend 设备
+        if (ls) return json(res, 200, { ok: true, via: 'localsend', result: await hub.action('localsend', 'sendFile', { fp: ls, file }) });
         json(res, 200, Object.assign({ ok: true }, await deliverFile(device, file)));
       }
       catch (e) { json(res, 400, { ok: false, error: e.message }); }

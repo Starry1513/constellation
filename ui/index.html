@@ -411,6 +411,9 @@ main select option{background:#141632;color:var(--text)}
       <div class="glass card"><div class="h">手机通知<span class="grow"></span><span id="slncount" class="muted"></span><button class="btn" onclick="act('starlink','notifClear')">清空</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会出现在这里，能直接回复（微信、短信这类带「回复」的）或者划掉。手机上要给「群星」打开通知使用权。</div>
         <div id="slnotifs"></div></div>
+      <div class="glass card" id="lscard"><div class="h">LocalSend<span class="grow"></span><span id="lsme" class="muted"></span><button class="btn" onclick="act('localsend','scan')">找设备</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">装了 LocalSend 的手机、电脑（同一个 Wi-Fi）能直接把文件和文字发给群星，存到 下载\群星；群星也能发过去。第一次发来要在这里点「接收」。</div>
+        <div id="lspend"></div><div id="lspeers"></div><div id="lsrecent"></div></div>
       <div class="glass card"><div class="h">电脑命令<span class="grow"></span><button class="btn" onclick="slCmdAdd()">＋ 加一条</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的群星链接里点一下，就让这台电脑执行。starry:mirror = 投屏那台手机，starry:panel = 打开群星面板，starry:mute = 静音；其它的按命令行执行。</div>
         <div id="slcmds"></div>
@@ -769,7 +772,7 @@ function render(){
   devs.sort((a,b)=>(b.self-a.self)||((ord[a.type]??9)-(ord[b.type]??9))||(a.discovered-b.discovered));
   drawMap(devs);
   $('#devs').innerHTML=devs.filter(d=>!(d.discovered&&!seen(d)&&!d.kde)).map(devCard).join('');
-  drawUsage(devs); drawConsole(devs); drawCaption(); drawStudy(); try{drawWadb();}catch(e){} drawSum(); drawVocab(); drawMemory(); try{drawStarlink();}catch(e){}
+  drawUsage(devs); drawConsole(devs); drawCaption(); drawStudy(); try{drawWadb();}catch(e){} drawSum(); drawVocab(); drawMemory(); try{drawStarlink();}catch(e){} try{drawLocalSend();}catch(e){}
   const ts=(S.adapters.tailscale||{});
   $('#netname').textContent=ts.note&&ts.note.tailnet?ts.note.tailnet:'';
   $('#upd').textContent=new Date(S.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -1074,6 +1077,24 @@ let slDev; function slPick(id){ slDev=id; const f=document.createElement('input'
   f.onchange=async()=>{ for(const x of f.files){ toast('正在发送 '+x.name+'…');
     const r=await fetch(`/api/upload?sl=${encodeURIComponent(slDev)}&name=${encodeURIComponent(x.name)}`,{method:'POST',headers:{'X-Starry':'1'},body:x}).then(r=>r.json()).catch(e=>({ok:false,error:e.message}));
     r.ok?toast(x.name+'：'+r.result):toast(r.error,true); } }; f.click(); }
+function drawLocalSend(){
+  const n=((S.adapters||{}).localsend||{}).note, card=$('#lscard'); if(!card) return;
+  if(!n){ card.style.display='none'; return; } card.style.display='';
+  $('#lsme').textContent=n.err?n.err:(n.alias+' · 端口 '+n.port);
+  const sz=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+  $('#lspend').innerHTML=(n.pending||[]).map(p=>`<div class="wdd" style="border-color:var(--acc)"><div class="w1"><b>${esc(p.alias)}</b><span class="wdbadge">${esc(p.ip)}</span></div>
+    <div class="w2">${p.text!=null?'想发来文字：'+esc(String(p.text).slice(0,120)):'想发来 '+p.files.map(f=>esc(f.name)+'（'+sz(f.size)+'）').slice(0,4).join('、')+(p.files.length>4?' 等 '+p.files.length+' 个':'')}</div>
+    <div class="w3"><button class="btn pri" onclick="act('localsend','answer',null,{id:'${p.id}',ans:'once'})">接收</button><button class="btn" onclick="act('localsend','answer',null,{id:'${p.id}',ans:'always'})">总是接收它的</button><button class="btn" onclick="act('localsend','answer',null,{id:'${p.id}',ans:'no'})">拒收</button></div></div>`).join('')
+    +(n.receiving?`<div class="muted" style="font-size:12px;margin:6px 0">正在接收 ${esc(n.receiving.from)}：${n.receiving.files.map(f=>esc(f.name)+' '+Math.round(100*f.got/Math.max(1,f.size))+'%').join('、')}</div>`:'');
+  $('#lspeers').innerHTML=(n.peers||[]).length?n.peers.map(p=>`<div class="wdd"><div class="w1"><b>${esc(p.alias)}</b><span class="wdbadge">${esc(p.model||p.type||'')}</span>${p.trusted?'<span class="wdbadge">自动接收</span>':''}</div>
+    <div class="w3"><button class="btn" onclick="lsPick('${esc(p.fp)}')">发文件</button><button class="btn" onclick="lsText('${esc(p.fp)}')">发文字</button>${p.trusted?`<button class="btn" onclick="act('localsend','untrust',null,{fp:'${esc(p.fp)}'})">取消自动接收</button>`:''}</div></div>`).join(''):'<div class="muted" style="font-size:12px">还没发现设备：对方打开 LocalSend 的「接收」页，再点「找设备」</div>';
+  $('#lsrecent').innerHTML=(n.recent||[]).length?'<div class="muted" style="font-size:12px;margin-top:8px">最近收到</div>'+n.recent.slice(0,6).map(r=>`<div style="font-size:12.5px;padding:3px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${new Date(r.at).toTimeString().slice(0,5)} · ${esc(r.from)} · ${r.text!=null?'文字：'+esc(r.text.slice(0,80)):esc(r.name)+'（'+sz(r.size||0)+'）'}</div>`).join(''):'';
+}
+function lsPick(fp){ const f=document.createElement('input'); f.type='file'; f.multiple=true;
+  f.onchange=async()=>{ for(const x of f.files){ toast('正在发送 '+x.name+'…');
+    const r=await fetch(`/api/upload?ls=${encodeURIComponent(fp)}&name=${encodeURIComponent(x.name)}`,{method:'POST',headers:{'X-Starry':'1'},body:x}).then(r=>r.json()).catch(e=>({ok:false,error:e.message}));
+    r.ok?toast(x.name+'：'+r.result):toast(r.error,true); } }; f.click(); }
+function lsText(fp){ const t=prompt('发给对方的文字'); if(t) act('localsend','sendText',null,{fp,text:t}); }
 function slFold(on){ const c=$('#slchatcard'); if(!c) return; const f=on==null?!c.classList.contains('folded'):!!on; c.classList.toggle('folded',f); try{ localStorage.setItem('slChatFold',f?'1':'') }catch(e){} if(!f){ const b=$('#slchat'); b.scrollTop=b.scrollHeight; } }
 try{ if(localStorage.getItem('slChatFold')) slFold(true); }catch(e){}
 $('#slform').onsubmit=e=>{ e.preventDefault(); const v=$('#slmsg').value.trim(); if(!v) return; $('#slmsg').value=''; act('starlink','chat',null,{text:v}); };
