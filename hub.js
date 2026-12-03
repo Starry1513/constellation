@@ -322,7 +322,7 @@ const UI = path.join(ROOT, 'ui');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 
-const server = http.createServer(async (req, res) => {
+const handler = async (req, res) => {
   // 英语标记收件箱（油猴脚本 / 实时字幕）：带口令，局域网和 tailnet 都能交
   if (req.url.startsWith('/api/marks') || req.url.startsWith('/marks/')) {
     const port = (cfg.http && cfg.http.port) || 8787;
@@ -593,7 +593,8 @@ const server = http.createServer(async (req, res) => {
     return fs.createReadStream(f).pipe(res);
   }
   res.writeHead(404); res.end('not found');
-});
+};
+const server = http.createServer(handler);
 
 (async () => {
   await hub.loadAdapters();
@@ -601,6 +602,17 @@ const server = http.createServer(async (req, res) => {
   const port = (cfg.http && cfg.http.port) || 8787;
   server.on('error', e => { log('[hub] 端口', port, '启动失败：', e.message); process.exit(1); });
   server.listen(port, host, () => log(`[hub] 已启动 → http://127.0.0.1:${port}  （tailnet 里用 http://<电脑的 100.x>:${port}）`));
+  // HTTPS：同一套处理，证书用星链那张（自签名，第一次打开浏览器会提示「不安全」，点继续即可；之后在局域网里传口令就是加密的）
+  const sport = (cfg.https && cfg.https.port) || 8788;
+  if (!(cfg.https && cfg.https.enabled === false)) {
+    try {
+      const id = require('./lib/starlink/cert').loadOrCreate(path.join(ROOT, 'data', 'starlink', 'id'), os.hostname(), 'laptop');
+      const fp = require('crypto').createHash('sha256').update(id.certDer).digest('hex').replace(/(..)(?!$)/g, '$1:').toUpperCase();
+      const hs = require('https').createServer({ key: id.keyPem, cert: id.certPem }, handler);
+      hs.on('error', e => log('[hub] HTTPS 端口', sport, '启动失败：', e.message));
+      hs.listen(sport, host, () => log(`[hub] HTTPS → https://127.0.0.1:${sport}  证书指纹 SHA-256 ${fp.slice(0, 23)}…`));
+    } catch (e) { log('[hub] HTTPS 没开：', e.message); }
+  }
   const tick = async () => {
     try { await hub.poll(); } catch (e) { log('[hub] poll 出错:', e.message); }
     setTimeout(tick, (cfg.poll && cfg.poll.intervalMs) || 10000);

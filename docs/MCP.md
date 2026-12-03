@@ -2,7 +2,7 @@
 
 让 Claude（桌面版 / Claude Code）直接操作群星：看设备、跑 adb、截屏、调任何群星动作、看学习统计和手机通知。
 
-- 地址：`http://127.0.0.1:8787/mcp`（tailnet 里换成电脑的 100.x 地址）
+- 地址：`http://127.0.0.1:8787/mcp`（tailnet 里换成电脑的 100.x 地址；加密版 `https://…:8788/mcp`，自签名证书）
 - 口令：`config.json` 里的 `beacon.secret`，放在请求头 `Authorization: Bearer <口令>`
 
 ## Claude 桌面版（stdio）
