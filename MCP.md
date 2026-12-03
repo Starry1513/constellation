@@ -1,13 +1,23 @@
 # 群星 MCP 服务器
 
-让 Claude（桌面版 / Claude Code）直接操作群星：看设备、跑 adb、截屏、调任何群星动作、看学习统计和手机通知。
+让各类支持 MCP 的 AI（Antigravity、Claude 桌面版、Claude Code、Codex CLI、Cursor、Gemini CLI、手机端 Eta 等）直接操作群星：看设备、读屏幕控件、按文字点击/输入、截屏、跑 adb、调任何群星动作、看学习统计和手机通知。
 
 - 地址：`http://127.0.0.1:8787/mcp`（tailnet 里换成电脑的 100.x 地址；加密版 `https://…:8788/mcp`，自签名证书）
 - 口令：`config.json` 里的 `beacon.secret`，放在请求头 `Authorization: Bearer <口令>`
+- 本机 Stdio 桥接（推荐，自动读 `config.json` 里的口令，无需把口令写进外部配置文件）：`node D:\android\constellation\lib\mcp-stdio.js`
 
-## Claude 桌面版（stdio）
+## 各客户端怎么接
 
-编辑 `%APPDATA%\Claude\claude_desktop_config.json`：
+| 客户端 | 配置文件 / 命令 |
+|---|---|
+| **Antigravity** | `~/.gemini/config/mcp_config.json` 的 `mcpServers.starry` 配置 `node D:\android\constellation\lib\mcp-stdio.js` |
+| **Claude 桌面版** | `%APPDATA%\Claude\claude_desktop_config.json` 的 `mcpServers.starry` 配置 `node D:\android\constellation\lib\mcp-stdio.js` |
+| **Claude Code CLI** | `claude mcp add --scope user starry -- node D:\android\constellation\lib\mcp-stdio.js`（或 `--transport http` 加 Bearer 头） |
+| **Codex CLI** | `codex mcp add starry -- node D:\android\constellation\lib\mcp-stdio.js` |
+| **Cursor / Gemini CLI** | 添加 Stdio 服务 `node D:\android\constellation\lib\mcp-stdio.js`，或 HTTP 服务 `http://127.0.0.1:8787/mcp` |
+| **手机上的 Eta** | MCP 设置填 `http://<电脑 Tailscale IP>:8787/mcp`，请求头 `Authorization: Bearer <群星口令>` |
+
+### JSON 配置示例（Antigravity / Claude 桌面版 / Cursor 通用）
 
 ```json
 {
@@ -15,14 +25,6 @@
     "starry": { "command": "node", "args": ["D:\\android\\constellation\\lib\\mcp-stdio.js"] }
   }
 }
-```
-
-桥接脚本会自己从 config.json 读口令，不用写进去。
-
-## Claude Code（HTTP）
-
-```
-claude mcp add --transport http starry http://127.0.0.1:8787/mcp --header "Authorization: Bearer <口令>"
 ```
 
 ## 工具
