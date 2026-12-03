@@ -1,0 +1,9 @@
+# Tailscale 后台常驻 —— 配置（改完在 KernelSU 里点一次「操作」或重启生效）
+# MODE=userspace : 不建网卡，零冲突。别的设备 → 平板 全通（adb/KDE Connect/Play Trigger 都能连）；
+#                  平板上的 App 要访问 tailnet 需走 SOCKS5 127.0.0.1:1055 或 HTTP 127.0.0.1:1056。
+# MODE=tun       : 建真正的 tailscale0 网卡，平板 App 也能直接访问 100.x；只接管 100.64.0.0/10，
+#                  其余流量照常走你的 VPN/Wi-Fi。
+MODE=tun
+TS_HOSTNAME=oneplus-pad
+# 电脑经 Tailscale 连平板 adb 的端口（只对 tailscale0 开放）；留空 = 关闭
+ADB_TCP=5555

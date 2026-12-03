@@ -1,0 +1,174 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>群星学习</title>
+<link rel="icon" href="/icons/starry.ico" sizes="any"><link rel="icon" type="image/png" href="/icons/starry_512.png">
+<style>
+:root{--bg:#0d1020;--card:#161a30;--line:#2a3050;--tx:#e8ebf7;--mu:#8f97b8;--acc:#ffd98a;--st:#7ee8b0;--sl:#ff8a8a;--ne:#5d6588}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1d2450,transparent),var(--bg);color:var(--tx);font:14.5px/1.55 system-ui,"Microsoft YaHei",sans-serif;min-height:100vh}
+header{display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:rgba(13,16,32,.92);backdrop-filter:blur(8px);z-index:5}
+h1{font-size:16px;font-weight:500;margin:0}.sp{flex:1}
+nav button{margin-right:4px}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px 11px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button.on{border-color:var(--acc);color:var(--acc)}
+input,textarea{background:#0f1226}
+main{max-width:980px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.h{display:flex;align-items:center;gap:8px;font-weight:500;margin-bottom:8px}.mu{color:var(--mu)}.sm{font-size:12.5px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.tile{background:#0f1226;border-radius:10px;padding:8px 12px}.tile b{display:block;font-size:22px;font-weight:500}
+.st{color:var(--st)}.sl{color:var(--sl)}.ne{color:var(--mu)}
+.chart{display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid var(--line);padding-top:6px}
+.col{flex:1;display:flex;flex-direction:column-reverse;height:100%;cursor:default;position:relative}.col i{display:block;width:100%}
+.col:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#000c;padding:2px 6px;border-radius:6px;font-size:11px;white-space:nowrap}
+.axis{display:flex;gap:3px;font-size:10.5px;color:var(--mu)}.axis span{flex:1;text-align:center}
+.wk .col{cursor:pointer}
+.bar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:#0f1226;margin:5px 0}.bar i{display:block}
+.row{display:flex;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid #20253f}.row:last-child{border:0}.row .g{flex:1;min-width:0}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.chip{font-size:11.5px;border-radius:6px;padding:0 6px;border:1px solid var(--line)}
+.ttl{color:var(--mu);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl{max-height:420px;overflow:auto}
+.mini{display:flex;height:18px;gap:1px;margin:6px 0}.mini i{flex:1;display:flex;flex-direction:column-reverse}.mini b{display:block}
+details summary{cursor:pointer;color:var(--mu);margin-top:6px}
+.it{display:flex;gap:6px;align-items:center;margin:5px 0}.it input[type=text]{flex:1}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000d;padding:6px 14px;border-radius:10px;display:none;z-index:9}
+table{width:100%;border-collapse:collapse}td{padding:4px 6px;border-bottom:1px solid #20253f;vertical-align:top}
+@media(max-width:640px){.tiles{grid-template-columns:repeat(2,1fr)}}
+
+/* 嵌在群星「统计」格里：去掉自己的标题栏和背景，透明叠在群星背景上 */
+html.embed body{background:transparent;min-height:0}
+html.embed header{display:none}
+html.embed main{padding:0 0 8px;max-width:none}
+html.embed .card{background:rgba(12,13,30,.5);backdrop-filter:blur(14px)}
+
+/* 防溢出：按钮不折字，标题行可以换行，日期标签自适应 */
+button{white-space:nowrap}
+.card>.h{flex-wrap:wrap;row-gap:6px}
+.dlabel{flex:1 1 auto;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg{display:inline-flex;gap:4px;flex:none}
+.row .g{overflow:hidden}
+.ttl,.row .g{overflow-wrap:anywhere}
+main{overflow-x:hidden}
+</style></head><body>
+<header><h1>群星学习</h1><nav id="nav"><button data-t="stats">统计</button><button data-t="plan">计划 / 复盘</button><button data-t="list">UP 主名单</button><button data-t="set">设置</button></nav><span class="sp"></span><a href="/" class="mu sm">← 回群星</a></header>
+<main id="main"></main><div id="msg"></div>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const act=(action,args)=>fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({adapter:'study',action,args:args||{}})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error);return r.result});
+const toast=t=>{const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(m._t);m._t=setTimeout(()=>m.style.display='none',2600)};
+const hm=m=>{m=Math.round(m||0);return m<60?m+'分':Math.floor(m/60)+'时'+(m%60?m%60+'分':'')};
+const tm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const C={study:'var(--st)',slack:'var(--sl)',neutral:'var(--ne)'}, CN={study:'学习',slack:'摸鱼',neutral:'其他'};
+const addD=(d,n)=>{const [y,m,dd]=d.split('-').map(Number);const x=new Date(y,m-1,dd+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const wd=d=>'日一二三四五六'[new Date(d+'T00:00').getDay()];
+const EMBED=/[?&]embed=1/.test(location.search); if(EMBED) document.documentElement.classList.add('embed');
+let tab=(location.hash.slice(1)||'stats').replace('review','plan'), S={date:null,range:'day'}, P={date:null};
+function go(t){tab=t;history.replaceState(null,'','#'+t);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));draw()}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+async function draw(){ try{ await ({stats:drawStats,plan:drawPlan,list:drawList,set:drawSet}[tab]||drawStats)() }catch(e){ $('#main').innerHTML=`<div class="card">出错了：${esc(e.message)}</div>` } }
+const stack=(x,max,title)=>`<div class="col" data-t="${esc(title)}">${['study','slack','neutral'].map(k=>`<i style="height:${max?x[k]/max*100:0}%;background:${C[k]}"></i>`).join('')}</div>`;
+const bar3=(o,T)=>`<div class="bar">${['study','slack','neutral'].map(k=>`<i style="width:${T?o[k]/T*100:0}%;background:${C[k]}"></i>`).join('')}</div>`;
+
+// ---------- 统计 ----------
+async function drawStats(){
+  const d=await act('stats',{date:S.date,range:S.range}); S.date=d.date||S.date; const today=d.today, sub=Object.fromEntries(d.subjects.map(s=>[s.id,s]));
+  const head=`<div class="card"><div class="h"><span class="seg"><button class="${S.range==='day'?'on':''}" onclick="S.range='day';draw()">按天</button><button class="${S.range==='week'?'on':''}" onclick="S.range='week';draw()">按周</button></span>
+    <button onclick="S.date=addD(S.date,${S.range==='week'?-7:-1});draw()">‹</button><b class="dlabel">${S.range==='week'?`${d.from.slice(5)} – ${d.to.slice(5)}`:`${d.date.slice(5)} 周${wd(d.date)}${d.date===today?'（今天）':''}`}</b>
+    <button onclick="S.date=addD(S.date,${S.range==='week'?7:1});draw()" ${(S.range==='week'?d.to>=today:d.date>=today)?'disabled':''}>›</button><button onclick="S.date=null;draw()">今天</button></div></div>`;
+  if(S.range==='week') return drawWeek(d,head,sub);
+  // 离开电脑回来、还没说这段在干啥的
+  const AW=(d.awayAsk||[]).slice().reverse(), sopt=d.subjects.filter(s=>!s.hidden).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  const awayCard=AW.length?`<div class="card"><div class="h">离开电脑的时间，在干啥？<span class="sp"></span><span class="mu sm">不选就按「没碰设备不算」</span></div>${AW.map(a=>`<div class="row"><span class="g"><b>${tm(a.f)}–${tm(a.t)}</b> <span class="mu sm">${hm((a.t-a.f)/60000)}</span></span><select id="aw_${a.id}">${sopt}</select><button onclick="awayAns('${a.id}','study')">学习</button><button onclick="awayAns('${a.id}','rest')">休息</button><button onclick="awayAns('${a.id}','skip')">不算</button></div>`).join('')}</div>`:'';
+  const T=d.tot, all=T.study+T.slack+T.neutral, timerSum=Object.values(d.timer).reduce((a,b)=>a+b,0), max=Math.max(30,...d.hours.map(h=>h.study+h.slack+h.neutral));
+  const j=d.journal, jp=j.planAt?`${j.items.filter(x=>x.done).length}/${j.items.length}${j.reviewAt?' · 已复盘':''}`:'没写';
+  let h=head+awayCard+`<div class="card"><div class="tiles"><div class="tile"><span class="mu sm">学习</span><b class="st">${hm(T.study)}</b></div><div class="tile"><span class="mu sm">摸鱼</span><b class="sl">${hm(T.slack)}</b></div><div class="tile"><span class="mu sm">其他</span><b class="ne">${hm(T.neutral)}</b></div><div class="tile"><span class="mu sm">计划</span><b>${jp}</b></div></div>
+   <div class="h" style="margin-top:12px">每小时<span class="sp"></span><span class="mu sm">几台设备合起来：同一时间有设备在摸鱼就算摸鱼</span></div>
+   <div class="chart">${d.hours.map((x,i)=>stack(x,max,`${i}点 · 学 ${hm(x.study)} 鱼 ${hm(x.slack)} 其他 ${hm(x.neutral)}`)).join('')}</div><div class="axis">${d.hours.map((_,i)=>`<span>${i%3?'':i}</span>`).join('')}</div></div>`;
+  const sids=[...new Set([...Object.keys(d.subj),...Object.keys(d.timer)])];
+  h+=`<div class="card"><div class="h">科目<span class="sp"></span><span class="mu sm">计时 = 学习计时记下的；自动 = 按设备活动算的</span></div>${sids.length?sids.map(id=>{const s=sub[id]||{name:'?',color:'#888'};return `<div class="row"><span class="dot" style="background:${s.color}"></span><span class="g">${esc(s.name)}</span><span class="mu sm">计时 ${hm(d.timer[id]||0)}　自动 ${hm(d.subj[id]||0)}</span></div>`}).join(''):'<div class="mu">这天还没有学习记录</div>'}${timerSum?`<div class="mu sm" style="margin-top:4px">计时合计 ${hm(timerSum)}</div>`:''}</div>`;
+  if(!d.devs.length) h+=`<div class="card mu">这天还没有设备活动记录（从这一版开始记）。</div>`;
+  for(const v of d.devs){ const tot=v.study+v.slack+v.neutral, mx=Math.max(1,...v.hours.map(x=>x.study+x.slack+x.neutral));
+    h+=`<div class="card"><div class="h">${esc(v.name)}<span class="sp"></span><span class="sm"><span class="st">学 ${hm(v.study)}</span>　<span class="sl">鱼 ${hm(v.slack)}</span>　<span class="ne">其他 ${hm(v.neutral)}</span></span></div>${bar3(v,tot)}
+    <div class="mini">${v.hours.map(x=>`<i title="">${['study','slack','neutral'].map(k=>`<b style="height:${x[k]/mx*100}%;background:${C[k]}"></b>`).join('')}</i>`).join('')}</div>
+    ${v.top.map(t=>`<div class="row"><span class="dot" style="background:${C[t.cat]}"></span><span class="g">${esc(t.label)} <span class="mu sm">${esc(t.cls||'')}</span>${t.titles.length?`<div class="ttl">${t.titles.map(esc).join(' · ')}</div>`:''}</span><span class="sm">${hm(t.min)}</span></div>`).join('')}
+    <details><summary>时间线（${v.segs.length} 段）</summary><div class="tl">${v.segs.slice().reverse().map(s=>`<div class="row"><span class="mu sm" style="width:92px;flex:none">${tm(s.f)}–${tm(s.t)}</span><span class="dot" style="background:${C[s.cat]}"></span><span class="g">${esc(s.label)}${s.ti?`<div class="ttl" title="${esc(s.ti)}">${esc(s.ti)}</div>`:''}${s.why?`<div class="mu sm">${esc(s.why)}</div>`:''}</span>${s.plat?`<button class="sm" onclick='judge(${JSON.stringify({plat:s.plat,creator:s.cr||'',title:s.ti||''})},"study")'>算学习</button><button class="sm" onclick='judge(${JSON.stringify({plat:s.plat,creator:s.cr||'',title:s.ti||''})},"slack")'>算摸鱼</button>`:''}</div>`).join('')}</div></details></div>`; }
+  $('#main').innerHTML=h;
+}
+async function awayAns(id,kind){ try{ toast(await act('awayAnswer',{id,kind,sid:kind==='study'?$('#aw_'+id).value:undefined})); draw() }catch(e){ toast(e.message) } }
+async function judge(o,verdict){ try{ toast(await act('judgeSeg',Object.assign(o,{verdict}))+(o.creator?'（这个 UP 主以后都这样算）':'')); draw() }catch(e){ toast(e.message) } }
+function drawWeek(d,head,sub){
+  const max=Math.max(30,...d.days.map(x=>x.tot.study+x.tot.slack+x.tot.neutral)), sum=k=>d.days.reduce((a,x)=>a+x.tot[k],0);
+  let h=head+`<div class="card"><div class="tiles"><div class="tile"><span class="mu sm">学习</span><b class="st">${hm(sum('study'))}</b></div><div class="tile"><span class="mu sm">摸鱼</span><b class="sl">${hm(sum('slack'))}</b></div><div class="tile"><span class="mu sm">其他</span><b class="ne">${hm(sum('neutral'))}</b></div><div class="tile"><span class="mu sm">计划完成</span><b>${d.days.filter(x=>x.plan).map(x=>x.plan.done+'/'+x.plan.total).join(' ')||'—'}</b></div></div>
+   <div class="chart wk" style="margin-top:12px">${d.days.map(x=>`<div class="col" data-t="${x.date.slice(5)} · 学 ${hm(x.tot.study)} 鱼 ${hm(x.tot.slack)}" onclick="S.range='day';S.date='${x.date}';draw()">${['study','slack','neutral'].map(k=>`<i style="height:${x.tot[k]/max*100}%;background:${C[k]}"></i>`).join('')}</div>`).join('')}</div>
+   <div class="axis">${d.days.map(x=>`<span>周${wd(x.date)}<br>${x.date.slice(5)}</span>`).join('')}</div><div class="mu sm">点柱子看那一天</div></div>`;
+  const sids=[...new Set([...Object.keys(d.subj),...Object.keys(d.timer)])];
+  h+=`<div class="card"><div class="h">科目</div>${sids.map(id=>{const s=sub[id]||{name:'?',color:'#888'};return `<div class="row"><span class="dot" style="background:${s.color}"></span><span class="g">${esc(s.name)}</span><span class="mu sm">计时 ${hm(d.timer[id]||0)}　自动 ${hm(d.subj[id]||0)}</span></div>`}).join('')||'<div class="mu">没有</div>'}</div>`;
+  h+=`<div class="card"><div class="h">每台设备</div>${d.devs.map(v=>{const T=v.study+v.slack+v.neutral;return `<div class="row"><span style="width:130px">${esc(v.name)}</span><span class="g">${bar3(v,T)}</span><span class="sm"><span class="st">${hm(v.study)}</span> / <span class="sl">${hm(v.slack)}</span></span></div>`}).join('')||'<div class="mu">没有</div>'}</div>`;
+  h+=`<div class="card"><div class="h">这一周最常用</div>${d.top.map(t=>`<div class="row"><span class="dot" style="background:${C[t.cat]}"></span><span class="g">${esc(t.label)} <span class="mu sm">${esc(t.dev)}</span></span><span class="sm">${hm(t.min)}</span></div>`).join('')}</div>`;
+  $('#main').innerHTML=h;
+}
+
+// ---------- 计划 / 复盘 ----------
+async function drawPlan(){
+  const r=await act('journalGet',{date:P.date}); P.date=r.j.date; const j=r.j, today=r.today, subs=r.subjects;
+  const opt=sel=>`<option value="">（不挂科目）</option>`+subs.map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${esc(s.name)}</option>`).join('');
+  const label=P.date===today?'今天':P.date===addD(today,1)?'明天':P.date.slice(5)+' 周'+wd(P.date);
+  let h=`<div class="card"><div class="h">${label}的计划<span class="sp"></span><button onclick="P.date=addD(P.date,-1);draw()">‹</button><button onclick="P.date=null;draw()">今天</button><button onclick="P.date=addD(r_today,1);draw()">明天</button><button onclick="P.date=addD(P.date,1);draw()" ${P.date>=addD(today,1)?'disabled':''}>›</button></div>`;
+  window.r_today=today;
+  const editing=!j.planAt||P.edit;
+  if(editing){
+    const its=(j.items.length?j.items:[{text:''},{text:''},{text:''}]);
+    h+=`<div class="mu sm">写 1–8 件要做的事，每件可以挂一个科目（复盘时会显示这个科目当天记了多久）</div><div id="pitems">${its.map(it=>`<div class="it"><input type="text" maxlength="80" value="${esc(it.text)}" placeholder="要做的事"><select>${opt(it.sid)}</select></div>`).join('')}</div>
+     <button onclick="addItem()">＋ 一件</button> <button class="on" onclick="savePlan()">保存计划</button>${j.planAt?` <button onclick="P.edit=false;draw()">取消</button>`:''}`;
+  } else {
+    h+=j.items.map((it,i)=>{const s=subs.find(x=>x.id===it.sid);return `<div class="it"><input type="checkbox" ${it.done?'checked':''} onchange="tog(${i},this.checked)" style="width:auto"><span style="flex:1;${it.done?'text-decoration:line-through;color:var(--mu)':''}">${esc(it.text)}</span>${s?`<span class="chip">${esc(s.name)} · 今天 ${hm(r.timer[s.id]||0)}</span>`:''}</div>${it.reason?`<div class="mu sm" style="margin-left:26px">没完成：${esc(it.reason)}</div>`:''}`}).join('')+
+      `<div style="margin-top:8px"><button onclick="P.edit=true;draw()">改计划</button></div>`;
+  }
+  h+='</div>';
+  if(j.planAt && P.date<=today){
+    h+=`<div class="card" id="review"><div class="h">复盘${j.reviewAt?' <span class="chip">已复盘 '+tm(j.reviewAt)+'（可以改）</span>':''}</div><div class="mu sm">逐条标完成 / 没完成，没完成的必须写原因</div>
+     ${j.items.map((it,i)=>`<div class="it"><span style="flex:1">${esc(it.text)}</span><select id="rv${i}" onchange="document.getElementById('rr${i}').style.display=this.value==='1'?'none':''"><option value="1" ${it.done?'selected':''}>完成</option><option value="0" ${it.done?'':'selected'}>没完成</option></select></div><input type="text" id="rr${i}" maxlength="160" placeholder="为什么没完成" value="${esc(it.reason)}" style="width:100%;${it.done?'display:none':''}">`).join('')}
+     <textarea id="rimp" rows="2" maxlength="300" placeholder="明天想改进的地方（可以不写）" style="width:100%;margin-top:8px">${esc(j.improve)}</textarea><button class="on" onclick="saveReview(${j.items.length})">提交复盘</button></div>`;
+  }
+  h+=`<div class="card"><div class="h">最近</div>${r.recent.map(x=>`<div class="row"><span style="width:110px">${x.date===addD(today,1)?'明天':x.date.slice(5)+' 周'+wd(x.date)}</span><span class="g mu sm">${x.p?`完成 ${x.p.done}/${x.p.total}${x.p.reviewed?' · 已复盘':(x.date<today?' · <b style="color:var(--acc)">没复盘</b>':'')}`:'没写计划'}</span><button onclick="P.date='${x.date}';P.edit=false;draw()">${x.p&&!x.p.reviewed&&x.date<today?'补复盘':'看'}</button></div>`).join('')}</div>`;
+  $('#main').innerHTML=h;
+  if(location.hash==='#review'){ const e=$('#review'); if(e) e.scrollIntoView(); }
+}
+function addItem(){ const box=$('#pitems'); if(box.children.length>=8) return toast('最多 8 件'); const d=document.createElement('div'); d.className='it'; d.innerHTML=box.lastElementChild.innerHTML; d.querySelector('input').value=''; box.appendChild(d); }
+async function savePlan(){ const items=[...document.querySelectorAll('#pitems .it')].map(x=>({text:x.querySelector('input').value,sid:x.querySelector('select').value||null})).filter(x=>x.text.trim()); try{ await act('plan',{date:P.date,items}); P.edit=false; toast('计划已保存'); draw() }catch(e){ toast(e.message) } }
+async function tog(i,done){ try{ await act('toggle',{date:P.date,i,done}); draw() }catch(e){ toast(e.message) } }
+async function saveReview(n){ const marks=Array.from({length:n},(_,i)=>({done:$('#rv'+i).value==='1',reason:$('#rr'+i).value})); try{ await act('review',{date:P.date,marks,improve:$('#rimp').value}); toast('复盘好啦'); draw() }catch(e){ toast(e.message) } }
+
+// ---------- UP 主名单 ----------
+async function drawList(){
+  const r=await act('watchList'); const subs=r.subjects;
+  const V={study:'学习',slack:'摸鱼',mixed:'看具体视频'};
+  let h=`<div class="card"><div class="h">UP 主名单<span class="sp"></span><span class="mu sm">每个 UP 主只判一次；不在名单里的、或者「看具体视频」的，再看标题</span></div>${r.aiErr?`<div class="sl sm">${esc(r.aiErr)}</div>`:''}${r.queue?`<div class="mu sm">AI 还有 ${r.queue} 个在排队</div>`:''}
+   <div class="it"><select id="np"><option value="bili">B站</option><option value="yt">YouTube</option><option value="xhs">小红书</option><option value="ins">Instagram</option><option value="tiktok">TikTok</option><option value="douyin">抖音</option></select><input type="text" id="nn" placeholder="UP 主名字（和平台上显示的一样）"><select id="nv"><option value="study">学习</option><option value="slack">摸鱼</option><option value="mixed">看具体视频</option></select><button onclick="addCr()">加进名单</button></div>
+   <table>${r.creators.map(c=>`<tr><td style="width:70px" class="mu sm">${esc(c.platName)}</td><td><b>${esc(c.name)}</b> <span class="chip">${c.verdict?V[c.verdict]+(c.subject?' · '+esc(c.subject):''):'待判定'}</span> <span class="mu sm">${c.by==='me'?'你定的':c.by==='capture'?'收过笔记':c.by==='ai'?'AI：'+esc(c.reason||''):''}</span>${c.titles.length?`<div class="ttl">${c.titles.map(esc).join(' · ')}</div>`:''}</td>
+     <td style="white-space:nowrap">${['study','slack','mixed'].map(v=>`<button class="sm ${c.verdict===v?'on':''}" onclick='setCr(${JSON.stringify(c.key)},"${v}")'>${V[v]}</button>`).join(' ')} <button class="sm" onclick='setCr(${JSON.stringify(c.key)},"delete")'>删</button></td></tr>`).join('')||'<tr><td class="mu">还没见过 UP 主。看视频时群星会自动记下来。</td></tr>'}</table></div>`;
+  h+=`<div class="card"><div class="h">按标题判过的视频<span class="sp"></span><span class="mu sm">最近 80 条</span></div><table>${r.titles.map(t=>`<tr><td class="sm">${esc(t.title)} <span class="mu">${esc(t.creator||'')}</span><div class="mu sm">${t.by==='me'?'你改的':'AI：'+esc(t.reason||'')}</div></td><td style="white-space:nowrap"><button class="sm ${t.verdict==='study'?'on':''}" onclick='setTi(${JSON.stringify(t.key)},"study")'>学习</button> <button class="sm ${t.verdict==='slack'?'on':''}" onclick='setTi(${JSON.stringify(t.key)},"slack")'>摸鱼</button></td></tr>`).join('')||'<tr><td class="mu">还没有</td></tr>'}</table></div>`;
+  $('#main').innerHTML=h;
+}
+async function setCr(key,verdict){ try{ toast(await act('setCreator',{key,verdict})); draw() }catch(e){ toast(e.message) } }
+async function setTi(key,verdict){ try{ toast(await act('setTitle',{key,verdict})); draw() }catch(e){ toast(e.message) } }
+async function addCr(){ const name=$('#nn').value.trim(); if(!name) return toast('写一下名字'); try{ toast(await act('setCreator',{plat:$('#np').value,name,verdict:$('#nv').value})); draw() }catch(e){ toast(e.message) } }
+
+// ---------- 设置 ----------
+async function drawSet(){
+  const [w,jg]=await Promise.all([act('watchList'),act('journalGet',{})]); const J=jg.set;
+  let h=`<div class="card"><div class="h">视频判定</div>
+   <label class="it"><input type="checkbox" style="width:auto" ${w.englishCounts?'checked':''} onchange="act('watchSet',{englishCounts:this.checked}).then(toast)"> 英文原声的视频（vlog、访谈…）也算「英语」</label>
+   <label class="it"><input type="checkbox" style="width:auto" ${w.ai?'checked':''} onchange="act('watchSet',{ai:this.checked}).then(toast)"> 新 UP 主 / 新标题交给 DeepSeek 判一次（只发平台、UP 主名、标题）</label>
+   <div class="mu sm">电脑浏览器里能读到 UP 主，要装油猴脚本：<a href="/marks/starry-watch.user.js" style="color:var(--acc)">群星 · 在看什么</a>（平板 Firefox 也能装）。安卓 App 里的视频，群星从系统的「正在播放」里读标题和作者。</div></div>`;
+  h+=`<div class="card"><div class="h">早计划、晚复盘</div><div class="it">早上提醒 <input type="time" id="jp" value="${J.planAt}" style="width:auto"> 晚上复盘 <input type="time" id="jr" value="${J.reviewAt}" style="width:auto"> <label><input type="checkbox" id="jn" style="width:auto" ${J.notify?'checked':''}> 提醒</label> <button onclick="act('journalSet',{planAt:$('#jp').value,reviewAt:$('#jr').value,notify:$('#jn').checked}).then(toast).catch(e=>toast(e.message))">保存</button></div><div class="mu sm">到点弹电脑通知，并推到平板、手机（和单词复习用同一组设备）</div></div>`;
+  h+=`<div class="card"><div class="h">安卓 App 使用记录<span class="sp"></span><button onclick="act('usageRefresh').then(t=>{toast(t);draw()})">现在读一次</button></div><div class="mu sm">不用装 ActivityWatch：群星每 5 分钟经 adb 读一次安卓系统自己记的使用记录（最近 24 小时每个 App 的前台时间），群星关着的时候也能补上。设备要连着 adb。</div>
+   ${w.devices.map(d=>{const a=w.aw[d.id]||{};return `<div class="row"><span style="width:160px">${esc(d.name)}</span><span class="g sm ${a.ok?'st':'mu'}">${esc(a.msg||'还没读过（adb 没连上）')}</span></div>`}).join('')}
+   <div class="mu sm" style="margin-top:6px">没碰设备：3 分钟起摸鱼和其他不算、也不计时；10 分钟起学习也不算（电脑看键鼠，安卓看屏幕触摸）。</div></div>`;
+  $('#main').innerHTML=h;
+}
+go(tab);
+setInterval(()=>{ if(tab==='stats'&&(!S.date||S.date===new Date().toISOString().slice(0,10))&&!document.querySelector('details[open]')) draw() },60e3);
+
+// 嵌在群星里时：把自己的高度报给外面（内容变了就报）
+if(EMBED&&window.parent!==window){ const rep=()=>{ try{ parent.postMessage({starryStatsH:document.documentElement.scrollHeight},'*') }catch(e){} };
+  new ResizeObserver(rep).observe(document.body); document.addEventListener('toggle',()=>setTimeout(rep,30),true); setInterval(rep,2000); }
+</script></body></html>

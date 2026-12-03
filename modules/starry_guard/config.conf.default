@@ -1,0 +1,7 @@
+# 群星守护 —— 配置（改完点一次模块的「操作」或重启生效）
+KDE_KEEP=1                 # 1 = KDE Connect 掉了自动拉起
+OPLUS_BLOCK=1              # 1 = 拦截电脑↔平板的 O+ 互联
+PC_TS_NAME=msi             # 电脑在 Tailscale 里的名字（用来自动找到电脑的局域网 IP）
+PC_IPS="100.79.92.113"     # 电脑的固定地址，可以再手动加局域网 IP，空格分开
+# 会被拦住"连电脑"的 O+ 组件；它们和手机之间的连接不受影响
+OPLUS_PKGS="com.heytap.accessory com.coloros.oshare com.oplus.cast com.oplus.linker com.oplus.padconnect"

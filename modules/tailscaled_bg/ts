@@ -1,0 +1,5 @@
+#!/system/bin/sh
+# tailscale CLI wrapper:  su -c sh /data/adb/modules/tailscaled_bg/ts status
+MODDIR=${0%/*}
+. $MODDIR/common.sh
+exec $BIN/tailscale --socket=$SOCK "$@"

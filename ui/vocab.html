@@ -1,0 +1,95 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>群星 · 单词复习</title>
+<style>
+:root{--bg:#0d1020;--card:#161a30;--line:#2a3050;--tx:#e8ebf7;--mu:#8f97b8;--acc:#ffd98a;--r:#ff8a8a;--o:#ffb877;--g:#7ee8b0;--b:#8ad1ff}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1d2450,transparent),var(--bg);color:var(--tx);font:16px/1.6 system-ui,"Microsoft YaHei UI",sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:14px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:17px;font-weight:500;margin:0}.sp{flex:1}
+.cnt{display:flex;gap:12px;font-size:14px;color:var(--mu)}.cnt b{font-weight:500}.cnt .l{color:var(--r)}.cnt .d{color:var(--g)}.cnt .n{color:var(--b)}
+button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.card{width:min(720px,100%);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px 26px;min-height:300px;display:flex;flex-direction:column}
+.tag{font-size:12px;color:var(--mu);display:flex;gap:8px;align-items:center}
+.word{font-size:40px;font-weight:500;margin:10px 0 2px;word-break:break-word;line-height:1.25}
+.word.long{font-size:22px;font-weight:400;white-space:pre-wrap}
+.ph{color:var(--mu);font-size:16px;display:flex;gap:10px;align-items:center}
+.say{background:none;border:none;padding:2px 6px;color:var(--acc);font-size:18px}
+.ctx{margin-top:16px;color:#cfd4ea;font-size:17px}.ctx mark{background:none;color:var(--acc);font-weight:500}
+.back{margin-top:18px;border-top:1px dashed var(--line);padding-top:16px;display:none}
+.show .back{display:block}
+.zh{font-size:18px;white-space:pre-wrap}.lem{color:var(--mu);font-size:14px;margin-top:6px}
+.sent{margin-top:12px;padding-left:12px;border-left:2px solid var(--line)}.sent .z{color:var(--mu);font-size:14px}
+.edit{width:100%;margin-top:8px;background:#0f1226;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+.links{margin-top:14px;font-size:13px;display:flex;gap:14px;flex-wrap:wrap}.links a{color:var(--mu)}
+.btns{width:min(720px,100%);display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+.btns button{padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.btns small{color:var(--mu);font-size:12px}
+.b1{border-color:#5a2f3a}.b2{border-color:#5a4630}.b3{border-color:#2c5444}.b4{border-color:#2c4458}
+.reveal{width:min(720px,100%);margin-top:16px;padding:14px;font-size:17px}
+.done{text-align:center;color:var(--mu)}.done b{color:var(--tx);font-size:22px;font-weight:500;display:block;margin-bottom:6px}
+.k{font-size:11px;color:#5f6890}
+#msg{font-size:13px;color:var(--acc)}
+</style></head><body>
+<header><h1>单词复习</h1><div class="cnt"><span>学习中 <b class="l" id="cl">0</b></span><span>复习 <b class="d" id="cd">0</b></span><span>新词 <b class="n" id="cn">0</b></span><span>今天已背 <b id="ct">0</b></span></div><span class="sp"></span><span id="msg"></span><button id="sync" title="从欧路词典再拿一次生词本">同步欧路</button></header>
+<main id="main"><div class="done">加载中…</div></main>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const qs=new URLSearchParams(location.search); if(qs.get('k')){ try{localStorage.setItem('starryK',qs.get('k'))}catch(e){} }
+let K=qs.get('k'); try{ K=K||localStorage.getItem('starryK') }catch(e){}
+const H=()=>Object.assign({'Content-Type':'application/json','X-Starry':'1'},K?{'X-Starry-Token':K}:{});
+const api=(p,b)=>fetch(p,b?{method:'POST',headers:H(),body:JSON.stringify(b)}:{headers:H()}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error);return r});
+let Q=[], cur=null, shown=false, t0=0, waitT=null;
+const dur=ms=>{ms=Math.max(0,ms);if(ms<3600e3)return Math.max(1,Math.round(ms/60e3))+'分';if(ms<864e5)return Math.round(ms/3600e3)+'时';const d=ms/864e5;return d<30?Math.round(d)+'天':d<365?(Math.round(d/3)/10)+'月':(Math.round(d/36.5)/10)+'年'};
+function setCounts(c){ $('#cl').textContent=c.learn; $('#cd').textContent=c.due; $('#cn').textContent=c.newLeft; $('#ct').textContent=c.doneToday; document.title=(c.todo?'('+c.todo+') ':'')+'群星 · 单词复习'; }
+async function fill(){ const r=await api('/api/vocab/next?n=12'); Q=r.items; setCounts(r.counts); return r; }
+async function load(){
+  clearTimeout(waitT);
+  let r; try{ r=await fill(); }catch(e){ $('#main').innerHTML=`<div class="done"><b>连不上群星</b>${esc(e.message)}</div>`; return; }
+  if(!Q.length){
+    const left=r.next?r.next-Date.now():0;
+    $('#main').innerHTML=`<div class="done"><b>今天的背完了</b>${r.next?`还有学习中的词，${dur(left)}后再回来（这页会自动刷新）`:'明天见。'}<br><span class="k">共 ${r.counts.total} 个词 · 已熟练 ${r.counts.mature} 个 · 还没学的 ${r.counts.fresh} 个</span></div>`;
+    if(r.next) waitT=setTimeout(load,Math.max(5e3,left+1e3));
+    return;
+  }
+  next();
+}
+function hl(text,w){ if(!text) return ''; const e=esc(text); const root=w.toLowerCase().replace(/(ies|ied|es|s|ed|ing)$/,'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); if(!root||root.length<3||/\s/.test(w)) return e; return e.replace(new RegExp('\\b('+root+'[a-z]*)','ig'),'<mark>$1</mark>'); }
+function next(){
+  cur=Q.shift(); shown=false; t0=Date.now();
+  if(!cur){ load(); return; }
+  const c=cur, long=c.word.length>40||/\n/.test(c.word), ctx=c.context||(c.cards&&c.cards[0]&&c.cards[0].sentence);
+  const st={new:'新词',learn:'学习中',review:'复习'}[c.state]+(c.lapses?` · 忘过 ${c.lapses} 次`:'')+(c.ivl&&c.state==='review'?` · 上次隔了 ${dur(c.ivl*864e5)}`:'');
+  $('#main').innerHTML=`<div class="card" id="card">
+    <div class="tag">${esc(st)}${c.star>1?' · '+'★'.repeat(c.star):''}</div>
+    <div class="word ${long?'long':''}">${esc(c.word)}</div>
+    ${long?'':`<div class="ph">${c.ph?'/'+esc(c.ph)+'/':''}<button class="say" title="读一遍（R）" onclick="say()">♪</button></div>`}
+    ${ctx&&!long?`<div class="ctx">${hl(ctx,c.word)}</div>`:''}
+    <div class="back">
+      ${c.zh?`<div class="zh">${esc(c.zh)}</div>`:`<div class="lem">词典里没查到。可以自己写个意思（回车保存）：</div><input class="edit" id="zhIn" placeholder="中文意思" onkeydown="if(event.key==='Enter'){saveZh(this.value);event.stopPropagation()}">`}
+      ${c.lemma?`<div class="lem">原形 ${esc(c.lemma)}${c.lemmaZh?'：'+esc(c.lemmaZh):''}</div>`:''}
+      ${(c.cards||[]).slice(0,3).map(s=>`<div class="sent"><div>${hl(s.sentence,c.word)}</div>${s.zh?`<div class="z">${esc(s.zh)}</div>`:''}</div>`).join('')}
+      <div class="links"><a href="https://dict.youdao.com/result?word=${encodeURIComponent(c.word)}&lang=en" target="_blank">有道</a><a href="https://dictionary.cambridge.org/dictionary/english-chinese-simplified/${encodeURIComponent(c.word)}" target="_blank">剑桥</a><a href="#" onclick="suspend();return false">不再复习这个词</a></div>
+    </div></div>
+    <button class="reveal" id="rv" onclick="reveal()">显示答案 <span class="k">空格</span></button>
+    <div class="btns" id="bt" style="display:none">${[[1,'忘了'],[2,'模糊'],[3,'认识'],[4,'太简单']].map(([g,t])=>`<button class="b${g}" onclick="grade(${g})">${t}<small>${dur(c.preview[g])}</small><span class="k">${g}</span></button>`).join('')}</div>`;
+  if(!long) say();
+}
+function reveal(){ if(!cur||shown) return; shown=true; $('#card').classList.add('show'); $('#rv').style.display='none'; $('#bt').style.display=''; const i=$('#zhIn'); if(i) i.focus(); }
+async function grade(g){
+  if(!cur||!shown) return; const c=cur; cur=null;
+  try{ const r=await api('/api/vocab/grade',{key:c.key,g,ms:Date.now()-t0}); setCounts(r.counts); }catch(e){ msg('没记上：'+e.message); }
+  if(Q.length<3){ try{ const seen=new Set(Q.map(x=>x.key)); seen.add(c.key); const r=await api('/api/vocab/next?n=12'); setCounts(r.counts); for(const x of r.items) if(!seen.has(x.key)) Q.push(x); }catch(e){} }
+  next();
+}
+async function saveZh(v){ if(!cur) return; await api('/api/vocab/edit',{key:cur.key,zh:v}); cur.zh=v; msg('已保存'); }
+async function suspend(){ if(!cur||!confirm('「'+cur.word+'」不再出现在复习里？')) return; await api('/api/vocab/edit',{key:cur.key,suspend:true}); cur=null; next(); }
+function say(){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(cur.word); u.lang='en-US'; u.rate=.9; speechSynthesis.speak(u);}catch(e){} }
+function msg(s){ $('#msg').textContent=s; setTimeout(()=>$('#msg').textContent='',3000); }
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
+  if(e.key===' '||e.key==='Enter'){ e.preventDefault(); shown?grade(3):reveal(); }
+  else if(/^[1-4]$/.test(e.key)&&shown) grade(+e.key);
+  else if(e.key==='r'||e.key==='R') say(); });
+$('#sync').onclick=async()=>{ msg('同步中…'); try{ const r=await api('/api/vocab/sync',{}); msg(r.msg); if(!cur) load(); }catch(e){ msg(e.message); } };
+load();
+</script></body></html>

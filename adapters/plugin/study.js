@@ -1,0 +1,568 @@
+// 能力：study（学习计时）。科目 = 日历里的课（自动从 .ics 课表里认出来）+ 你自己加的（英语、面试、Claude 开发…）。
+// 两个档位：
+//   手动：点科目的 ▶ 开始，点 ■ 结束。
+//   自动：群星每 5 秒看一眼你在干什么，命中某个科目的规则就给它计时：
+//     · 电脑：当前窗口的程序名 + 标题（比如标题里有 COMP3311、程序是 Code/Claude、网页是 LeetCode）
+//     · 平板：前台 App（比如欧路词典 → 英语）
+//     · 日历：这门课正在上课的时间段（可以按科目开关"上课时间自动算"）
+//     · 电脑 1 分钟没碰键鼠就不算
+//   连续命中 1 分钟才开始记，离开 3 分钟才结束（中间切出去回个消息不会断）。
+// 数据：data/study.json（科目、每次学习记录、日历地址），都在你自己电脑上。
+const Adapter = require('../../lib/adapter');
+const ics = require('../../lib/ics');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const https = require('https');
+const cat = require('../../lib/studycat');
+const StudyWatch = require('../../lib/studywatch');
+const { StudyLog, dateOf, addDays } = require('../../lib/studylog');
+const { Journal } = require('../../lib/journal');
+const { run } = require('../../lib/run');
+
+const WIN = process.platform === 'win32';
+// 没碰设备（电脑键鼠 / 安卓屏幕）：3 分钟起摸鱼和其他不算、也不计时；10 分钟起学习也不算
+const IDLE_SLACK = 180, IDLE_STUDY = 600;
+const keep = (c, idle) => idle == null || idle < (c === 'study' ? IDLE_STUDY : IDLE_SLACK);
+const START_AFTER = 60e3, END_AFTER = 180e3, IDLE_MAX = 60; // 1 分钟没碰键鼠 = 没在学（看网课也一样）
+const COLORS = ['#ffd98a', '#8ad8ff', '#b79cff', '#7ee8b0', '#ff9db0', '#ffb877', '#9ab4ff', '#e6f08a'];
+
+const DEFAULT_CUSTOM = [
+  { name: '英语', keywords: ['english', 'ielts', 'toefl', '英语', '雅思', '单词'], apps: ['eudic', 'com.eusoft.eudic', 'com.duolingo', 'anki'], goalH: 5 },
+  { name: '面试准备', keywords: ['leetcode', 'interview', '面试', 'hackerrank', 'system design', '八股', '牛客', '算法', '刷题', 'algorithm', 'problem list'], apps: [], goalH: 5 },
+  // 不用 "claude" 当关键词：网页版 Claude 什么都聊，会把别的学习也算进来
+  { name: 'Claude 开发', keywords: ['claude code', 'constellation', '群星', 'starry'], apps: ['claude', 'code', 'cursor', 'windowsterminal'], goalH: 0 }
+];
+
+class StudyAdapter extends Adapter {
+  constructor() { super('study', ['study']); this.fg = null; this.cand = null; this.calEvents = []; this.calErr = ''; }
+
+  async init(hub) {
+    this.hub = hub;
+    this.file = path.join(hub.root, 'data', 'study.json');
+    try { this.db = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch (e) { this.db = null; }
+    if (!this.db) {
+      this.db = { mode: 'auto', icsUrl: '', classAuto: true, subjects: [], sessions: [], running: null };
+      for (const s of DEFAULT_CUSTOM) this.addSubject(Object.assign({ source: 'custom' }, s));
+      this.save();
+    }
+    if (WIN) this.watchPc();
+    this.loadCalendar().catch(() => {});
+    setInterval(() => this.loadCalendar().catch(() => {}), 30 * 60e3);
+    this.timer = setInterval(() => this.tick(), 5000);
+    // 群星学习：每台设备干了啥、看视频是学还是摸鱼、早计划晚复盘
+    this.watch = new StudyWatch(hub, this);
+    this.log = new StudyLog(hub.root);
+    this.journal = new Journal(hub.root);
+    this.db.aw = this.db.aw || {};
+    this.db.jset = Object.assign({ planAt: '09:00', reviewAt: '22:00', notify: true, sent: {} }, this.db.jset || {});
+    setInterval(() => { try { this.sampleAll(); } catch (e) { this.sampleErr = e.message; } }, 30e3);
+    setTimeout(() => this.awPull().catch(() => {}), 20e3);
+    // 每 5 分钟读一次安卓使用记录；电脑睡醒（两次之间隔了很久）就马上补读
+    this.awTick = Date.now();
+    setInterval(() => { const gap = Date.now() - this.awTick; if (gap > 5 * 60e3 - 5e3 || gap < 0) { this.awTick = Date.now(); this.awPull().catch(() => {}); } }, 30e3);
+    for (const k of Object.keys(this.db.aw)) if (/:/.test(k)) delete this.db.aw[k];
+  }
+
+  save() { clearTimeout(this.saveT); this.saveT = setTimeout(() => { try { fs.writeFileSync(this.file, JSON.stringify(this.db, null, 1)); } catch (e) {} }, 500); }
+  sub(id) { return this.db.subjects.find(s => s.id === id); }
+
+  addSubject(o) {
+    const name = String(o.name || '').trim();
+    if (!name) throw new Error('科目名是空的');
+    const ex = this.db.subjects.find(s => s.name.toLowerCase() === name.toLowerCase());
+    if (ex) return ex;
+    const s = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, source: o.source || 'custom',
+      color: o.color || COLORS[this.db.subjects.length % COLORS.length],
+      keywords: (o.keywords || []).map(String), apps: (o.apps || []).map(String), goalH: +o.goalH || 0, classAuto: o.classAuto !== false, hidden: false };
+    this.db.subjects.push(s); this.save();
+    return s;
+  }
+
+  // ---------- 电脑前台窗口 + 空闲时间（常驻一个 PowerShell，每 3 秒报一次） ----------
+  watchPc() {
+    const cs = 'using System;using System.Runtime.InteropServices;using System.Text;public class SFG{' +
+      '[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();' +
+      '[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern int GetWindowText(IntPtr h,StringBuilder s,int n);' +
+      '[DllImport("user32.dll")]public static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);' +
+      '[StructLayout(LayoutKind.Sequential)]public struct LII{public uint cbSize;public uint dwTime;}' +
+      '[DllImport("user32.dll")]public static extern bool GetLastInputInfo(ref LII l);' +
+      'public static uint Idle(){LII l=new LII();l.cbSize=(uint)Marshal.SizeOf(l);GetLastInputInfo(ref l);return ((uint)Environment.TickCount-l.dwTime)/1000;}}';
+    const ps = `Add-Type -TypeDefinition '${cs}'; while($true){ try{ $h=[SFG]::GetForegroundWindow(); $sb=New-Object Text.StringBuilder 512; [void][SFG]::GetWindowText($h,$sb,512); ` +
+      `$procId=[uint32]0; [void][SFG]::GetWindowThreadProcessId($h,[ref]$procId); $pn=''; try{ $pn=(Get-Process -Id $procId -ErrorAction Stop).ProcessName }catch{}; ` +
+      `$j=@{t=$sb.ToString();p=$pn;i=[SFG]::Idle()} | ConvertTo-Json -Compress; [Console]::Out.WriteLine('FG '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($j))); [Console]::Out.Flush() }catch{}; Start-Sleep -Seconds 3 }`;
+    // 用 -EncodedCommand 传脚本：里面有双引号，直接放命令行会被转义坏
+    const p = this.pc = spawn('powershell.exe', ['-NoProfile', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    let buf = '';
+    p.stdout.on('data', c => {
+      buf += c.toString('utf8'); let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (line.startsWith('FG ')) try { this.fg = Object.assign(JSON.parse(Buffer.from(line.slice(3), 'base64').toString('utf8')), { at: Date.now() }); } catch (e) {}
+      }
+    });
+    p.on('exit', () => { if (!this.stopped) setTimeout(() => this.watchPc(), 5000); });
+    process.on('exit', () => { this.stopped = true; try { p.kill(); } catch (e) {} });
+  }
+
+  // ---------- 日历 ----------
+  fetch(url, n = 0) {
+    return new Promise((res, rej) => {
+      https.get(url.replace(/^webcal:/i, 'https:'), { timeout: 20000 }, r => {
+        if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location && n < 5) { r.resume(); return res(this.fetch(r.headers.location, n + 1)); }
+        if (r.statusCode !== 200) { r.resume(); return rej(new Error('HTTP ' + r.statusCode)); }
+        let d = ''; r.setEncoding('utf8'); r.on('data', c => { d += c; }); r.on('end', () => res(d));
+      }).on('error', rej).on('timeout', function () { this.destroy(new Error('超时')); });
+    });
+  }
+
+  async loadCalendar() {
+    if (!this.db.icsUrl) { this.calEvents = []; return; }
+    try {
+      this.calEvents = ics.parse(await this.fetch(this.db.icsUrl));
+      this.calErr = ''; this.calAt = Date.now();
+      this.importCourses();
+    } catch (e) { this.calErr = '读日历失败：' + e.message; }
+  }
+
+  // 课表里每周重复的事件 = 一门课。课程代码（如 COMP3311）当关键词；没有代码就用标题本身
+  importCourses() {
+    const now = new Date(), from = new Date(now.getTime() - 60 * 86400e3), to = new Date(now.getTime() + 120 * 86400e3);
+    const seen = new Map();
+    for (const e of this.calEvents) {
+      if (!e.rrule || e.rrule.FREQ !== 'WEEKLY') continue;
+      if (!ics.expand([e], from, to).length) continue;
+      const code = (String(e.title).match(/\b[A-Z]{3,4}\s?\d{4}\b/) || [])[0];
+      const key = (code || e.title).replace(/\s/g, '').toUpperCase();
+      if (!seen.has(key)) seen.set(key, { name: code ? code.replace(/\s/g, '') : e.title, code });
+    }
+    for (const [, c] of seen) {
+      if (this.db.subjects.some(s => s.name.replace(/\s/g, '').toUpperCase() === c.name.replace(/\s/g, '').toUpperCase())) continue;
+      this.addSubject({ name: c.name, source: 'calendar', keywords: c.code ? [c.code, c.code.replace(/(\D)(\d)/, '$1 $2')] : [c.name], goalH: 6 });
+    }
+  }
+
+  // 某个日历事件属于哪个科目
+  subjectOfEvent(ev) {
+    const t = String(ev.title || '').toLowerCase().replace(/\s/g, '');
+    return this.db.subjects.find(s => !s.hidden && [s.name, ...s.keywords].some(k => k && t.includes(String(k).toLowerCase().replace(/\s/g, ''))));
+  }
+
+  today(now = new Date()) {
+    const a = new Date(now); a.setHours(0, 0, 0, 0);
+    const b = new Date(a); b.setDate(b.getDate() + 1);
+    return ics.expand(this.calEvents, a, b).filter(e => !e.allDay);
+  }
+
+  // ---------- 自动识别 ----------
+  // 现在命中了哪个科目、为什么。返回 { sid, why } 或 null
+  detect() {
+    const now = Date.now(), subs = this.db.subjects.filter(s => !s.hidden);
+    const hit = (text, list) => list.find(k => k && text.includes(String(k).toLowerCase()));
+    // 1. 电脑前台
+    const f = this.fg;
+    const pv = f && now - f.at < 15e3 ? this.pcVideoNow() : null;
+    if (pv) {
+      const v = this.watch.verdict(pv);
+      if (v.cat === 'study' && v.sid && f.i < IDLE_STUDY) return { sid: v.sid, why: v.why, dev: 'pc' };
+    } else if (f && now - f.at < 15e3) {
+      const title = String(f.t || '').toLowerCase(), proc = String(f.p || '').toLowerCase();
+      for (const s of subs) {
+        const k = hit(title, s.keywords) || hit(title, [s.name.toLowerCase()]);
+        if (k && f.i < IDLE_MAX) return { sid: s.id, why: `电脑窗口「${short(f.t)}」含「${k}」`, dev: 'pc' };
+      }
+      if (f.i < IDLE_MAX) for (const s of subs) {
+        const a = s.apps.find(x => x && proc === String(x).toLowerCase());
+        if (a) return { sid: s.id, why: `电脑在用 ${f.p}`, dev: 'pc' };
+      }
+    }
+    // 2. 平板等安卓设备的前台 App（adb 适配器每 30 秒更新）
+    for (const d of this.hub.devices) {
+      const st = this.hub.get(d.id, 'adb', 'screen'), app = String(this.hub.get(d.id, 'adb', 'app') || '').toLowerCase();
+      if (st !== 'on' || !app) continue;
+      const aidle = this.androidIdle(d.id); if (aidle != null && aidle >= IDLE_STUDY) continue;   // 10 分钟没碰屏幕：不算在学
+      const av = this.androidVideoNow(d.id);
+      if (av) { const v = this.watch.verdict(av); if (v.cat === 'study' && v.sid) return { sid: v.sid, why: d.name + '：' + v.why, dev: d.id }; continue; }
+      for (const s of subs) {
+        const a = s.apps.find(x => x && app.includes(String(x).toLowerCase()));
+        if (a) return { sid: s.id, why: `${d.name} 在用 ${app}`, dev: d.id };
+      }
+    }
+    // 3. 日历：正在上这门课
+    if (this.db.classAuto) {
+      for (const ev of this.today()) {
+        if (ev.start.getTime() <= now && now < ev.end.getTime()) {
+          const s = this.subjectOfEvent(ev);
+          if (s && s.classAuto) return { sid: s.id, why: `日历：正在上「${ev.title}」`, dev: 'calendar' };
+        }
+      }
+    }
+    return null;
+  }
+
+  tick() {
+    try { this.journalTick(); } catch (e) {}
+    try { this.awayTick(); } catch (e) {}
+    const now = Date.now(), r = this.db.running;
+    if (r && r.mode === 'manual') { this.cand = null; return; }
+    if (this.db.mode !== 'auto') { if (r && r.mode === 'auto') this.stop(r.lastHit || now); return; }
+    const d = this.detect();
+    this.now = d;
+    if (r && r.mode === 'auto') {
+      if (d && d.sid === r.sid) { r.lastHit = now; r.why = d.why; return; }
+      if (now - (r.lastHit || r.start) > END_AFTER) { this.stop(r.lastHit || now); }  // 离开 3 分钟：结束，时间算到最后一次命中
+      else if (d && d.sid !== r.sid && this.cand && this.cand.sid === d.sid && now - this.cand.since > START_AFTER) { this.stop(this.cand.since); this.begin(d.sid, 'auto', this.cand.since, d.why); this.cand = null; }
+      if (d && (!this.cand || this.cand.sid !== d.sid)) this.cand = { sid: d.sid, since: now };
+      return;
+    }
+    if (!d) { this.cand = null; return; }
+    if (!this.cand || this.cand.sid !== d.sid) { this.cand = { sid: d.sid, since: now }; return; }
+    if (now - this.cand.since >= START_AFTER) { this.begin(d.sid, 'auto', this.cand.since, d.why); this.cand = null; }
+  }
+
+  begin(sid, mode, start, why) {
+    if (!this.sub(sid)) throw new Error('没有这个科目');
+    if (this.db.running) this.stop();
+    this.db.running = { sid, mode, start: start || Date.now(), lastHit: Date.now(), why: why || '' };
+    this.save(); this.hub.poll().catch(() => {});
+    this.hub.state && this.hub.broadcast();
+  }
+
+  // ---------- 群星学习：每台设备干了啥 ----------
+  rules() { return [...cat.subjectRules(this.db.subjects), ...cat.DEFAULT_RULES, ...(this.db.rules || [])]; }
+  pcVideoNow() {
+    const f = this.fg, pv = cat.pcVideo(f); if (!pv) return null;
+    const w = this.watch.webFor('pc', pv.plat);
+    return { plat: pv.plat, title: (w && w.title) || pv.title, creator: w ? w.creator : '', dev: 'pc', pulse: this.pulseWhat('pc') };
+  }
+  androidVideoNow(id) {
+    const app = String(this.hub.get(id, 'adb', 'app') || '');
+    let plat = cat.pkgPlat(app);
+    if (!plat) {   // 平板 / 手机的浏览器里开的 B站、YouTube：靠油猴脚本报上来的
+      const w = /firefox|chrome|browser|kiwi|mozilla|via/i.test(app) && this.watch.webFor(id);
+      if (!w) return null;
+      return { plat: w.plat, title: w.title, creator: w.creator, dev: id, pulse: this.pulseWhat(id) };
+    }
+    const m = this.hub.get(id, 'adb', 'media'), w = this.watch.webFor(id, plat);
+    const mm = m && m.pkg === app ? m : null;
+    return { plat, title: (mm && mm.title) || (w && w.title) || '', creator: (mm && mm.artist) || (w && w.creator) || '', dev: id, pulse: this.pulseWhat(id) };
+  }
+  // 这台设备现在有没有在用群星学习（取词 / 标记 / 收笔记 / 实时字幕）
+  pulseWhat(id) {
+    if (id === 'pc') { const c = this.hub.adapter('caption'); if (c && c.proc && c.lines && c.lines.length && Date.now() - c.lines[c.lines.length - 1].at < 120e3) return '实时字幕'; }
+    const p = this.watch.recentPulse(id); return p ? p.what : '';
+  }
+  pulse(dev, what) { this.watch.pulse(dev, what); }
+  videoSample(v) {
+    const r = this.watch.verdict(v), P = cat.PLAT[v.plat].name;
+    return { cat: r.cat, sid: r.sid, cls: r.cat === 'study' ? '学习 > 视频' : '摸鱼 > 视频', label: P + ' · ' + (v.creator || (v.title ? '（没认出 UP 主）' : '刷推荐')), ti: v.title, plat: v.plat, cr: v.creator, pulse: v.pulse, why: r.why };
+  }
+  sampleAll() {
+    const now = Date.now(), R = this.rules();
+    // 电脑：前台窗口；看视频时 30 分钟不碰键鼠也算在看，平时 5 分钟没动就算离开
+    const f = this.fg;
+    if (f && now - f.at < 15e3 && (f.t || f.p)) {
+      const pv = this.pcVideoNow();
+      let s;
+      if (pv) s = this.videoSample(pv);
+      else { const c = cat.classify({ app: f.p, title: f.t }, R); s = { cat: c.cat, sid: c.sid, cls: c.cls, label: cat.pcLabel(f), ti: short(f.t, 80) }; }
+      this.idleMark('pc', f.i, now);
+      if (keep(s.cat, f.i)) this.log.sample('pc', s, now);
+    }
+    // 安卓：亮屏时的前台 App；装了 ActivityWatch 的只补视频（App 时间线用 ActivityWatch 的）
+    for (const d of this.hub.devices) {
+      if (d.self) continue;
+      const st = this.hub.get(d.id, 'adb', 'screen'), app = String(this.hub.get(d.id, 'adb', 'app') || '');
+      if (st !== 'on' || !app) continue;
+      const idle = this.androidIdle(d.id);
+      this.idleMark(d.id, idle, now);
+      if (/^com\.(eusoft\.eudic|starry\.lookup)$/.test(app) && (idle == null || idle < 180)) this.watch.pulse(d.id, app === 'com.starry.lookup' ? '取词' : '欧路词典');
+      const av = this.androidVideoNow(d.id);
+      if (av) { const s = this.videoSample(av); if (keep(s.cat, idle)) this.log.sample(d.id, s, now); continue; }
+      if (this.db.aw[d.id] && this.db.aw[d.id].ok) continue;
+      const name = cat.appName(app), c = cat.classify({ app: name, pkg: app }, R);
+      if (keep(c.cat, idle)) this.log.sample(d.id, { cat: c.cat, sid: c.sid, cls: c.cls, label: name, app }, now);
+    }
+  }
+  // 安卓多久没碰屏幕（秒）；读不到返回 null（当作在用）
+  androidIdle(id) {
+    const i = this.hub.get(id, 'adb', 'idle'), at = this.hub.get(id, 'adb', 'idleAt');
+    return i == null ? null : i + Math.max(0, (Date.now() - (at || Date.now())) / 1000);
+  }
+  // 记下「没碰设备」的时间段：从没动满 3 分钟 / 10 分钟的那一刻起算
+  idleMark(id, idle, now) {
+    if (idle == null) return;
+    if (idle >= IDLE_SLACK) this.log.idle(id, 3, now - (idle - IDLE_SLACK) * 1000, now + 30e3);
+    if (idle >= IDLE_STUDY) this.log.idle(id, 10, now - (idle - IDLE_STUDY) * 1000, now + 30e3);
+  }
+  // 统计时怎么判每一格（视频按现在的名单重新判，名单改了历史也跟着改）
+  resolver() {
+    const R = this.rules();
+    return {
+      seg: g => {
+        if (g.plat) { const v = this.watch.verdict({ plat: g.plat, creator: g.cr, title: g.ti, pulse: g.pulse }, false); return { cat: v.cat, sid: v.sid, cls: v.cat === 'study' ? '学习 > 视频' : '摸鱼 > 视频', why: v.why }; }
+        if (g.app || g.ti || g.label) { const c = cat.classify({ app: g.app ? cat.appName(g.app) : g.label, pkg: g.app, title: g.ti }, R); return { cat: c.cat, sid: c.sid, cls: c.cls }; }
+        return { cat: g.cat, sid: g.sid, cls: g.cls };
+      },
+      aw: e => { const name = e.app || cat.appName(e.pkg); if (/launcher|systemui|NotificationShade/i.test(e.pkg || '')) return null; const c = cat.classify({ app: name, pkg: e.pkg }, R); return { cat: c.cat, sid: c.sid, cls: c.cls, label: name }; }
+    };
+  }
+
+  // ---------- 安卓 App 使用记录（照 ActivityWatch 安卓版的做法，但不用装它） ----------
+  // 安卓系统自己记着最近 24 小时每个 App 切到前台 / 切走、亮屏 / 熄屏的事件（UsageStats，ActivityWatch 读的就是这个）。
+  // 群星每 5 分钟经 adb 读一次 `dumpsys usagestats`，拼成一段段「哪个 App 在前台」，群星关着的那段时间也能补上。
+  async awPull() {
+    const adb = this.hub.adapter('adb'); if (!adb) return;
+    const exe = this.hub.tool('adb'), now = Date.now(), win0 = now - 24 * 3600e3;
+    const cmd = "dumpsys usagestats | awk '/Last 24 hour events/{n++} n==1 && /type=(ACTIVITY_RESUMED|ACTIVITY_PAUSED|ACTIVITY_STOPPED|SCREEN_INTERACTIVE|SCREEN_NON_INTERACTIVE|KEYGUARD_SHOWN|KEYGUARD_HIDDEN|DEVICE_SHUTDOWN)/{print} n==1 && /In-memory daily stats/{exit}'";
+    for (const d of this.hub.devices) {
+      if (d.self || d.type === 'pc' || /:/.test(d.id)) continue;
+      const cfg = this.db.aw[d.id] = this.db.aw[d.id] || {};
+      const serial = adb.serialFor ? adb.serialFor(d.id) : null;
+      if (!serial) { if (!cfg.at || now - cfg.at > 3600e3) Object.assign(cfg, { ok: false, msg: 'adb 没连上，连上后自动补读最近 24 小时' }); continue; }
+      try {
+        const r = await run(exe, ['-s', serial, 'shell', cmd], { timeoutMs: 30000 });
+        const scr = this.hub.get(d.id, 'adb', 'screen'), nowApp = scr === 'on' ? (this.hub.get(d.id, 'adb', 'app') || null) : null;
+        const list = usageIntervals(r.out, now, nowApp);
+        if (!list.length) { if (!cfg.ok) cfg.msg = '这次没读到（设备可能在休眠），5 分钟后再试'; continue; }
+        // 按天存：24 小时窗口里的换成新的，窗口之前已经存着的留着
+        const byDate = {};
+        for (const e of list) {
+          let f = e.f;
+          while (f < e.t) { const ds = dateOf(f), end = Math.min(e.t, new Date(ds + 'T00:00:00').getTime() + 864e5); (byDate[ds] = byDate[ds] || []).push({ f, t: end, pkg: e.pkg }); f = end; }
+        }
+        for (const [ds, arr] of Object.entries(byDate)) {
+          const old = ((this.log.load(ds).devs[d.id] || {}).aw || []).filter(x => x.t <= win0);
+          this.log.setAw(d.id, ds, [...old, ...arr]);
+        }
+        Object.assign(cfg, { ok: true, msg: `已读到最近 24 小时 ${list.length} 段`, at: now });
+      } catch (e) { cfg.ok = false; cfg.msg = '读取失败：' + e.message; }
+    }
+    this.save();
+  }
+
+  // 一次学习记录 [start, end] 里各设备在干啥：App / 视频（UP 主 + 标题），按时长排，取前 4。结束了 5 分钟以上的记录结果缓存
+  sessionWhat(x) {
+    const key = x.start + '-' + x.end, C = this._whatC = this._whatC || {}, c = C[key];
+    if (c && (x.end < Date.now() - 300e3 || Date.now() - c.at < 60e3)) return c.v;
+    const agg = {}, names = this.names();
+    for (let ds = dateOf(x.start); ds <= dateOf(x.end); ds = addDays(ds, 1)) {
+      const D = this.log.load(ds);
+      for (const [dev, v] of Object.entries(D.devs || {})) {
+        const hasAw = Array.isArray(v.aw) && v.aw.length;
+        const segs = (v.segs || []).filter(g => !hasAw || g.plat);
+        const vidInWin = segs.some(g => g.plat && g.t > x.start && g.f < x.end);
+        const items = [...segs.map(g => ({ f: g.f, t: g.t, label: g.label, ti: g.ti })),
+          ...(hasAw ? v.aw.filter(e => !(vidInWin && cat.pkgPlat(e.pkg))).map(e => ({ f: e.f, t: e.t, label: cat.appName(e.pkg) })) : [])];
+        for (const g of items) {
+          const ov = Math.min(g.t, x.end) - Math.max(g.f, x.start); if (ov < 30e3) continue;
+          const k = dev + '|' + g.label, a = agg[k] = agg[k] || { dev: names[dev] || dev, label: g.label, min: 0, titles: [] };
+          a.min += ov / 60e3; if (g.ti && a.titles.length < 3 && !a.titles.includes(g.ti)) a.titles.push(String(g.ti).slice(0, 60));
+        }
+      }
+    }
+    const v = Object.values(agg).sort((a, b) => b.min - a.min).slice(0, 4).map(a => Object.assign(a, { min: Math.max(1, Math.round(a.min)) }));
+    C[key] = { v, at: Date.now() };
+    const ks = Object.keys(C); if (ks.length > 200) for (const k of ks.slice(0, 100)) delete C[k];
+    return v;
+  }
+
+  // ---------- 统计 ----------
+  names() { const o = {}; for (const d of this.hub.devices) o[d.id] = d.name; return o; }
+  timerByDay(date) {
+    const t0 = new Date(date + 'T00:00:00').getTime(), t1 = t0 + 864e5, o = {};
+    const all = this.db.running ? [...this.db.sessions, { sid: this.db.running.sid, start: this.db.running.start, end: Date.now() }] : this.db.sessions;
+    for (const s of all) { const ms = Math.min(s.end, t1) - Math.max(s.start, t0); if (ms > 0) o[s.sid] = (o[s.sid] || 0) + ms / 60e3; }
+    for (const k in o) o[k] = Math.round(o[k]);
+    return o;
+  }
+  stats(date, range) {
+    date = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : dateOf();
+    const R = this.resolver(), names = this.names();
+    const subs = this.db.subjects.map(s => ({ id: s.id, name: s.name, color: s.color, hidden: s.hidden }));
+    if (range !== 'week') {
+      const d = this.log.day(date, R, names);
+      return Object.assign(d, { range: 'day', timer: this.timerByDay(date), subjects: subs, journal: this.journal.get(date), today: dateOf() });
+    }
+    // 周：周一到周日
+    const [y, m, dd] = date.split('-').map(Number), wd = (new Date(y, m - 1, dd).getDay() + 6) % 7, mon = addDays(date, -wd);
+    const days = [], devT = {}, top = {}, subj = {}, timer = {};
+    for (let i = 0; i < 7; i++) {
+      const ds = addDays(mon, i);
+      if (ds > dateOf()) { days.push({ date: ds, future: true, tot: { study: 0, slack: 0, neutral: 0 } }); continue; }
+      const d = this.log.day(ds, R, names), tm = this.timerByDay(ds), j = this.journal.progress(this.journal.get(ds));
+      days.push({ date: ds, tot: d.tot, timer: Object.values(tm).reduce((a, b) => a + b, 0), plan: j });
+      for (const v of d.devs) { const x = devT[v.id] = devT[v.id] || { id: v.id, name: v.name, study: 0, slack: 0, neutral: 0 }; x.study += v.study; x.slack += v.slack; x.neutral += v.neutral;
+        for (const t of v.top) { const k = v.id + '|' + t.label + '|' + t.cat, z = top[k] = top[k] || { dev: v.name, label: t.label, cat: t.cat, min: 0 }; z.min += t.min; } }
+      for (const [k, v] of Object.entries(d.subj)) subj[k] = (subj[k] || 0) + v;
+      for (const [k, v] of Object.entries(tm)) timer[k] = (timer[k] || 0) + v;
+    }
+    return { range: 'week', date, from: mon, to: addDays(mon, 6), days, devs: Object.values(devT), top: Object.values(top).sort((a, b) => b.min - a.min).slice(0, 20), subj, timer, subjects: subs, today: dateOf() };
+  }
+
+  // ---------- 离开电脑回来：问一句这段时间在干啥 ----------
+  // 键鼠 5 分钟以上没动、回来了 → 记一条「待选」，学习页顶部问：学习（哪个科目）/ 休息 / 不算；同时弹个电脑通知
+  awayTick() {
+    const f = this.fg; if (!f || Date.now() - f.at > 15e3) return;
+    const now = Date.now();
+    if (f.i >= 180 && !this.awayFrom) this.awayFrom = now - f.i * 1000;
+    if (f.i < 20 && this.awayFrom) {
+      const from = this.awayFrom, to = now - f.i * 1000; this.awayFrom = null;
+      if (to - from < 5 * 60e3) return;
+      const L = this.db.awayAsk = this.db.awayAsk || [];
+      L.push({ id: 'a' + now.toString(36), f: from, t: to }); if (L.length > 10) L.splice(0, L.length - 10);
+      this.save();
+      const mm = Math.round((to - from) / 60e3), hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+      const v = this.hub.adapter('vocab'), port = ((this.hub.cfg || {}).http || {}).port || 8787;
+      if (v && v.toast && WIN) v.toast('群星学习', `刚才离开了 ${hm(from)}–${hm(to)}（${mm} 分钟），这段时间在干啥？点开选一下`, `http://127.0.0.1:${port}/study.html#stats`);
+    }
+  }
+  awayAnswer({ id, kind, sid }) {
+    const L = this.db.awayAsk || [], i = L.findIndex(x => x.id === id); if (i < 0) throw new Error('这条已经处理过了');
+    const a = L[i]; L.splice(i, 1);
+    if (kind === 'study') {
+      const s = this.sub(sid); if (!s) throw new Error('选一个科目');
+      this.log.away('pc', a.f, a.t, { cat: 'study', sid: s.id, label: '离开电脑时：' + s.name });
+      this.db.sessions.push({ sid: s.id, start: a.f, end: a.t, mode: 'away', why: '离开电脑时在学（你选的）' });
+    } else if (kind === 'rest') this.log.away('pc', a.f, a.t, { cat: 'neutral', sid: null, label: '离开电脑：休息' });
+    this.save();
+    return kind === 'study' ? '已记成学习：' + this.sub(sid).name : kind === 'rest' ? '已记成休息' : '这段不算';
+  }
+
+  // ---------- 早计划、晚复盘的提醒 ----------
+  journalTick() {
+    const J = this.db.jset; if (!J.notify) return;
+    const now = new Date(), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'), date = dateOf();
+    const sent = J.sent[date] = J.sent[date] || {};
+    for (const k of Object.keys(J.sent)) if (k < addDays(date, -7)) delete J.sent[k];
+    if (hm < '05:00') return;
+    const j = this.journal.get(date);
+    if (!sent.plan && hm >= J.planAt && !j.planAt) { sent.plan = 1; this.save(); this.jNotify('写一下今天的计划吧（1–8 件事）', 'plan'); }
+    if (!sent.review && hm >= J.reviewAt && j.planAt && !j.reviewAt) { sent.review = 1; this.save(); const p = this.journal.progress(j); this.jNotify(`该复盘啦：今天的计划完成了 ${p.done}/${p.total}`, 'review'); }
+  }
+  jNotify(msg, tab) {
+    const port = ((this.hub.cfg || {}).http || {}).port || 8787, url = `http://127.0.0.1:${port}/study.html#${tab}`;
+    const v = this.hub.adapter('vocab');
+    if (v && v.toast && WIN) v.toast('群星学习', msg, url);
+    const devs = (v && v.S && v.S().notifyDevices) || ['pad', 'phone'];
+    for (const id of devs) this.hub.action('starlink', 'ping', { device: id, msg: '群星学习 · ' + msg }).catch(() => this.hub.action('kde', 'ping', { device: id, msg: '群星学习 · ' + msg }).catch(() => {}));
+  }
+
+  stop(end) {
+    const r = this.db.running; if (!r) return null;
+    const e = Math.min(end || Date.now(), Date.now());
+    const min = (e - r.start) / 60e3;
+    if (min >= 1) this.db.sessions.push({ sid: r.sid, start: r.start, end: e, mode: r.mode, why: r.why || '' });
+    this.db.running = null; this.save(); this.hub.poll().catch(() => {});
+    return Math.round(min);
+  }
+
+  // ---------- 汇总 ----------
+  totals() {
+    const now = new Date(), d0 = new Date(now); d0.setHours(0, 0, 0, 0);
+    const w0 = new Date(d0); w0.setDate(d0.getDate() - ((d0.getDay() + 6) % 7)); // 本周一
+    const t = {};
+    const add = (sid, a, b) => {
+      const x = t[sid] = t[sid] || { today: 0, week: 0, total: 0 };
+      const ms = b - a; x.total += ms;
+      x.week += Math.max(0, b - Math.max(a, w0.getTime()));
+      x.today += Math.max(0, b - Math.max(a, d0.getTime()));
+    };
+    for (const s of this.db.sessions) add(s.sid, s.start, s.end);
+    if (this.db.running) add(this.db.running.sid, this.db.running.start, Date.now());
+    for (const k in t) for (const f of ['today', 'week', 'total']) t[k][f] = Math.round(t[k][f] / 60e3);
+    return t;
+  }
+
+  async probe() {
+    const r = this.db.running, s = r && this.sub(r.sid);
+    const today = this.today().map(e => { const sb = this.subjectOfEvent(e); return { title: e.title, start: e.start.getTime(), end: e.end.getTime(), location: e.location, sid: sb ? sb.id : null }; });
+    return {
+      _note: {
+        mode: this.db.mode, classAuto: this.db.classAuto, icsSet: !!this.db.icsUrl, calErr: this.calErr, calAt: this.calAt || null,
+        subjects: this.db.subjects, totals: this.totals(),
+        running: r ? Object.assign({}, r, { name: s ? s.name : '?', color: s ? s.color : '' }) : null,
+        now: this.now || null, cand: this.cand ? Object.assign({}, this.cand, { name: (this.sub(this.cand.sid) || {}).name }) : null,
+        pc: this.fg ? { title: short(this.fg.t, 60), proc: this.fg.p, idle: this.fg.i } : null,
+        plan: this.journal.progress(this.journal.get(dateOf())), watchErr: this.watch.aiErr, awayAsk: this.db.awayAsk || [],
+        today, recent: this.db.sessions.slice(-30).reverse().map((x, i) => Object.assign({ idx: this.db.sessions.length - 1 - i, name: (this.sub(x.sid) || {}).name, what: i < 15 ? this.sessionWhat(x) : undefined }, x))
+      }
+    };
+  }
+
+  actions() {
+    return {
+      start: async ({ sid }) => { this.begin(sid, 'manual'); return '开始计时：' + this.sub(sid).name; },
+      stop: async () => { const m = this.stop(); return m == null ? '没有在计时' : (m >= 1 ? `记下了 ${m} 分钟` : '不到 1 分钟，没记'); },
+      mode: async ({ mode }) => { this.db.mode = mode === 'manual' ? 'manual' : 'auto'; this.save(); return this.db.mode === 'auto' ? '自动识别已开启' : '已切到手动'; },
+      classAuto: async ({ on }) => { this.db.classAuto = !!on; this.save(); return on ? '上课时间自动计时：开' : '上课时间自动计时：关'; },
+      setIcs: async ({ url }) => {
+        url = String(url || '').trim();
+        if (url && !/^(https|webcal):\/\//i.test(url)) throw new Error('要 https:// 或 webcal:// 开头的 iCal 地址');
+        this.db.icsUrl = url; this.save(); await this.loadCalendar();
+        if (this.calErr) throw new Error(this.calErr);
+        return url ? `日历已连上，共 ${this.calEvents.length} 个事件` : '已断开日历';
+      },
+      refreshCal: async () => { await this.loadCalendar(); if (this.calErr) throw new Error(this.calErr); return '日历已刷新'; },
+      addSubject: async (o) => { const s = this.addSubject({ name: o.name, keywords: splitList(o.keywords), apps: splitList(o.apps), goalH: o.goalH }); return '已添加：' + s.name; },
+      editSubject: async (o) => {
+        const s = this.sub(o.sid); if (!s) throw new Error('没有这个科目');
+        if (o.name != null && String(o.name).trim()) s.name = String(o.name).trim();
+        if (o.keywords != null) s.keywords = splitList(o.keywords);
+        if (o.apps != null) s.apps = splitList(o.apps);
+        if (o.goalH != null) s.goalH = Math.max(0, +o.goalH || 0);
+        if (o.classAuto != null) s.classAuto = !!o.classAuto;
+        if (o.hidden != null) s.hidden = !!o.hidden;
+        this.save(); return '已保存';
+      },
+      sessionNote: async ({ idx, note }) => { const x = this.db.sessions[+idx]; if (!x) throw new Error('没有这条'); x.note = String(note || '').trim().slice(0, 300) || undefined; this.save(); return x.note ? '已记下' : '已清空备注'; },
+      deleteSession: async ({ idx }) => { const x = this.db.sessions[+idx]; if (!x) throw new Error('没有这条'); this.db.sessions.splice(+idx, 1); this.save(); return '已删除这条记录'; },
+      // 自动识别认错了：把正在进行的自动计时改成别的科目
+      // 群星学习
+      stats: async ({ date, range }) => Object.assign(this.stats(date, range), { awayAsk: this.db.awayAsk || [] }),
+      awayAnswer: async (o) => this.awayAnswer(o),
+      journalGet: async ({ date }) => { date = date || dateOf(); return { j: this.journal.get(date), recent: Array.from({ length: 8 }, (_, i) => addDays(dateOf(), 1 - i)).map(d => ({ date: d, p: this.journal.progress(this.journal.get(d)) })), set: this.db.jset, subjects: this.db.subjects.filter(s => !s.hidden).map(s => ({ id: s.id, name: s.name, color: s.color })), timer: this.timerByDay(date), today: dateOf() }; },
+      plan: async ({ date, items }) => this.journal.plan(date || dateOf(), items),
+      toggle: async ({ date, i, done }) => this.journal.toggle(date || dateOf(), i, done),
+      review: async ({ date, marks, improve }) => this.journal.review(date || dateOf(), marks, improve),
+      journalSet: async (o) => { const J = this.db.jset, ok = v => /^\d{2}:\d{2}$/.test(v || ''); if (ok(o.planAt)) J.planAt = o.planAt; if (ok(o.reviewAt)) J.reviewAt = o.reviewAt; if (J.reviewAt <= J.planAt) throw new Error('复盘时间要晚于计划时间'); if (o.notify != null) J.notify = !!o.notify; this.save(); return '已保存'; },
+      watchList: async () => Object.assign(this.watch.list(), { aw: this.db.aw, devices: this.hub.devices.filter(d => !d.self && !/:/.test(d.id) && d.type !== 'pc').map(d => ({ id: d.id, name: d.name })), subjects: this.db.subjects.filter(s => !s.hidden).map(s => ({ id: s.id, name: s.name })) }),
+      setCreator: async (o) => this.watch.setCreator(o),
+      setTitle: async (o) => this.watch.setTitle(o),
+      judgeSeg: async (o) => this.watch.judgeSeg(o),
+      watchSet: async (o) => { if (o.englishCounts != null) this.watch.db.englishCounts = !!o.englishCounts; if (o.ai != null) this.watch.db.ai = !!o.ai; this.watch.save(); return '已保存'; },
+      usageRefresh: async () => { await this.awPull(); return '已重新读取各设备的使用记录'; },
+      reassign: async ({ sid }) => { const r = this.db.running; if (!r || !this.sub(sid)) throw new Error('没有在计时'); r.sid = sid; r.mode = 'manual'; this.save(); return '已改成 ' + this.sub(sid).name + '（转为手动）'; }
+    };
+  }
+}
+
+const short = (s, n = 40) => { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; };
+const splitList = v => Array.isArray(v) ? v.map(String).map(s => s.trim()).filter(Boolean) : String(v || '').split(/[,，、\n]/).map(s => s.trim()).filter(Boolean);
+
+// dumpsys usagestats 的事件 → 前台时间段 [{f, t, pkg}]。和 ActivityWatch 安卓版一样：
+// 某个 App RESUMED 开始算，它自己 PAUSED / STOPPED、别的 App RESUMED、熄屏 / 锁屏 / 关机就结束；桌面、系统界面不算。
+function usageIntervals(txt, now, nowApp) {
+  // 按界面实例（instanceId）跟踪：同一个 App 里从首页点进视频页，首页 PAUSED 了但 App 还在前台
+  const out = [], resumed = new Map(); let cur = null, screenOn = true;
+  const sys = p => /launcher|systemui|^android$|permissioncontroller|inputmethod/i.test(p);
+  const fg = () => { if (!screenOn) return null; let p = null; for (const v of resumed.values()) p = v; return p && !sys(p) ? p : null; };
+  const settle = t => { const p = fg(); if (cur && cur.pkg === p) return; if (cur && t - cur.f >= 1000) out.push({ f: cur.f, t, pkg: cur.pkg }); cur = p ? { pkg: p, f: t } : null; };
+  let last = 0;
+  for (const line of String(txt).split('\n')) {
+    const m = line.match(/time="(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)" type=(\w+)(?: package=(\S+))?/); if (!m) continue;
+    const t = last = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime(), type = m[7], pkg = m[8] || '';
+    const inst = (line.match(/instanceId=(-?\d+)/) || [])[1] || pkg;
+    if (type === 'ACTIVITY_RESUMED') { resumed.delete(inst); resumed.set(inst, pkg); screenOn = true; }
+    else if (type === 'ACTIVITY_PAUSED' || type === 'ACTIVITY_STOPPED') resumed.delete(inst);
+    else if (type === 'SCREEN_NON_INTERACTIVE' || type === 'KEYGUARD_SHOWN' || type === 'DEVICE_SHUTDOWN') { screenOn = false; if (type === 'DEVICE_SHUTDOWN') resumed.clear(); }
+    else if (type === 'SCREEN_INTERACTIVE' || type === 'KEYGUARD_HIDDEN') screenOn = true;
+    settle(t);
+  }
+  // 最后一段：确实还是现在的前台 App 才算到现在，不然多半是漏了「切走」的事件，截到最后一条记录
+  if (cur) { const end = nowApp === undefined || nowApp === cur.pkg ? now : Math.max(cur.f, last); if (end - cur.f >= 1000) out.push({ f: cur.f, t: end, pkg: cur.pkg }); }
+  return out;
+}
+
+module.exports = StudyAdapter;
+module.exports.usageIntervals = usageIntervals;   // 给测试用

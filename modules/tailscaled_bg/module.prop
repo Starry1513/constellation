@@ -1,0 +1,6 @@
+id=tailscaled_bg
+name=Tailscale 后台常驻（不占 VPN）
+version=v1.5
+versionCode=15
+author=Claude for starry
+description=以 root 守护进程运行 tailscaled，不走安卓 VPN 通道，和 Clash/加速器等普通 VPN 共存。开机自启、挂了自动拉起。点「操作」看状态/登录。日志：/data/adb/tailscale/log.txt

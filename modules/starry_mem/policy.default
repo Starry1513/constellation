@@ -1,0 +1,9 @@
+# 包名 策略 [参数]   策略：keep / normal / limit / leave 分钟 / cap MB / off
+com.tencent.mm off
+m.c.g.a.i_iwara leave 5
+tv.danmaku.bili leave 20
+com.starry.playtrigger keep
+com.starry.caption keep
+com.starry.wallpaper keep
+org.kde.kdeconnect_tp keep
+com.eusoft.eudic keep

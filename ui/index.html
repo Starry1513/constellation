@@ -1,0 +1,1192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>群星 · Starry Hub</title>
+<link rel="icon" href="/icons/starry.ico" sizes="any"><link rel="icon" type="image/png" href="/icons/starry_512.png"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<style>
+:root{
+  --acc:#c9a7ff; --blur:22px; --tint:.62;
+  --base:#04040c; --n1:124,77,255; --n2:38,110,255; --n3:255,92,170; --neb:.6;
+  --text:#eef1f8; --dim:#a4adc2; --faint:#6f7a93;
+  --glass:rgba(12,13,30,.46); --glass2:rgba(255,255,255,.08); --edge:rgba(255,255,255,.09);
+  --ok:#6ee7b7; --relay:#fbbf6a; --off:#76809a; --bad:#ff8a8a;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--base);transition:background .4s;color:var(--text);font:14px/1.5 "Segoe UI Variable Text","Microsoft YaHei UI","PingFang SC","Noto Sans SC",system-ui,sans-serif;overflow:hidden}
+html.clear,html.clear body{background:transparent}
+#wall{position:fixed;inset:-40px;background:#070a16 center/cover no-repeat;filter:blur(var(--blur)) saturate(1.15) brightness(.85);transform:scale(1.04);transition:opacity .6s;opacity:0}
+#wall.on{opacity:1}
+#tint{position:fixed;inset:0;background:linear-gradient(180deg,rgba(4,4,12,var(--tint)),rgba(6,4,16,calc(var(--tint) + .1)))}
+/* 星云：三团大光雾，跟着主题换色，慢慢漂移 */
+#neb{position:fixed;inset:-20%;pointer-events:none;opacity:var(--neb);filter:blur(40px);animation:drift 90s ease-in-out infinite alternate;
+  background:
+   radial-gradient(38% 28% at 78% 18%,rgba(var(--n1),.42),transparent 70%),
+   radial-gradient(34% 30% at 18% 82%,rgba(var(--n2),.38),transparent 70%),
+   radial-gradient(22% 16% at 58% 58%,rgba(var(--n3),.22),transparent 70%),
+   radial-gradient(60% 14% at 50% 46%,rgba(var(--n1),.10),transparent 75%)}
+@keyframes drift{from{transform:translate(0,0) rotate(0)}to{transform:translate(-3%,2%) rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){#neb{animation:none}}
+#sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.app{position:relative;height:100%;display:flex;flex-direction:column;max-width:1100px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
+.logo{display:flex;align-items:center;gap:9px}
+.logo b{font-size:19px;font-weight:600;letter-spacing:.14em}
+.logo small{color:var(--dim);font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;display:block;margin-top:-3px}
+.grow{flex:1}
+.live{width:8px;height:8px;border-radius:50%;background:var(--off);box-shadow:0 0 0 3px rgba(255,255,255,.05)}
+.live.ok{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.live.bad{background:var(--bad)}
+nav{display:flex;gap:4px;margin:0 16px 12px;padding:4px;border-radius:14px;background:rgba(6,6,18,.55);border:1px solid var(--edge);backdrop-filter:blur(14px);overflow-x:auto;scrollbar-width:none}
+nav button{flex:1;border:0;background:none;color:var(--dim);font:inherit;padding:7px 0;border-radius:9px;cursor:pointer;transition:.2s}
+nav button{white-space:nowrap;padding:7px 10px}
+nav button.on{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--text);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 18px color-mix(in srgb,var(--acc) 25%,transparent)}
+main{flex:1;overflow-y:auto;padding:0 16px 24px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+section{display:none;animation:fade .3s ease}
+section.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.glass{position:relative;background:linear-gradient(160deg,rgba(255,255,255,.035),transparent 40%),var(--glass);border:1px solid var(--edge);border-radius:18px;backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 40px rgba(0,0,0,.35)}
+/* 卡片左上角一点星光 */
+.glass::before{content:'';position:absolute;left:18px;top:-1px;width:70px;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc) 70%,transparent),transparent);opacity:.7}
+.card{padding:14px;margin-bottom:12px}
+.h{font-size:11.5px;letter-spacing:.16em;color:var(--dim);margin:2px 0 10px;display:flex;align-items:center;gap:8px}
+.card>.h::before{content:'✦';color:var(--acc);font-size:9px;letter-spacing:0;text-shadow:0 0 8px var(--acc)}
+.h .grow{height:1px;background:linear-gradient(90deg,var(--edge),transparent)}
+.cols{display:grid;gap:12px}
+@media (min-width:760px){.cols{grid-template-columns:1.1fr 1fr}.devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.devs .card{margin:0}}
+#map{width:100%;height:auto;display:block}
+.dev .top{cursor:pointer}
+.dkv{display:grid;grid-template-columns:76px 1fr;gap:5px 12px;font-size:13px;margin:4px 0 6px}
+.dkv b{color:var(--faint);font-weight:500}
+.dgrid{display:grid;gap:12px}
+@media (min-width:760px){.dgrid{grid-template-columns:1fr 1fr}}
+.tg{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid rgba(255,255,255,.05);font-size:13px}
+.tg:first-child{border-top:0}
+.tg .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tg small{color:var(--faint);display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.sw2{width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.12);position:relative;cursor:pointer;flex:none;border:0}
+.sw2::after{content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#cfd5e4;transition:.2s}
+.sw2.on{background:var(--ok)} .sw2.on::after{left:19px;background:#fff}
+.bar3{display:flex;height:9px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.07);margin:5px 0 3px}
+.bar3 i{display:block;height:100%}
+.big{font:600 30px/1.1 var(--mono)}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:9px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--dim);font:inherit;font-size:12px;padding:3px 11px;cursor:pointer}
+.seg button.on{background:var(--glass2);color:var(--text)}
+.stimer{font:600 38px/1.1 var(--mono);letter-spacing:.04em;margin:4px 0 2px}
+.srow{display:grid;grid-template-columns:4px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}
+.srow:first-child{border-top:0}
+.srow .bar{height:100%;min-height:34px;border-radius:3px}
+.srow .nm{font-weight:600}
+.prog{height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:5px}
+.prog i{display:block;height:100%;border-radius:3px}
+.sform{display:grid;gap:7px;margin:6px 0 10px;font-size:12.5px}
+.sform input{background:rgba(0,0,0,.3);color:var(--text);border:1px solid var(--edge);border-radius:8px;padding:6px 8px;font:inherit;width:100%}
+.tag{font-size:10.5px;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.08);color:var(--faint);margin-left:6px;font-weight:400}
+.capform{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 12px;align-items:center;font-size:12.5px}
+.capform b{white-space:nowrap}
+.capform b{color:var(--faint);font-weight:500}
+.capform select{background:rgba(0,0,0,.3);color:var(--text);border:1px solid var(--edge);border-radius:8px;padding:5px 7px;font:inherit;min-width:0}
+#caplines{margin-top:10px;font-size:13px;display:grid;gap:3px;max-height:180px;overflow:auto}
+#caplines .pt{color:var(--acc)}
+#map text{font-size:11.5px;fill:var(--dim)}
+#map .nm{fill:var(--text);font-size:12.5px}
+.dev .top{display:flex;align-items:center;gap:11px}
+.ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:rgba(0,0,0,.25);border:1px solid var(--edge);color:var(--acc);flex:none}
+.ttl{font-weight:600;font-size:15px}
+.sub{font:11.5px var(--mono);color:var(--faint)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:99px;background:rgba(0,0,0,.25);border:1px solid var(--edge);color:var(--dim);white-space:nowrap}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--off);display:inline-block;flex:none}
+.dot.ok{background:var(--ok)} .dot.relay{background:var(--relay)} .dot.bad{background:var(--bad)}
+.kv{display:grid;grid-template-columns:44px 1fr;gap:5px 10px;font-size:12.5px;margin:11px 0 2px}
+.kv b{color:var(--faint);font-weight:500}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;color:var(--text);background:rgba(255,255,255,.07);border:1px solid var(--edge);border-radius:10px;padding:6px 10px;cursor:pointer;transition:.15s}
+.btn:hover:not(:disabled){background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.25)}
+.btn:disabled{opacity:.32;cursor:default}
+.btn.pri{background:color-mix(in srgb,var(--acc) 22%,transparent);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.btn svg{width:15px;height:15px}
+.dev.off{opacity:.55}
+.notes{margin:10px 0 0;padding:8px 0 0;list-style:none;border-top:1px dashed var(--edge);font-size:12px;color:var(--dim);max-height:96px;overflow:auto}
+.notes li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.big{font-size:30px;font-weight:600;letter-spacing:.02em}
+.bar{height:7px;border-radius:5px;background:rgba(0,0,0,.3);overflow:hidden;display:flex;margin:9px 0}
+.bar span{height:100%}
+.apps{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:12.5px;color:var(--dim);margin-top:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:11px;border-radius:13px;background:rgba(255,255,255,.055);border:1px solid var(--edge);color:var(--text);font:inherit;font-size:12.5px;cursor:pointer;text-align:left;transition:.15s}
+.tile:hover:not(:disabled){background:rgba(255,255,255,.11);transform:translateY(-1px)}
+.tile:disabled{opacity:.32;cursor:default}
+.tile svg{width:20px;height:20px;color:var(--acc)}
+.tile small{color:var(--faint);font-size:11px;margin-top:-6px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.06)}
+.row:first-of-type{border-top:0}
+.row .main{flex:1;min-width:0}
+.row .main div:first-child{font-size:13.5px}
+.row .main div+div{font-size:11.5px;color:var(--faint);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.badge{font-size:11.5px;padding:2px 8px;border-radius:99px;border:1px solid var(--edge);color:var(--dim);white-space:nowrap}
+.badge.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.badge.warn{color:var(--relay);border-color:color-mix(in srgb,var(--relay) 45%,transparent)}
+.badge.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+details summary{cursor:pointer;color:var(--dim);font-size:12.5px;padding:8px 0 2px;list-style:none}
+details summary::before{content:"▸ ";color:var(--faint)}
+details[open] summary::before{content:"▾ "}
+.mini{font-size:12px;color:var(--dim);display:flex;justify-content:space-between;padding:3px 0}
+.set{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06)}
+.set:first-of-type{border-top:0}
+.set label{flex:1}
+.set label small{display:block;color:var(--faint);font-size:11.5px}
+.set output{font:12px var(--mono);color:var(--dim);width:42px;text-align:right}
+input[type=range]{width:140px;accent-color:var(--acc)}
+.seg{display:flex;padding:3px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--edge)}
+.seg button{border:0;background:none;color:var(--dim);font:inherit;font-size:12px;padding:5px 9px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--glass2);color:var(--text)}
+.sw{position:relative;width:40px;height:23px;border-radius:99px;background:rgba(255,255,255,.12);border:1px solid var(--edge);cursor:pointer;transition:.2s;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#dfe4ee;transition:.2s}
+.sw.on{background:color-mix(in srgb,var(--acc) 70%,transparent)}
+.sw.on::after{left:19px;background:#fff}
+.colors{display:flex;gap:8px}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-bottom:6px}
+.themes button{height:62px;border-radius:14px;border:2px solid transparent;cursor:pointer;position:relative;overflow:hidden;box-shadow:inset 0 0 20px rgba(0,0,0,.5)}
+.themes button span{position:absolute;left:8px;bottom:6px;font-size:12px;color:#fff;text-shadow:0 1px 4px #000}
+.themes button.on{border-color:var(--acc);box-shadow:0 0 16px color-mix(in srgb,var(--acc) 45%,transparent),inset 0 0 20px rgba(0,0,0,.4)}
+.colors button{width:24px;height:24px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+.colors button.on{border-color:#fff;box-shadow:0 0 12px currentColor}
+.muted{color:var(--faint);font-size:12px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,16px);opacity:0;pointer-events:none;transition:.25s;padding:10px 15px;border-radius:13px;font-size:13px;max-width:min(92vw,520px);white-space:pre-wrap;z-index:9;background:rgba(20,26,48,.86);border:1px solid var(--edge);backdrop-filter:blur(14px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.err{border-color:rgba(255,138,138,.5)}
+dialog{border:1px solid var(--edge);border-radius:16px;padding:16px;width:min(92vw,420px);color:var(--text);background:rgba(18,22,42,.92);backdrop-filter:blur(20px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog textarea,dialog input{width:100%;min-height:96px;background:rgba(0,0,0,.3);color:var(--text);border:1px solid var(--edge);border-radius:11px;padding:10px;font:inherit;resize:vertical}
+@media (prefers-reduced-motion:reduce){section{animation:none}}
+
+/* ---- 导航：底部常驻一排常用页 + 「设置」；完整的分组侧边栏只在点「设置」时从左边滑出来 ---- */
+nav .ng{font-size:10.5px;letter-spacing:.18em;color:var(--faint);padding:12px 12px 3px;white-space:nowrap}
+nav .ng:first-child{padding-top:4px}
+#menubtn{display:none}
+#pagetitle{font-size:13px;color:var(--dim);letter-spacing:.08em;margin-left:4px}
+#pagetitle::before{content:'·';margin-right:8px;color:var(--faint)}
+nav{position:absolute;z-index:40;left:10px;top:10px;bottom:84px;width:220px;margin:0;flex-direction:column;flex-wrap:nowrap;gap:1px;padding:10px 8px;overflow-y:auto;
+  background:rgba(8,8,22,.9);box-shadow:0 20px 50px rgba(0,0,0,.6);transform:translateX(calc(-100% - 20px));opacity:0;pointer-events:none;
+  transition:transform .32s cubic-bezier(.3,.8,.3,1),opacity .25s ease}
+nav button{flex:none;text-align:left;padding:8px 12px}
+.app.menu nav{transform:none;opacity:1;pointer-events:auto}
+#scrim{position:absolute;inset:0;z-index:35;background:rgba(2,2,10,.35);opacity:0;pointer-events:none;transition:opacity .25s}
+.app.menu #scrim{opacity:1;pointer-events:auto}
+#dock{display:flex;gap:2px;margin:0 12px 12px;padding:5px;border-radius:18px;background:rgba(6,6,18,.62);border:1px solid var(--edge);backdrop-filter:blur(16px) saturate(140%);
+  box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);position:relative;z-index:41}
+#dock button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--faint);font:inherit;font-size:11px;letter-spacing:.06em;padding:6px 0 4px;border-radius:13px;cursor:pointer;transition:.2s}
+#dock button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#dock button:hover{color:var(--text)}
+#dock button.on{color:var(--text);background:color-mix(in srgb,var(--acc) 16%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 18px color-mix(in srgb,var(--acc) 22%,transparent)}
+#dock button.on svg{stroke:var(--acc);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--acc) 60%,transparent))}
+@media (min-width:760px){ .app{max-width:1100px} #dock{align-self:center;width:min(560px,calc(100% - 24px))} }
+
+/* ---------- 启动动画：星座在正中逐颗亮起、连线，然后缩小飞到左上角的 logo 位置 ---------- */
+#splash{position:fixed;inset:0;z-index:9999;cursor:pointer}
+#splash .sp-bg{position:absolute;inset:0;background:radial-gradient(55% 45% at 50% 46%,rgba(124,77,255,.30),transparent 70%),radial-gradient(40% 30% at 30% 70%,rgba(38,110,255,.16),transparent 70%),var(--base);transition:opacity .7s ease .05s}
+#splash.fly .sp-bg{opacity:0}
+#splash.gone{opacity:0;transition:opacity .3s;pointer-events:none}
+#splash .sp-lock{position:fixed;margin:0;transform-origin:50% 50%;transition:transform .8s cubic-bezier(.7,0,.2,1)}
+#splash .sp-lock svg{width:30px;height:30px;overflow:visible;flex:none}
+#splash .sp-line{stroke-dasharray:1;stroke-dashoffset:1}
+#splash .sp-star{opacity:0;transform:scale(0);transform-box:fill-box;transform-origin:center}
+#splash .sp-txt{opacity:0;transform:translateX(-4px)}
+#splash.play .sp-star{animation:spPop .5s cubic-bezier(.3,1.6,.5,1) forwards}
+#splash.play .sp-line{animation:spDraw .45s ease-out forwards}
+#splash.play .sp-txt{animation:spTxt .6s ease-out 1.05s forwards}
+#splash.play .sp-glow{animation:spGlow 2.4s ease-in-out .9s infinite alternate}
+@keyframes spPop{to{opacity:1;transform:scale(1)}}
+@keyframes spDraw{to{stroke-dashoffset:0}}
+@keyframes spTxt{to{opacity:1;transform:none}}
+@keyframes spGlow{from{filter:drop-shadow(0 0 .6px var(--acc))}to{filter:drop-shadow(0 0 2.2px var(--acc))}}
+html.sp-cover .app{opacity:0}
+html.sp-anim .app{transition:opacity .7s ease}
+html.sp-logo header .logo{visibility:hidden}
+
+/* 可折叠的卡片（星链聊天） */
+.fold-t{cursor:pointer}
+.foldbtn{padding:4px 7px;display:inline-flex;align-items:center}
+.foldbtn svg{transition:transform .25s}
+.card.folded .foldbtn svg{transform:rotate(-90deg)}
+.card.folded #slchat,.card.folded #slform{display:none!important}
+.card.folded>.h{margin-bottom:0}
+#slpeek{display:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:0;font-size:12px}
+.card.folded #slpeek{display:inline}
+
+/* 星链设备：一台一块，名字 / 信息 / 按钮各一行 */
+#sldevs{display:flex;flex-direction:column;gap:8px}
+.sldev{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--edge)}
+.sldev.off{opacity:.6}
+.sldev .sl1{display:flex;align-items:center;gap:8px}
+.sldev .sl1 b{font-weight:600}
+.sldev .sl1 .chip{margin-left:auto;font-size:11px;color:var(--dim);border:1px solid var(--edge);border-radius:8px;padding:0 7px}
+.sldev .sl2{font-size:12px;margin:3px 0 0 16px;word-break:break-all}
+.sldev .sl3{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 0 16px}
+
+/* 无线 ADB */
+.inp{font:inherit;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--edge);border-radius:10px;padding:6px 10px}
+.wdd{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--edge);margin-bottom:8px}
+.wdd .w1{display:flex;align-items:center;gap:8px}.wdd .w1 b{font-weight:600}
+.wdd .w2{font-size:12px;color:var(--dim);margin:3px 0 0 16px;word-break:break-all}
+.wdd .w3{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 0 16px;font-size:12.5px}
+.wsw{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--dim);white-space:nowrap;flex:none}
+.wsw i{width:30px;height:17px;border-radius:9px;background:rgba(255,255,255,.14);position:relative;transition:.2s;flex:none}
+.wsw i::after{content:'';position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#cfd3e6;transition:.2s}
+.wsw.on{color:var(--text)}.wsw.on i{background:color-mix(in srgb,var(--acc) 60%,transparent)}.wsw.on i::after{left:15px;background:#fff}
+.wdbadge{font-size:11px;border-radius:8px;padding:0 7px;border:1px solid var(--edge);color:var(--dim);margin-left:auto}
+.wdbadge.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+
+/* 学习记录：几点到几点在干啥 */
+.srec{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}.srec:last-child{border:0}
+.srec .r1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.srec .r1 .tt{font-variant-numeric:tabular-nums;font-weight:600}
+.srec .r2{font-size:12px;color:var(--dim);margin:3px 0 0 16px;line-height:1.6}
+.srec .r3{font-size:12.5px;margin:4px 0 0 16px}
+.faint{color:var(--faint)}
+
+/* 防溢出 / 统一样式 */
+main :is(input:not([type]),input[type=text],input[type=number],input[type=time],input[type=url],input[type=password],input[type=search],select,textarea){font:inherit;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--edge);border-radius:9px;padding:5px 9px;max-width:100%;min-width:0;box-sizing:border-box}
+main select option{background:#141632;color:var(--text)}
+.syncrow{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:12px}
+.syncrow .lbl{color:var(--faint);flex:none;width:32px}
+.syncrow .msg{flex:1;min-width:0;color:var(--dim);overflow-wrap:anywhere}
+.syncrow .btn{flex:none;padding:2px 9px}
+.acts{flex-wrap:wrap}
+.card{min-width:0;overflow-wrap:anywhere}
+.btn{white-space:nowrap}
+
+/* 星链：手机通知、电脑命令 */
+.sln{padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--edge);margin-bottom:6px}
+.sln .n1{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.sln .n1 b{color:var(--text);font-weight:600;font-size:13px}
+.sln .n2{font-size:13px;margin:3px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:6.5em;overflow:hidden}
+.sln .n3{display:flex;gap:6px;margin-top:6px}
+.sln .x{margin-left:auto;padding:1px 8px}
+.slc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;margin-bottom:6px;align-items:center}
+</style>
+</head>
+<body>
+<div id="splash" hidden><div class="sp-bg"></div>
+  <div class="sp-lock logo">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="var(--acc)" stroke-width="1" opacity=".55" fill="none">
+      <path class="sp-line" pathLength="1" d="M6 22L13 9" style="animation-delay:.25s"/><path class="sp-line" pathLength="1" d="M13 9l8 6" style="animation-delay:.5s"/>
+      <path class="sp-line" pathLength="1" d="M21 15l6-9" style="animation-delay:.72s"/><path class="sp-line" pathLength="1" d="M13 9l-2 15" style="animation-delay:.88s"/></g>
+      <g fill="var(--acc)" class="sp-glow"><circle class="sp-star" cx="6" cy="22" r="2" style="animation-delay:.1s"/><circle class="sp-star" cx="13" cy="9" r="2.6" style="animation-delay:.32s"/>
+      <circle class="sp-star" cx="21" cy="15" r="1.8" style="animation-delay:.58s"/><circle class="sp-star" cx="27" cy="6" r="1.6" style="animation-delay:.8s"/><circle class="sp-star" cx="11" cy="24" r="1.4" style="animation-delay:.96s"/></g></svg>
+    <div class="sp-txt"><b>群星</b><small>Starry Hub</small></div>
+  </div></div>
+<script>
+// 启动动画：每次启动群星只播一次（中台重启刷新页面不重播）；面板第一次真正显示出来才开始；点一下跳过
+(function(){
+  var sp=document.getElementById('splash'), H=document.documentElement, played=false;
+  var seen=false; try{ seen=!!sessionStorage.getItem('starrySplash') && !/[?&]splash=hold/.test(location.search) }catch(e){}
+  if(seen || (window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){ sp.remove(); window.starrySplash=function(){}; return; }
+  sp.hidden=false; H.classList.add('sp-cover','sp-logo');
+  function place(){
+    var L=document.querySelector('header .logo'), lock=sp.querySelector('.sp-lock');
+    if(!L) return lock;
+    var r=L.getBoundingClientRect(), W=innerWidth, Hh=innerHeight;
+    lock.style.left=r.left+'px'; lock.style.top=r.top+'px'; lock.style.width=r.width+'px'; lock.style.height=r.height+'px';
+    var S=Math.max(1.8,Math.min(4.2,(W*.6)/r.width,(Hh*.32)/r.height));
+    lock.style.transition='none';
+    lock.style.transform='translate('+(W/2-(r.left+r.width/2))+'px,'+(Hh*.46-(r.top+r.height/2))+'px) scale('+S+')';
+    void lock.offsetWidth; lock.style.transition='';
+    return lock;
+  }
+  function play(){
+    if(played) return; played=true;
+    try{ sessionStorage.setItem('starrySplash','1') }catch(e){}
+    var lock=place(); sp.classList.add('play');
+    var t, flown=false;
+    function finish(){ H.classList.remove('sp-cover','sp-logo'); if(sp.parentNode){ sp.classList.add('gone'); setTimeout(function(){ sp.remove(); H.classList.remove('sp-anim') },320); } }
+    function fly(){ if(flown) return; flown=true; clearTimeout(t); lock=place();   // place() 里已经强制排版过，这里直接开始过渡
+      H.classList.add('sp-anim'); H.classList.remove('sp-cover'); sp.classList.add('fly'); lock.style.transform='none';
+      setTimeout(finish,820);
+    }
+    window.starrySplashFly=fly;
+    if(/[?&]splash=hold/.test(location.search)) return;   // 调试：停住不飞，方便逐帧检查
+    t=setTimeout(fly,1900);
+    setTimeout(finish,5000);   // 保险：页面在后台动画被暂停之类的情况，5 秒后无论如何收起
+    sp.addEventListener('click',fly);
+  }
+  window.starrySplash=play;
+  function tryPlay(){ if(document.visibilityState==='visible') play(); }
+  document.addEventListener('DOMContentLoaded',function(){
+    if(!document.querySelector('header .logo')){ sp.remove(); H.classList.remove('sp-cover','sp-logo'); return; }
+    tryPlay();
+  });
+  document.addEventListener('visibilitychange',function(){ if(document.readyState!=='loading') tryPlay(); });
+  // 托盘程序打开面板时会发 'shown'
+  try{ window.chrome.webview.addEventListener('message',function(e){ if(e.data==='shown'&&document.readyState!=='loading') play(); }); }catch(e){}
+  // 窗口大小变了：重新对准 logo 的位置
+  window.addEventListener('resize',function(){ if(played&&!sp.classList.contains('fly')) place(); });
+})();
+</script>
+<div id="wall"></div><div id="tint"></div><div id="neb"></div><canvas id="sky"></canvas>
+<div class="app">
+  <header>
+    <button class="btn" id="menubtn" title="菜单" aria-label="菜单" style="padding:5px 8px">☰</button>
+    <div class="logo">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><g stroke="var(--acc)" stroke-width="1" opacity=".55"><path d="M6 22L13 9l8 6 6-9"/><path d="M13 9l-2 15"/></g>
+        <g fill="var(--acc)"><circle cx="6" cy="22" r="2"/><circle cx="13" cy="9" r="2.6"/><circle cx="21" cy="15" r="1.8"/><circle cx="27" cy="6" r="1.6"/><circle cx="11" cy="24" r="1.4"/></g></svg>
+      <div><b>群星</b><small>Starry Hub</small></div>
+    </div>
+    <span id="pagetitle"></span>
+    <div class="grow"></div>
+    <span class="muted" id="upd"></span>
+    <button class="btn" id="bigview" title="在浏览器里大窗口打开" style="display:none;padding:4px 7px"></button>
+    <span class="live" id="live" title="中台连接"></span>
+  </header>
+  <div id="scrim"></div>
+  <nav id="nav">
+    <div class="ng">总览</div>
+    <button data-tab="overview" class="on">概览</button>
+    <div class="ng">连接</div>
+    <button data-tab="starlink">星链</button>
+    <button data-tab="wadb" data-need="adb">无线 ADB</button>
+    <div class="ng">小功能</div>
+    <button data-tab="study" data-need="study">学习</button>
+    <button data-tab="stats" data-need="study">统计</button>
+    <button data-tab="cap" data-need="caption">字幕</button>
+    <button data-tab="mem" data-need="memory">内存管家</button>
+    <button data-tab="modpg" data-need="modules">平板模块</button>
+    <div class="ng">系统</div>
+    <button data-tab="feat">功能管理</button>
+    <button data-tab="console">控制台</button>
+    <button data-tab="settings">设置</button>
+  </nav>
+  <main>
+    <section id="overview" class="on">
+      <div class="cols">
+        <div class="glass card"><div class="h">星图<span class="grow"></span><span id="netname"></span></div><svg id="map" viewBox="0 0 400 214" role="img" aria-label="设备连接星图"></svg></div>
+        <div class="glass card" id="usage"><div class="h">今日使用</div><div class="muted">等待数据…</div></div>
+      </div>
+      <div class="devs" id="devs"></div>
+    </section>
+
+
+    <section id="detail">
+      <div class="glass card"><div class="h"><button class="btn" style="padding:3px 10px" onclick="dtClose()">← 返回</button><span id="dtname" style="font-size:15px;color:var(--text);letter-spacing:0;margin-left:6px"></span><span class="grow"></span><button class="btn" style="padding:3px 10px" onclick="dtLoad()">刷新</button></div><div id="dtbody"><div class="muted">读取中…</div></div></div>
+    </section>
+
+    <section id="stats">
+      <iframe id="statsframe" title="统计" scrolling="no" style="display:block;width:100%;height:600px;border:0;background:transparent;overflow:hidden" allowtransparency="true"></iframe>
+    </section>
+    <section id="study">
+      <div class="glass card"><div class="h">群星学习<span class="grow"></span><span id="splan" class="muted"></span></div>
+        <div class="acts" style="margin:0"><button class="btn pri" onclick="goStats('stats')">📊 统计（每台设备干了啥）</button><button class="btn" onclick="goStats('plan')">📝 今日计划 / 复盘</button><button class="btn" onclick="goStats('list')">UP 主名单</button></div><div id="saway"></div></div>
+      <div class="glass card" id="vocabcard"><div class="h">单词复习<span class="grow"></span><span id="vst" class="muted"></span></div><div id="vnow"></div><div id="vset"></div></div>
+      <div class="glass card"><div class="h">现在<span class="grow"></span><span class="seg" id="smode"><button data-m="manual">手动</button><button data-m="auto">自动</button></span></div><div id="snow"></div></div>
+      <div class="glass card"><div class="h">科目<span class="grow"></span><button class="btn" style="padding:3px 9px" onclick="sAddForm()">＋ 新科目</button></div><div id="sadd"></div><div id="ssubs"></div></div>
+      <div class="glass card"><div class="h">今天的课<span class="grow"></span><span id="scalst" class="muted"></span></div><div id="scal"></div></div>
+      <div class="glass card"><div class="h">最近记录<span class="grow"></span></div><div id="srec"></div></div>
+    </section>
+
+
+    <section id="wadb">
+      <div class="glass card"><div class="h">无线 ADB<span class="grow"></span><span id="wdtake" class="muted"></span><button class="btn" onclick="act('adb','wadbRefresh')">重新扫描</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:8px">设备开着「无线调试」就会被自动发现、自动连上；IP 变了、端口变了也认得。广播被挡住时会扫上次的 IP。内网穿透开着时，出门在外经 Tailscale 连（设备上 adbd 在 5555 端口监听）。</div>
+        <div id="wddevs"><div class="muted">等待数据…</div></div></div>
+      <div class="glass card"><div class="h">各设备的群星 App<span class="grow"></span><button class="btn" onclick="act('adb','appsRefresh')">刷新</button><button class="btn pri" onclick="act('adb','appUpdateAll')">全部更新</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:8px">对比每台设备上装的群星系 App 和电脑 D:\android 里最新的 APK，旧了一键装新的（覆盖安装，数据不丢）。</div>
+        <div id="wdapps"><div class="muted">读取中…</div></div></div>
+      <div class="glass card" id="wdfreshcard" style="display:none"><div class="h">新发现的设备</div><div id="wdfresh"></div></div>
+      <div class="glass card"><div class="h">配对新设备</div>
+        <div class="muted" style="font-size:12px;margin-bottom:8px">设备上：开发者选项 → 无线调试 → 使用配对码配对设备。下面会自动出现它，输入 6 位配对码就行；没出现的话手动填地址。</div>
+        <div id="wdpair"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="wdaddr" placeholder="192.168.0.25:37123" style="flex:1;min-width:150px" class="inp"><input id="wdcode" placeholder="配对码" maxlength="6" style="width:90px" class="inp"><button class="btn" onclick="wdPair($('#wdaddr').value,$('#wdcode').value)">配对</button></div></div>
+      <div class="glass card"><div class="h">日志</div><pre id="wdlog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
+    </section>
+    <section id="starlink">
+      <div class="glass card"><div class="h">群星链接<span class="grow"></span><span id="slme" class="muted"></span>
+        <button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
+        <div id="sldevs"><div class="muted">等待数据…</div></div></div>
+      <div class="glass card"><div class="h">手机通知<span class="grow"></span><span id="slncount" class="muted"></span><button class="btn" onclick="act('starlink','notifClear')">清空</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会出现在这里，能直接回复（微信、短信这类带「回复」的）或者划掉。手机上要给「群星」打开通知使用权。</div>
+        <div id="slnotifs"></div></div>
+      <div class="glass card"><div class="h">电脑命令<span class="grow"></span><button class="btn" onclick="slCmdAdd()">＋ 加一条</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的群星链接里点一下，就让这台电脑执行。starry:mirror = 投屏那台手机，starry:panel = 打开群星面板，starry:mute = 静音；其它的按命令行执行。</div>
+        <div id="slcmds"></div>
+        <div class="acts" style="margin-top:8px"><button class="btn pri" onclick="slCmdSave()">保存并推给手机</button><button class="btn" onclick="act('starlink','cmdReset')">恢复默认</button></div></div>
+      <div class="glass card" id="slchatcard"><div class="h"><span class="fold-t" onclick="slFold()">群星聊天</span><span id="slpeek" class="muted"></span><span class="grow"></span><span id="slkoofr" class="muted"></span>
+        <button class="btn" onclick="act('starlink','koofrSync')">同步 Koofr</button><button class="btn foldbtn" id="slfoldbtn" title="折叠 / 展开" aria-label="折叠或展开聊天" onclick="slFold()"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div id="slchat" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+        <form id="slform" style="display:flex;gap:8px;margin-top:10px"><input id="slmsg" autocomplete="off" placeholder="发给所有已配对的星…" style="flex:1;font:inherit;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--edge);border-radius:10px;padding:7px 10px"><button class="btn">发送</button></form></div>
+      <div class="glass card"><div class="h">日志</div><pre id="sllog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
+    </section>
+
+    <section id="feat">
+      <div class="glass card"><div class="h">功能管理<span class="grow"></span><span id="featst" class="muted"></span><button class="btn" onclick="featLoad()">刷新</button></div>
+        <div class="muted" style="margin:2px 0 6px">群星分三层：<b>连接</b>让设备互相连通（必需）· <b>服务</b>跑在连接上的跨设备能力 · <b>小功能</b>个人向、可随时关。开关后中台会自动重启几秒。</div>
+      </div>
+      <div id="featlist"></div>
+    </section>
+
+    <section id="cap">
+      <div class="glass card" id="capcard"><div class="h">实时字幕<span class="grow"></span><span id="capst" class="muted"></span></div><div id="capctl"></div><div id="caplines"></div></div>
+    </section>
+
+    <section id="mem">
+      <div class="glass card" id="memcard"><div class="h">内存管家 · 平板<span class="grow"></span><span id="memst" class="muted"></span></div><div id="memsum"></div><div id="memlist"></div></div>
+    </section>
+
+    <section id="modpg">
+      <div class="glass card" id="modcard"><div class="h">平板模块与应用<span class="grow"></span><span id="rootinfo" class="muted"></span></div><div id="mods"></div></div>
+    </section>
+
+    <section id="console">
+      <div class="glass card"><div class="h">终端<span class="grow"></span></div><div class="tiles" id="terms"></div></div>
+      <div class="glass card"><div class="h">窗口<span class="grow"></span></div><div class="tiles" id="wins"></div></div>
+      <div class="glass card"><div class="h">服务状态<span class="grow"></span></div><div id="svc"></div></div>
+    </section>
+
+    <section id="settings">
+      <div class="glass card" style="padding:0;overflow:hidden"><img src="/icons/starry_cover_small.jpg" srcset="/icons/starry_cover_small.jpg 800w, /icons/starry_cover.png 1600w" sizes="(max-width:800px) 100vw, 800px" alt="群星 Constellation · Starry Hub" style="display:block;width:100%;height:auto">
+        <div style="padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">关于群星 · 把你所有的设备，连成一片星空</span><span class="grow"></span><button class="btn" onclick="useStarryWall()">用群星星云当背景</button></div></div>
+      <div class="glass card"><div class="h">窗口<span class="grow"></span></div>
+        <div class="set"><label>面板浓度<small>越低越透，能看到后面的桌面</small></label><input type="range" min="20" max="100" data-k="opacity"><output></output></div>
+        <div class="set"><label>面板大小</label><div class="seg" data-k="size"><button data-v="normal">标准</button><button data-v="large">大</button></div></div>
+        <div class="set"><label>点别处自动收起<small>关掉后面板会一直留着</small></label><div class="sw" data-k="autoHide"></div></div>
+        <div class="set"><label>置顶</label><div class="sw" data-k="topmost"></div></div>
+        <div class="set"><label>开机自动启动</label><div class="sw" id="autostart"></div></div>
+      </div>
+      <div class="glass card"><div class="h">背景<span class="grow"></span></div>
+        <div class="set"><label>背景图</label><div class="seg" data-k="bg"><button data-v="acrylic">透出桌面</button><button data-v="desktop">壁纸</button><button data-v="custom">自定义</button><button data-v="stars">纯星空</button></div></div>
+        <div class="set"><label>自定义图片<small>选一张你喜欢的图当面板背景</small></label><button class="btn" id="pickwall">选择图片…</button></div>
+        <div class="set"><label>磨砂模糊</label><input type="range" min="0" max="40" data-k="blur"><output></output></div>
+      </div>
+      <div class="glass card"><div class="h">主题<span class="grow"></span></div>
+        <div class="themes" id="themes"></div>
+        <div class="set"><label>星云浓度<small>背景里彩色星云的亮度</small></label><input type="range" min="0" max="100" data-k="nebula"><output></output></div>
+        <div class="set"><label>自选强调色<small>按钮、标题星光、选中项的颜色</small></label><input type="color" id="accpick" style="width:44px;height:28px;border:0;background:none;padding:0;cursor:pointer"></div>
+      </div>
+      <div class="glass card"><div class="h">星空<span class="grow"></span></div>
+        <div class="set"><label>星星数量</label><input type="range" min="0" max="320" step="10" data-k="stars"><output></output></div>
+        <div class="set"><label>流星</label><div class="sw" data-k="meteors"></div></div>
+        <div class="set"><label>强调色</label><div class="colors" id="colors"></div></div>
+      </div>
+      <div class="glass card"><div class="h">关于<span class="grow"></span></div>
+        <div class="mini"><span>版本</span><span id="ver">—</span></div>
+        <div class="mini"><span>本机打开</span><span style="font-family:var(--mono)">http://127.0.0.1:8787</span></div>
+        <div class="mini"><span>手机经 Tailscale 打开</span><span style="font-family:var(--mono)" id="tsurl">—</span></div>
+        <div class="acts"><button class="btn" onclick="open_('config')">编辑设备配置</button><button class="btn" onclick="open_('hubLog')">中台日志</button><button class="btn" onclick="open_('folder')">项目文件夹</button></div>
+      </div>
+    </section>
+  </main>
+  <div id="dock">
+    <button data-go="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>概览</button>
+    <button data-go="starlink"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2"/><circle cx="12" cy="7" r="2.4"/><circle cx="18" cy="14" r="2"/><path d="M7.2 15.3l3.6-6.3M13.8 8.6l3 4"/></svg>星链</button>
+    <button data-go="study" data-need="study"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>学习</button>
+    <button data-go="stats" data-need="study"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="6.5" width="3" height="11" rx="1"/><rect x="15.5" y="9" width="3" height="8.5" rx="1"/></svg>统计</button>
+    <button id="dockset"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>设置</button>
+  </div>
+</div>
+
+<dialog id="dlg"><form method="dialog">
+  <div style="font-weight:600;margin-bottom:9px" id="dlgT"></div>
+  <textarea id="dlgX"></textarea>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" value="cancel">取消</button><button class="btn pri" value="ok">发送</button></div>
+</form></dialog>
+<input type="file" id="file" hidden><input type="file" id="wallfile" accept="image/*" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=null, CFG={};
+const WV=window.chrome&&window.chrome.webview, APP=!!WV&&new URLSearchParams(location.search).has('app');
+const tell=m=>{ try{ WV&&WV.postMessage(m); }catch(e){} };
+
+/* ---------- 图标 ---------- */
+const P={
+ pc:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+ pad:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M19 12h.01"/>',
+ phone:'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+ other:'<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>',
+ term:'<path d="M5 7l5 5-5 5M12 17h7"/>', root:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9.5 12l2 2 3.5-4"/>',
+ shell:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h4"/>',
+ cast:'<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M10 9l5 3-5 3z"/>',
+ kde:'<circle cx="7" cy="12" r="2.5"/><circle cx="17" cy="6.5" r="2.5"/><circle cx="17" cy="17.5" r="2.5"/><path d="M9.2 10.8l5.6-3M9.2 13.2l5.6 3"/>',
+ globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', panel:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16"/>',
+ link:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+ folder:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', log:'<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3"/>',
+ gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+ text:'<path d="M4 6h16M4 12h10M4 18h7"/>', clip:'<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>',
+ file:'<path d="M12 4v12M7 9l5-5 5 5M5 20h14"/>', bell:'<path d="M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0"/>',
+ ping:'<path d="M12 12m-2 0a2 2 0 104 0 2 2 0 10-4 0M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>',
+ retry:'<path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/>', web:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>'
+};
+const I=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${P[n]||P.other}</svg>`;
+
+/* ---------- 星空 ---------- */
+const sky=$('#sky'), cx=sky.getContext('2d'); let stars=[], meteors=[], W=0,H=0, DPR=Math.min(2,devicePixelRatio||1), lastMeteor=0;
+let band=[], cons=[];
+function seed(n){ stars=Array.from({length:n},()=>({x:Math.random(),y:Math.random(),r:Math.random()**2.2*1.5+.25,p:Math.random()*6.3,s:.4+Math.random()*1.4,
+  c:Math.random()<.12?'255,214,150':Math.random()<.1?'170,200,255':'255,255,255'}));
+  // 银河：沿一条斜带撒很多很暗的小星
+  band=Array.from({length:Math.round(n*2.2)},()=>{ const t=Math.random(), off=(Math.random()+Math.random()+Math.random()-1.5)*.13;
+    return {x:t, y:.15+t*.6+off, r:Math.random()*.7+.15, a:.15+Math.random()*.35}; });
+  // 星座：几组亮星用细线连起来
+  cons=[[[.12,.16],[.18,.11],[.25,.14],[.29,.22],[.24,.27]],[[.70,.70],[.76,.64],[.83,.67],[.86,.76]],[[.80,.12],[.86,.20],[.92,.15]],[[.40,.86],[.47,.80],[.53,.84]]]; }
+function resize(){ W=innerWidth;H=innerHeight;sky.width=W*DPR;sky.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener('resize',resize); resize(); seed(140);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let tPrev=0;
+function frame(t){
+  requestAnimationFrame(frame);
+  if(document.hidden||t-tPrev<33) return; tPrev=t;
+  cx.clearRect(0,0,W,H);
+  const ac=getComputedStyle(document.documentElement).getPropertyValue('--n1').trim()||'255,255,255';
+  for(const b of band){ cx.fillStyle=`rgba(${ac},${b.a*.5})`; cx.fillRect(b.x*W,b.y*H,b.r,b.r); cx.fillStyle=`rgba(255,255,255,${b.a})`; cx.fillRect(b.x*W+.3,b.y*H+.3,b.r*.6,b.r*.6); }
+  const ca=still?.5:.32+.18*Math.sin(t/2600);
+  cx.lineWidth=.7;
+  for(const c of cons){ cx.strokeStyle=`rgba(${ac},${ca*.55})`; cx.beginPath(); c.forEach(([x,y],i)=>i?cx.lineTo(x*W,y*H):cx.moveTo(x*W,y*H)); cx.stroke();
+    for(const [x,y] of c){ cx.fillStyle=`rgba(255,255,255,${.6+ca*.6})`; cx.beginPath(); cx.arc(x*W,y*H,1.6,0,6.283); cx.fill();
+      cx.fillStyle=`rgba(${ac},${ca*.35})`; cx.beginPath(); cx.arc(x*W,y*H,5,0,6.283); cx.fill(); } }
+  for(const s of stars){ const a=still?.75:.45+.55*Math.sin(s.p+t/1000*s.s); cx.fillStyle=`rgba(${s.c},${(a*.9).toFixed(3)})`;
+    cx.beginPath(); cx.arc(s.x*W,(s.y*H+t*.0015*s.r)%H,s.r,0,6.283); cx.fill();
+    if(s.r>1.25){ cx.fillStyle=`rgba(${s.c},${(a*.12).toFixed(3)})`; cx.beginPath(); cx.arc(s.x*W,(s.y*H+t*.0015*s.r)%H,s.r*3.2,0,6.283); cx.fill(); } }
+  if(CFG.meteors!==false && !still && t-lastMeteor>6000+Math.random()*9000){ lastMeteor=t; meteors.push({x:Math.random()*W*.8+W*.2,y:Math.random()*H*.35,v:7+Math.random()*5,l:0}); }
+  meteors=meteors.filter(m=>m.l<1);
+  for(const m of meteors){ m.l+=.022; const x=m.x-m.l*m.v*55, y=m.y+m.l*m.v*28, g=cx.createLinearGradient(x,y,x+90,y-45);
+    g.addColorStop(0,`rgba(255,240,210,${.9*(1-m.l)})`); g.addColorStop(1,'rgba(255,240,210,0)');
+    cx.strokeStyle=g; cx.lineWidth=1.4; cx.beginPath(); cx.moveTo(x,y); cx.lineTo(x+90,y-45); cx.stroke(); }
+}
+requestAnimationFrame(frame);
+
+/* ---------- 设置 ---------- */
+const COLORS=['#c9a7ff','#ffd98a','#8fd3ff','#ffa6c9','#7ef0c0','#ffffff'];
+// 主题 = 强调色 + 三团星云的颜色 + 底色
+const THEMES={
+  nebula:{name:'星云紫',acc:'#c9a7ff',n1:'124,77,255',n2:'38,110,255',n3:'255,92,170',base:'#04040c'},
+  aurora:{name:'极光',acc:'#7ef0c0',n1:'0,190,150',n2:'30,90,220',n3:'120,255,210',base:'#02080b'},
+  gold:{name:'星辉金',acc:'#ffd98a',n1:'200,130,50',n2:'80,60,190',n3:'255,190,100',base:'#06050a'},
+  crimson:{name:'绯红',acc:'#ff8fa8',n1:'210,40,100',n2:'90,30,170',n3:'255,120,90',base:'#080309'},
+  ice:{name:'冰蓝',acc:'#8fd3ff',n1:'40,140,255',n2:'20,60,170',n3:'140,225,255',base:'#02050d'},
+  deep:{name:'深空',acc:'#e8ecf5',n1:'80,90,130',n2:'40,50,90',n3:'150,160,200',base:'#020204'}};
+const hex2rgb=h=>{ const m=String(h||'').match(/^#?([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i); return m?[1,2,3].map(i=>parseInt(m[i],16)).join(','):null; };
+$('#themes').innerHTML=Object.entries(THEMES).map(([k,t])=>`<button data-t="${k}" title="${t.name}" style="background:radial-gradient(circle at 35% 35%,rgb(${t.n3}),rgb(${t.n1}) 45%,rgb(${t.n2}) 75%,${t.base})"><span>${t.name}</span></button>`).join('');
+$('#colors').innerHTML=COLORS.map(c=>`<button data-c="${c}" style="background:${c};color:${c}" title="${c}"></button>`).join('');
+function applyLook(){
+  const r=document.documentElement.style;
+  // 浏览器里没有系统磨砂；在平板/手机（群星安卓 App）上不显示电脑壁纸，默认纯宇宙
+  const MOBILE=/StarryHubAndroid|Android/i.test(navigator.userAgent);
+  const bg=MOBILE&&CFG.bg!=='custom'?'stars':CFG.bg==='acrylic'&&!APP?'desktop':CFG.bg;
+  const th=THEMES[CFG.theme]||THEMES.nebula;
+  r.setProperty('--acc',CFG.accent||th.acc); r.setProperty('--blur',(CFG.blur??22)+'px');
+  r.setProperty('--n1',th.n1); r.setProperty('--n2',th.n2); r.setProperty('--n3',th.n3); r.setProperty('--base',th.base);
+  r.setProperty('--neb',((CFG.nebula??60)/100).toFixed(2));
+  $$('#themes button').forEach(b=>b.classList.toggle('on',b.dataset.t===(CFG.theme||'nebula')));
+  if($('#accpick')) $('#accpick').value=CFG.accent||th.acc;
+  const meta=document.querySelector('meta[name=theme-color]'); if(meta) meta.content=th.base;
+  try{ window.StarryNative&&StarryNative.theme(CFG.theme||'nebula',CFG.accent||th.acc); }catch(e){}   // 群星安卓 App：状态栏跟着换色
+  r.setProperty('--tint',(Math.min(.95,(CFG.opacity??70)/100*.92)).toFixed(2));
+  document.documentElement.classList.toggle('clear',bg==='acrylic');
+  if(stars.length!==(CFG.stars??140)) seed(CFG.stars??140);
+  const wall=$('#wall');
+  if(bg==='stars'||bg==='acrylic'){ wall.classList.remove('on'); }
+  else { const img=new Image(); img.onload=()=>{ wall.style.backgroundImage=`url(${img.src})`; wall.classList.add('on'); }; img.onerror=()=>wall.classList.remove('on'); img.src='/api/wallpaper?t='+Date.now(); }
+  $$('[data-k]').forEach(el=>{ const k=el.dataset.k, v=CFG[k];
+    if(el.type==='range'){ el.value=v; el.nextElementSibling.textContent=v+(k==='opacity'||k==='nebula'?'%':k==='blur'?'px':''); }
+    else if(el.classList.contains('seg')) $$(`[data-k="${k}"] button`).forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+    else if(el.classList.contains('sw')) el.classList.toggle('on',!!v); });
+  $$('#colors button').forEach(b=>b.classList.toggle('on',b.dataset.c===CFG.accent));
+}
+let saveT, lastBg;
+function setK(k,v){ CFG[k]=v; applyLook();
+  clearTimeout(saveT); saveT=setTimeout(()=>post('/api/settings',CFG).then(r=>{ if(r.ok){ CFG=r.settings; tell('settings'); } }),250); }
+$$('input[type=range][data-k]').forEach(el=>el.addEventListener('input',()=>setK(el.dataset.k,+el.value)));
+$$('.seg[data-k] button').forEach(b=>b.addEventListener('click',()=>setK(b.parentElement.dataset.k,b.dataset.v)));
+$$('.sw[data-k]').forEach(el=>el.addEventListener('click',()=>setK(el.dataset.k,!CFG[el.dataset.k])));
+$$('#colors button').forEach(b=>b.addEventListener('click',()=>setK('accent',b.dataset.c)));
+$$('#themes button').forEach(b=>b.addEventListener('click',()=>{ CFG.accent=THEMES[b.dataset.t].acc; setK('theme',b.dataset.t); }));
+$('#accpick').addEventListener('input',e=>setK('accent',e.target.value));
+$('#pickwall').onclick=()=>$('#wallfile').click();
+$('#wallfile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; toast('正在设置背景…');
+  const r=await fetch('/api/wallpaper?name='+encodeURIComponent(f.name),{method:'POST',headers:{'X-Starry':'1'},body:f}).then(r=>r.json()).catch(e=>({ok:false,error:e.message}));
+  if(r.ok){ CFG.bg='custom'; applyLook(); tell('settings'); toast('背景已换好'); } else toast(r.error,true); };
+$('#autostart').onclick=()=>{ const on=!$('#autostart').classList.contains('on'); act('system','autostart',null,{on}); };
+fetch('/api/settings').then(r=>r.json()).then(s=>{ CFG=s; applyLook(); });
+
+/* ---------- 标签页 ---------- */
+$$('nav button').forEach(b=>b.onclick=()=>{ $$('nav button').forEach(x=>x.classList.toggle('on',x===b)); $$('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.tab)); if(b.dataset.tab==='stats'&&!$('#statsframe').src) $('#statsframe').src='/study.html?embed=1#stats';
+  try{ localStorage.setItem('tab',b.dataset.tab); }catch(e){}
+  $('#pagetitle').textContent=b.textContent; $('.app').classList.remove('menu');
+  // 底部那一排跟着亮；不在底部的页（字幕、控制台、设置页…）就让「设置」亮
+  const inDock=[...$$('#dock button[data-go]')].some(x=>x.dataset.go===b.dataset.tab);
+  $$('#dock button[data-go]').forEach(x=>x.classList.toggle('on',x.dataset.go===b.dataset.tab)); $('#dockset').classList.toggle('on',!inDock); });
+$('#menubtn').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu'); };
+$$('#dock button[data-go]').forEach(b=>b.onclick=()=>{ const n=$(`nav button[data-tab="${b.dataset.go}"]`); if(n) n.click(); });
+$('#dockset').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu'); };
+document.addEventListener('click',e=>{ if(!e.target.closest('#nav')&&!e.target.closest('#menubtn')&&!e.target.closest('#dockset')) $('.app').classList.remove('menu'); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') $('.app').classList.remove('menu'); });
+$('#pagetitle').textContent='概览';
+// 小功能关掉（功能管理里）就不显示它的页
+function navNeeds(){ const A=(S&&S.adapters)||{}; $$('nav button[data-need], #dock button[data-need]').forEach(b=>{ b.style.display=A[b.dataset.need]?'':'none'; });
+  $$('nav .ng').forEach(g=>{ let n=g.nextElementSibling, any=false; while(n&&!n.classList.contains('ng')){ if(n.style.display!=='none') any=true; n=n.nextElementSibling; } g.style.display=any?'':'none'; }); }
+try{ const t=localStorage.getItem('tab'); if(t) $(`nav button[data-tab="${t}"]`)?.click(); }catch(e){}
+
+/* ---------- 概览 ---------- */
+const APPS={'tv.danmaku.bili':'B站','com.eusoft.eudic':'欧路词典','com.android.launcher':'桌面','com.tencent.mm':'微信','com.tencent.mobileqq':'QQ','org.mozilla.firefox':'Firefox',
+ 'com.starry.playtrigger':'Play Trigger','org.kde.kdeconnect_tp':'KDE Connect','com.google.android.youtube':'YouTube','com.ss.android.ugc.aweme':'抖音','com.xingin.xhs':'小红书','com.android.settings':'设置'};
+const appName=p=>p?(APPS[p]||p.split('.').pop()):'';
+const hm=m=>m>=60?Math.floor(m/60)+' 小时 '+(m%60)+' 分':m+' 分钟';
+function ago(iso){const s=(Date.now()-new Date(iso))/1000;return s<90?'刚刚':s<3600?Math.round(s/60)+' 分钟前':s<86400?Math.round(s/3600)+' 小时前':Math.round(s/86400)+' 天前';}
+// 连线状态：看 reach 选出来的那条通道（内网 / Tailscale / 其他穿透），没有 reach 时退回只看 Tailscale
+function link(d){ if(d.self) return {st:'self'}; const r=d.reach;
+  if(r){ if(!r.online) return {st:'off'}; return {st:r.relay?'relay':'ok',ms:r.ms,label:r.label,host:r.host,via:r.via}; }
+  const t=d.tailscale||{}; if(!t.online) return {st:'off'};
+  const relay=t.path==='relay'||(t.pingPath||'').startsWith('relay'); return {st:relay?'relay':'ok',ms:t.latencyMs,label:relay?'中继 '+(t.relay||''):'直连',host:t.ip}; }
+const seen=d=>d.self||(d.reach&&d.reach.online)||(d.tailscale||{}).online;
+
+function drawMap(devs){
+  // 轨道星图：本机在正中当太阳；内圈 = 直连（内网 / Tailscale 直连），中圈 = 经中转，外圈 = 离线。各圈慢慢转，名字始终朝上
+  const W=400,H=214,cx=W/2,cy=110, self=devs.find(d=>d.self)||devs[0], others=devs.filter(d=>d!==self&&!(d.discovered&&!seen(d)));
+  const halo='paint-order:stroke;stroke:rgba(9,12,28,.85);stroke-width:4px;stroke-linejoin:round';
+  const RING={ok:{rx:112,ry:56,sp:.05,col:'var(--ok)'},relay:{rx:148,ry:72,sp:.03,col:'var(--relay)'},off:{rx:180,ry:88,sp:.012,col:'#59627c'}};
+  let g='';
+  for(const k of ['off','relay','ok']){ const r=RING[k];
+    g+=`<ellipse cx="${cx}" cy="${cy}" rx="${r.rx}" ry="${r.ry}" fill="none" stroke="${k==='off'?'rgba(255,255,255,.10)':r.col}" stroke-opacity="${k==='off'?1:.22}" ${k==='off'?'stroke-dasharray="3 6"':''}/>`; }
+  g+=`<circle cx="${cx}" cy="${cy}" r="22" fill="var(--acc)" opacity=".07"/><circle cx="${cx}" cy="${cy}" r="14" fill="var(--acc)" opacity=".16"/><circle cx="${cx}" cy="${cy}" r="8" fill="var(--acc)"/>`+
+     `<text class="nm" x="${cx}" y="${cy+26}" text-anchor="middle" style="${halo}">${esc(self?self.name:'本机')}</text>`;
+  const groups={ok:[],relay:[],off:[]};
+  others.forEach(d=>{ const k=link(d); groups[k.st==='ok'?'ok':k.st==='relay'?'relay':'off'].push([d,k]); });
+  for(const key of ['ok','relay','off']){ const list=groups[key], r=RING[key], off0={ok:-1.2,relay:.6,off:2.2}[key];
+    list.forEach(([d,k],i)=>{ const a0=off0+i*2*Math.PI/list.length, on=key!=='off', rad=on?5:3.5;
+      g+=`<g class="orb" data-a="${a0}" data-s="${r.sp}" data-rx="${r.rx}" data-ry="${r.ry}" style="cursor:pointer" onclick="dtOpen('${d.id}')">`+
+        (on?`<circle r="${rad*2.4}" fill="${r.col}" opacity=".12"/>`:'')+
+        `<circle r="${rad}" fill="${r.col}"/>`+
+        `<text class="nm" y="${-rad-6}" text-anchor="middle" style="${halo}${on?'':';fill:#6c7090'}">${esc(d.name)}</text>`+
+        (k.ms!=null?`<text y="${rad+13}" text-anchor="middle" font-family="var(--mono)" style="${halo};font-size:10px;fill:${r.col}">${k.ms} ms</text>`:'')+`</g>`; }); }
+  g+=`<text x="8" y="${H-6}" style="${halo};font-size:10px;fill:#8a8fa8">内圈 直连 · 中圈 中转 · 外圈 离线</text>`;
+  $('#map').innerHTML=g;
+  orbTick(true);
+}
+let orbRAF=0;
+function orbTick(once){
+  const t=performance.now()/1000, cx=200, cy=110;
+  document.querySelectorAll('#map .orb').forEach(o=>{ const a=+o.dataset.a+t*+o.dataset.s;
+    o.setAttribute('transform',`translate(${(cx+ +o.dataset.rx*Math.cos(a)).toFixed(1)},${(cy+ +o.dataset.ry*Math.sin(a)).toFixed(1)})`); });
+  if(!orbRAF||!once) orbRAF=requestAnimationFrame(()=>orbTick(false));
+}
+function kOf(id){ const s=((S.devices||{})[id]||{}).starlink; return s&&s.online&&s.pair==='paired'?'starlink':'kde'; }
+function devCard(d){
+  const t=d.tailscale||{}, a=d.adb||{}, k=d.kde||{}, l=link(d);
+  const on=seen(d)||a.state==='connected'||k.reachable, R=d.reach;
+  const chip=d.self?`<span class="chip"><span class="dot ok"></span>本机</span>`:(R||t.ip)?`<span class="chip"><span class="dot ${l.st==='ok'?'ok':l.st==='relay'?'relay':''}"></span>${l.st!=='off'?esc(l.label)+(l.ms!=null?' · '+l.ms+'ms':''):'离线'}</span>`:'';
+  const batt=a.battery!=null?`<span class="chip">${a.charging?'⚡':''}${a.battery}%</span>`:'';
+  let rows='';
+  if(R&&(R.channels||[]).length) rows+=`<b>通道</b><span class="chans">${R.channels.map(c=>`<span title="${esc(c.err||'')}" style="opacity:${c.ok?1:.45};margin-right:8px;white-space:nowrap"><span class="dot ${c.ok?(c.relay?'relay':'ok'):''}"></span> ${esc(c.label)}${c.ok&&c.host?' <span class="muted">'+esc(c.host)+'</span>':''}</span>`).join('')}</span>`;
+  if(!d.self&&t.ip&&!t.online&&t.lastSeen) rows+=`<b>组网</b><span>Tailscale 最后在线 ${ago(t.lastSeen)}</span>`;
+  if(a.state) rows+=`<b>ADB</b><span><span class="dot ${a.state==='connected'?'ok':a.state==='unauthorized'?'bad':''}"></span> ${a.state==='connected'?(a.via==='lan'?'内网':'经 '+esc(a.viaLabel||a.via))+(a.screen?' · '+(a.screen==='on'?'亮屏':'息屏'):'')+(a.app&&a.screen==='on'?' · 在用 '+esc(appName(a.app)):''):a.state==='unauthorized'?'等设备上点允许':'未连接'}</span>`;
+  const sl=d.starlink||{}, slk=sl.online&&sl.pair==='paired', cp=d.clip||{}, ag=cp.role==='agent'&&cp.online, ck=slk||(k.reachable&&k.paired), ca=a.state==='connected', show=!d.self&&(sl.id||k.id||a.state||cp.role==='agent');
+  if(sl.id) rows+=`<b>星链</b><span><span class="dot ${slk?'ok':sl.pair==='paired'?'':'relay'}"></span> ${sl.pair==='paired'?(sl.online?'群星链接已连接':'群星链接已配对 · 不在线'):'群星链接未配对（到「星链」里配对）'}</span>`;
+  if(k.id&&!slk) rows+=`<b>互联</b><span><span class="dot ${k.paired&&k.reachable?'ok':k.paired?'':'relay'}"></span> ${k.paired?(k.reachable?'KDE 已连接':'KDE 已配对 · 不在线'):'KDE 未配对'}</span>`;
+  if(cp.role==='agent') rows+=`<b>代理</b><span><span class="dot ${ag?'ok':''}"></span> ${ag?'群星代理在线 · 剪贴板自动同步':'群星代理离线'}</span>`;
+  const why=sl.id&&sl.pair==='paired'?'群星链接现在不在线（设备上的群星链接后台可能被冻结了）':!k.id?'KDE Connect 里没有这台设备（设备上的 KDE Connect 开着吗？）':!k.paired?'KDE Connect 还没配对':'KDE Connect 现在连不上（设备上的 KDE 后台可能被杀了）';
+  const B=(ic,txt,cl,dis,tip)=>`<button class="btn" ${dis?'':`disabled title="${esc(tip||why)}"`} onclick="${cl}">${I(ic,15)}${txt}</button>`;
+  return `<div class="glass card dev ${on?'':'off'}">
+    <div class="top" title="点开看这台设备的详细信息和设置" onclick="dtOpen('${d.id}')"><div class="ico">${I(d.type)}</div><div style="flex:1;min-width:0"><div class="ttl">${esc(d.name)}${d.discovered?' <span class="muted">· 新发现</span>':''}</div>
+      <div class="sub">${esc([t.os,t.ip].filter(Boolean).join(' · '))}</div></div>${batt}${chip}</div>
+    ${rows?`<div class="kv">${rows}</div>`:''}
+    ${show?`<div class="acts">${cp.role==='agent'?'':B('cast','投屏',`act('adb','mirror','${d.id}')`,ca,'adb 没连上')}${cp.role==='agent'?'':B('text','文字',`ask('${d.id}')`,ck)}${cp.role==='agent'?B('clip','剪贴板',`act('clip','push','${d.id}')`,ag,'群星代理没在线'):B('clip','剪贴板',`act(kOf('${d.id}'),'sendClipboard','${d.id}')`,ck)}${B('file','文件',`pick('${d.id}')`,ck||ca||ag)}${cp.role==='agent'?'':B('bell','响铃',`act(kOf('${d.id}'),'ring','${d.id}')`,ck)}${cp.role==='agent'?'':B('ping','Ping',`act(kOf('${d.id}'),'ping','${d.id}',{msg:'来自群星的问候 ✦'})`,ck)}${a.state&&!ca?B('retry','连 ADB',`act('adb','connect','${d.id}')`,1):''}${k.id&&!k.paired&&k.reachable?B('link','配对 KDE',`act('kde','pair','${d.id}')`,1):''}</div>`:''}
+    ${(k.notifications||[]).length?`<ul class="notes">${k.notifications.slice(0,6).map(x=>`<li title="${esc(x)}">${esc(x)}</li>`).join('')}</ul>`:''}
+  </div>`;
+}
+
+function drawUsage(devs){
+  const d=devs.find(x=>x.stats&&x.stats.todayMin!=null), box=$('#usage');
+  if(!d){ const n=devs.find(x=>x.stats); box.innerHTML=`<div class="h">今日使用</div><div class="muted">${esc(n&&n.stats.note||'等平板 adb 连上后显示')}</div>`; return; }
+  const s=d.stats, o=Math.max(0,s.todayMin-s.studyMin-s.funMin), T=Math.max(1,s.todayMin);
+  box.innerHTML=`<div class="h">今日使用 · ${esc(d.name)}<span class="grow"></span>${s.stale?'<span class="muted">缓存</span>':''}</div>
+    <div class="big">${hm(s.todayMin)}</div>
+    <div class="bar"><span style="width:${s.studyMin/T*100}%;background:var(--ok)"></span><span style="width:${s.funMin/T*100}%;background:var(--relay)"></span><span style="width:${o/T*100}%;background:rgba(255,255,255,.25)"></span></div>
+    <div class="muted"><span class="dot ok"></span> 学习 ${hm(s.studyMin)}　<span class="dot relay"></span> 娱乐 ${hm(s.funMin)}　<span class="dot"></span> 其他 ${hm(o)}</div>
+    <div class="apps">${(s.top||[]).map(x=>`<span>${esc(x.label)}</span><span>${hm(x.minutes)}</span>`).join('')}</div>`;
+}
+
+/* ---------- 控制台 ---------- */
+function drawConsole(devs){
+  const sys=(S.adapters.system||{}).note||{}, pad=devs.find(d=>d.adb&&d.adb.state==='connected'), padAny=devs.find(d=>d.adb);
+  const tile=(ic,name,sub,cl,ok=true)=>`<button class="tile" ${ok?'':'disabled'} onclick="${cl}">${I(ic)}<span>${esc(name)}</span>${sub?`<small>${esc(sub)}</small>`:''}</button>`;
+  $('#terms').innerHTML=tile('term','本机终端','PowerShell + adb',"act('system','terminal',null,{kind:'pc'})")+
+    tile('shell',(padAny?padAny.name:'平板')+' shell',pad?(pad.adb.via==='tailnet'?'经 Tailscale':'局域网'):'adb 未连接',`act('system','terminal','${padAny?padAny.id:''}',{kind:'adb'})`,!!pad)+
+    tile('root',(padAny?padAny.name:'平板')+' root','su 提权',`act('system','terminal','${padAny?padAny.id:''}',{kind:'root'})`,!!pad);
+  const tg=sys.targets||{}, kdeOk=(S.adapters.kde||{}).ok;
+  $('#wins').innerHTML=
+    tile('cast','投屏 '+(padAny?padAny.name:''),'scrcpy',`act('adb','mirror','${padAny?padAny.id:''}')`,!!pad)+
+    tile('kde','KDE Connect','剪贴板 · 文件 · 通知',"act('kde','openApp')",kdeOk)+
+    tile('globe','Tailscale 后台','管理设备',"open_('tailscale')")+
+    tile('chart','使用统计看板','',"open_('usage')",(tg.usage||{}).ok)+
+    tile('panel','随手面板','',"open_('glass')",(tg.glass||{}).ok)+
+    tile('link','O+Connect','多开版',"open_('oconnect')",(tg.oconnect||{}).ok)+
+    tile('folder','项目文件夹','D:\\android',"open_('folder')")+
+    tile('log','中台日志','',"open_('hubLog')",(tg.hubLog||{}).ok);
+  // 服务状态
+  const A=S.adapters||{}, ts=A.tailscale||{}, br=sys.bridge||{};
+  const row=(st,name,detail,btn='')=>`<div class="row"><span class="dot ${st}"></span><div class="main"><div>${name}</div><div>${detail}</div></div>${btn}</div>`;
+  const adbDev=devs.filter(d=>d.adb);
+  $('#svc').innerHTML=
+    row('ok','群星中台',`v${esc(S.version||'')} · 已运行 ${Math.round((sys.uptime||0)/60)} 分钟 · ${esc(sys.host||'')}`)+
+    row(ts.ok&&ts.note&&ts.note.backend==='Running'?'ok':'bad','Tailscale',ts.ok?`${esc((ts.note||{}).backend)} · ${esc((ts.note||{}).tailnet||'')}`:esc(ts.error||''))+
+    row((A.kde||{}).ok?'ok':'bad','KDE Connect',(A.kde||{}).ok?'守护进程正常':esc((A.kde||{}).error||''),(A.kde||{}).ok?`<button class="btn" onclick="act('kde','refresh')">刷新</button>`:'')+
+    adbDev.map(d=>row(d.adb.state==='connected'?'ok':d.adb.state==='unauthorized'?'bad':'', 'ADB · '+esc(d.name),
+      d.adb.state==='connected'?`${d.adb.via==='tailnet'?'经 Tailscale':'局域网'} · ${esc(d.adb.serial)}`:'未连接'+(d.adb.state&&d.adb.state!=='offline'?' ('+d.adb.state+')':''),
+      `<button class="btn" onclick="act('adb','connect','${d.id}')">重连</button>`)).join('')+
+    row(br.alive?'ok':'','Claude 桥接',br.alive?'运行中（Claude 能操作平板）':'未运行'+(br.age!=null?' · 最后心跳 '+br.age+' 秒前':''),
+      br.alive?`<button class="btn" onclick="act('system','bridgeStop')">停止</button>`:`<button class="btn" onclick="act('system','bridgeStart')">启动</button>`);
+  $('#autostart').classList.toggle('on',!!sys.autostart);
+  // 模块
+  const md=devs.find(d=>d.modules), M=md&&md.modules;
+  if(!M){ $('#mods').innerHTML='<div class="muted">没有需要管理的模块</div>'; return; }
+  $('#rootinfo').textContent=(M.root||'')+(M.offline?' · 离线（显示上次结果）':'');
+  const ST={ok:['ok','已是最新'],outdated:['warn','可更新'],missing:['bad','未安装'],disabled:['warn','已禁用'],pending:['warn','重启后生效'],removing:['warn','待移除'],unknown:['','未知']};
+  const can=!M.offline&&md.adb&&md.adb.state==='connected';
+  let h=M.modules.map(m=>{ const [c,t]=ST[m.status]||ST.unknown, iv=m.installed?m.installed.version:'—', lv=m.local?m.local.version:'无安装包';
+    const btn=m.status==='missing'?'刷入':m.status==='outdated'?'更新':m.status==='disabled'?'启用':m.status==='ok'?'重刷':'';
+    const cl=m.status==='disabled'?`act('modules','toggle','${md.id}',{id:'${m.id}',enable:true})`:`confirmAct('刷入「${esc(m.name)}」到平板？刷入后需要重启生效。','modules','flash','${md.id}',{id:'${m.id}'})`;
+    return `<div class="row"><span class="badge ${c}">${t}</span><div class="main"><div>${esc(m.name)}</div><div>${esc(m.why||'')} · 平板 ${esc(iv)} / 电脑 ${esc(lv)}</div></div>${btn&&m.local?`<button class="btn ${m.status==='ok'?'':'pri'}" ${can?'':'disabled'} onclick="${cl}">${btn}</button>`:''}</div>`; }).join('');
+  h+=(M.apps||[]).map(a=>{ const [c,t]=ST[a.status]||ST.unknown;
+    return `<div class="row"><span class="badge ${c}">${t}</span><div class="main"><div>${esc(a.name)} <span class="muted">应用</span></div><div>平板 ${esc(a.installed||'未安装')} / 最新 ${esc(a.latest||'—')}</div></div>${a.status==='missing'||a.status==='outdated'?`<button class="btn pri" ${can?'':'disabled'} onclick="act('modules','install','${md.id}',{pkg:'${a.pkg}'})">${a.status==='missing'?'安装':'更新'}</button>`:''}</div>`; }).join('');
+  if((M.others||[]).length) h+=`<details><summary>其他已装模块（${M.others.length}）</summary>${M.others.map(o=>`<div class="mini"><span>${esc(o.name)}${o.disabled?' <span class="muted">· 已禁用</span>':''}</span><span>${esc(o.version||'')}</span></div>`).join('')}</details>`;
+  h+=`<div class="acts"><button class="btn" ${can?'':'disabled'} onclick="act('modules','rescan','${md.id}')">${I('retry',15)}重新检查</button><button class="btn" ${can?'':'disabled'} onclick="confirmAct('现在重启平板？','modules','reboot','${md.id}')">重启平板</button></div>`;
+  $('#mods').innerHTML=h;
+}
+
+/* ---------- 渲染 ---------- */
+function render(){
+  try{ navNeeds(); }catch(e){}
+  if(!S) return;
+  const devs=Object.values(S.devices||{}), ord={pc:0,pad:1,phone:2};
+  devs.sort((a,b)=>(b.self-a.self)||((ord[a.type]??9)-(ord[b.type]??9))||(a.discovered-b.discovered));
+  drawMap(devs);
+  $('#devs').innerHTML=devs.filter(d=>!(d.discovered&&!seen(d)&&!d.kde)).map(devCard).join('');
+  drawUsage(devs); drawConsole(devs); drawCaption(); drawStudy(); try{drawWadb();}catch(e){} drawSum(); drawVocab(); drawMemory(); try{drawStarlink();}catch(e){}
+  const ts=(S.adapters.tailscale||{});
+  $('#netname').textContent=ts.note&&ts.note.tailnet?ts.note.tailnet:'';
+  $('#upd').textContent=new Date(S.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  $('#ver').textContent='v'+(S.version||'');
+  const pc=devs.find(d=>d.self); $('#tsurl').textContent=pc&&pc.tailscale&&pc.tailscale.ip?`http://${pc.tailscale.ip}:8787`:'—';
+}
+/* ---------- 查找：每台设备该用哪个官方查找 ---------- */
+function drawGeo(){ if(!$('#geolist')) return;
+  if(!S||!$('#geolist')) return;
+  $('#findtiles').innerHTML=`<button class="tile" onclick="open_('findhub')">${I('globe')}<span>谷歌查找设备</span><small>安卓手机 / 平板</small></button>`+
+    `<button class="tile" onclick="open_('findmy')">${I('globe')}<span>iCloud 查找</span><small>Mac</small></button>`;
+  const devs=Object.values(S.devices||{}).filter(d=>!d.discovered||(d.reach&&d.reach.online));
+  $('#geolist').innerHTML=devs.map(d=>{ const os=((d.tailscale||{}).os||'').toLowerCase(), mac=/mac|darwin/.test(os)||/mac/i.test(d.name), android=d.type==='phone'||d.type==='pad'||os==='android';
+    const how=d.self?'这台电脑本身':mac?'iCloud 查找':android?'谷歌查找设备':'—';
+    const t=mac?'findmy':android?'findhub':'';
+    return `<div class="mini" style="display:flex;align-items:center;gap:8px;padding:4px 0"><span>${I(d.type,16)}</span><span style="flex:1">${esc(d.name)}</span><span class="muted">${how}</span>${t&&!d.self?`<button class="btn" style="padding:2px 9px" onclick="open_('${t}')">定位</button>`:''}</div>`; }).join('');
+}
+
+/* ---------- 内存管家（平板 KernelSU 模块 starry_mem） ---------- */
+let memSys=false, memKey='';
+const POL=[['normal','正常'],['keep','常驻'],['limit','限制后台'],['leave','离开就关'],['cap','超量就关'],['off','彻底关']];
+function drawMemory(){
+  const M=(((S.adapters||{}).memory||{}).devices||{}), N=M.pad||(S.devices&&S.devices.pad&&S.devices.pad.memory);
+  if(!$('#memlist')) return;
+  if(!N){ $('#memsum').innerHTML='<div class="muted">等待数据…</div>'; return; }
+  const D=N.error&&N.last?N.last:N;
+  if(N.error&&!N.last){ $('#memsum').innerHTML=`<div class="muted">${esc(N.error)}</div>`; $('#memlist').innerHTML=''; return; }
+  $('#memst').textContent=(N.error?'⚠ '+N.error+' · ':'')+(D.alive?'● 守护进程在跑':'⚠ 守护进程没在跑')+' · '+new Date(D.at*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  const m=D.mem||{}, used=m.total-m.avail;
+  const bar=(v,t,c)=>`<div style="height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden"><div style="height:100%;width:${Math.min(100,Math.round(v/t*100))}%;background:${c}"></div></div>`;
+  $('#memsum').innerHTML=`<div style="display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;margin-bottom:8px">
+    <b>内存</b>${bar(used,m.total,'#ffd98a')}<span class="muted">${(used/1024).toFixed(1)} / ${(m.total/1024).toFixed(1)} GB · 可用 ${(m.avail/1024).toFixed(1)} GB</span>
+    <b>交换</b>${bar(m.swapUsed,m.swapTotal||1,'#8ad1ff')}<span class="muted">${(m.swapUsed/1024).toFixed(1)} / ${(m.swapTotal/1024).toFixed(1)} GB</span></div>`;
+  const key=JSON.stringify([D.at,memSys,D.rules]); if(key===memKey) return; memKey=key;
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#memlist')) return;
+  const rule=Object.fromEntries((D.rules||[]).map(r=>[r.pkg,r]));
+  let apps=(D.apps||[]).filter(a=>memSys||a.user||rule[a.pkg]);
+  for(const r of D.rules||[]) if(!apps.find(a=>a.pkg===r.pkg)) apps.push({pkg:r.pkg,name:r.name,mb:0,n:0,user:1,off:true});
+  const ago=t=>{ if(!t) return ''; const m=Math.round((D.at-t)/60); return m<1?'刚在前台':m<60?m+' 分钟前用过':Math.round(m/60)+' 小时前用过'; };
+  $('#memlist').innerHTML=`<div class="muted" style="margin:4px 0 8px">规则在平板上执行（15 秒一轮），电脑关着也照样管。<label style="float:right"><input type="checkbox" ${memSys?'checked':''} onchange="memSys=this.checked;memKey='';drawMemory()"> 也显示系统进程</label></div>`+
+    apps.map(a=>{ const r=rule[a.pkg]||{policy:'normal',arg:''}, need=r.policy==='leave'||r.policy==='cap';
+      return `<div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 150px 64px 44px;gap:8px;align-items:center;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)">
+        <div style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(a.name||a.pkg)}${a.user?'':' <span class="tag">系统</span>'}${D.fg===a.pkg?' <span class="tag">前台</span>':''}</div>
+          <div class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(a.procs||'')}">${esc(a.name?a.pkg:'')} ${a.n>1?a.n+' 个进程':''} ${ago(a.lastFg)}</div></div>
+        <b style="text-align:right">${a.mb?a.mb+' MB':'<span class="muted">没在跑</span>'}</b>
+        <select onchange="memSet('${a.pkg}',this.value,this.parentNode.querySelector('input').value)">${POL.map(([k,t])=>`<option value="${k}" ${k===r.policy?'selected':''}>${t}</option>`).join('')}</select>
+        <input type="number" min="1" value="${esc(r.arg||'')}" placeholder="${r.policy==='cap'?'MB':'分钟'}" style="width:60px;${need?'':'visibility:hidden'}" onchange="memSet('${a.pkg}',this.parentNode.querySelector('select').value,this.value)">
+        <button class="btn" style="padding:3px 8px" title="现在就关掉它的全部进程" onclick="act('memory','killNow',null,{pkg:'${a.pkg}'})" ${a.mb?'':'disabled'}>关</button></div>`; }).join('');
+}
+function memSet(pkg,policy,arg){ act('memory','setPolicy',null,{pkg,policy,arg}); memKey=''; }
+
+/* ---------- 单词复习（欧路生词本） ---------- */
+let vKey='';
+function drawVocab(){
+  const N=((S.adapters||{}).vocab||{}).note; if(!N||!$('#vnow')) return;
+  const c=N.counts||{}, st=N.settings||{};
+  $('#vst').textContent=N.syncing?'同步中…':N.syncErr?('⚠ '+N.syncErr):N.lastSync?('欧路 '+new Date(N.lastSync).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' 同步'):'';
+  const wk=(N.week||[]).map(d=>`<span title="${esc(d.day)}：${d.n} 个，${d.min} 分钟" style="display:inline-block;width:10px;height:${4+Math.min(26,d.n/3)}px;background:${d.n?'var(--accent,#ffd98a)':'rgba(255,255,255,.15)'};border-radius:2px;margin-right:3px;vertical-align:bottom"></span>`).join('');
+  $('#vnow').innerHTML=`<div style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap">
+      <div><div class="stimer" style="font-size:28px">${c.todo||0}</div><div class="muted">今天要背（复习 ${(c.due||0)+(c.learn||0)} · 新词 ${c.newLeft||0}）</div></div>
+      <div class="muted">已背 ${c.doneToday||0} · 共 ${c.total||0} 词 · 熟练 ${c.mature||0}</div><span class="grow"></span><div title="最近 7 天">${wk}</div></div>
+    <div class="acts"><button class="btn pri" onclick="act('vocab','open')">开始复习</button><button class="btn" onclick="act('vocab','sync')">同步欧路</button><button class="btn" onclick="act('vocab','notifyTest')">测试提醒</button><button class="btn" onclick="window.open('/notebook')">英语笔记本</button><button class="btn" onclick="window.open('/keys')">API 设置</button></div>
+    <div class="muted" style="margin-top:8px;font-size:12px">每天 ${esc((st.autoSync||{}).at||'04:30')} 后自动同步欧路（设备没人用时）</div>
+    <div class="syncrow"><span class="lbl">平板</span><span class="msg">${esc(((N.auto||{}).pad||{}).msg||'还没做过')}</span><button class="btn" onclick="act('vocab','padSync')">现在同步</button></div>
+    <div class="syncrow"><span class="lbl">电脑</span><span class="msg">${esc(((N.auto||{}).pc||{}).msg||'还没做过')}</span><button class="btn" onclick="act('vocab','pcSync')">现在同步</button></div>`;
+  const key=JSON.stringify([st,N.links]);
+  if(key===vKey) return; vKey=key;
+  $('#vset').innerHTML=`<div class="capform" style="margin-top:8px">
+      <b>每天新词</b><input id="vnew" type="number" min="0" max="200" value="${st.newPerDay}" style="width:80px">
+      <b>新词顺序</b><select id="vord">${[['newest','最近加的先背'],['oldest','最早加的先背'],['random','随机']].map(([k,t])=>`<option value="${k}" ${k===st.order?'selected':''}>${t}</option>`).join('')}</select>
+      <b>提醒时间</b><input id="vrem" value="${esc((st.remind||[]).join(', '))}" placeholder="09:30, 20:30">
+      <b>提醒到</b><input id="vdev" value="${esc((st.notifyDevices||[]).join(', '))}" placeholder="pad, phone">
+    </div><div class="acts"><button class="btn" onclick="vSave()">保存设置</button></div>
+    ${(N.links||[]).length?`<div class="muted" style="margin-top:6px;word-break:break-all">平板 / 手机打开：${N.links.map(l=>`<div>${esc(l)}</div>`).join('')}</div>`:''}`;
+}
+function vSave(){ act('vocab','settings',null,{newPerDay:+$('#vnew').value,order:$('#vord').value,remind:$('#vrem').value,notifyDevices:$('#vdev').value}); vKey=''; }
+
+/* ---------- 实时字幕 ---------- */
+let capKey='';
+function drawCaption(){
+  const C=((S.adapters||{}).caption||{}).note; if(!C||!$('#capctl')) return;
+  $('#capst').textContent=C.running?('● 运行中'+(C.level==null?'':C.level<0?' · 没收到声音':C.level<0.003?' · 安静':' · 有声音')):C.installing?'安装中…':'';
+  const key=[C.installed,C.installing,(C.apps||[]).map(a=>a.name).join(',')].join('|');
+  if(key!==capKey){ capKey=key;
+    if(!C.installed){
+      $('#capctl').innerHTML=`<div class="muted" style="margin-bottom:8px">听电脑里的声音，实时在屏幕下方出字幕。可以只听某个软件，也可以听全部。本地识别不联网，支持中/英/日/韩/粤。</div>
+        <button class="btn pri" ${C.installing?'disabled':''} onclick="act('caption','install')">${C.installing?'安装中…':'安装字幕组件（约 400MB）'}</button>`;
+    } else {
+      const c=C.cfg||{}, apps=C.apps||[], names=apps.map(a=>a.name);
+      if(c.app&&!names.some(n=>n.toLowerCase()===c.app.toLowerCase())) names.push(c.app);
+      const sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
+      const cur=$('#capsrc')?$('#capsrc').value:(c.source==='app'?'app:'+c.app:'global');
+      $('#capctl').innerHTML=`<div class="capform">
+        <b>听</b><div style="display:flex;gap:6px">${sel('capsrc',[['global','全部声音'],...names.map(n=>['app:'+n,n+((apps.find(a=>a.name===n)||{}).active?' · 正在出声':'')])],cur)}<button class="btn" title="列出正在出声的软件" onclick="act('caption','apps')">${I('retry',15)}</button></div>
+        <b>语言</b>${sel('caplang',[['auto','自动识别'],['zh','中文'],['en','英语'],['ja','日语'],['ko','韩语'],['yue','粤语']],c.lang||'auto')}
+        <b>字号</b>${sel('capfont',[['20','小'],['26','中'],['34','大'],['44','特大']],String(c.font||26))}
+      </div>
+      <div class="acts"><button class="btn pri" onclick="capStart()">${I('cast',15)}开始 / 应用设置</button><button class="btn" onclick="act('caption','stop')">停止</button><button class="btn" onclick="act('caption','clear')">清空</button></div>
+      <div class="acts"><button class="btn" title="全局快捷键 Ctrl+Alt+G：这个词先猜，后面再说" onclick="act('caption','mark',null,{kind:'G'})">标记·猜</button><button class="btn" title="全局快捷键 Ctrl+Alt+L：这里我查过了" onclick="act('caption','mark',null,{kind:'L'})">标记·查</button><button class="btn" onclick="open_('marks')">英语标记收件箱</button></div>`;
+    }
+  }
+  const L=C.lines||[];
+  $('#caplines').innerHTML=(C.status?`<div class="muted">${esc(C.status)}</div>`:'')+L.slice(-6).map(l=>`<div>${esc(l.text)}</div>`).join('')+(C.partial?`<div class="pt">${esc(C.partial)}</div>`:'');
+  const box=$('#caplines'); box.scrollTop=box.scrollHeight;
+}
+function capStart(){ const v=$('#capsrc').value, app=v.startsWith('app:')?v.slice(4):'';
+  act('caption','start',null,{source:app?'app':'global',app,lang:$('#caplang').value,font:+$('#capfont').value}); }
+
+/* ---------- 学习计时 ---------- */
+let sEdit=null, sAdding=false;
+const hm2=m=>m>=60?Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0')+'m':''):m+'m';
+const clock=ms=>{const t=Math.max(0,Math.floor(ms/1000));return [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(x=>String(x).padStart(2,'0')).join(':');};
+const tm=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+const stu=()=>((S&&S.adapters||{}).study||{}).note;
+function sTick(){ const N=stu(); const el=$('#stimer'); if(N&&N.running&&el) el.textContent=clock(Date.now()-N.running.start); }
+setInterval(sTick,1000);
+let sNote=null;
+function sAddForm(){ sAdding=!sAdding; drawStudy(true); }
+function sSaveNew(){ const v=id=>$('#'+id).value; if(!v('sa_n').trim()) return toast('写个名字',true);
+  act('study','addSubject',null,{name:v('sa_n'),keywords:v('sa_k'),apps:v('sa_a'),goalH:+v('sa_g')||0}); sAdding=false; }
+function sSaveEdit(sid){ const v=id=>$('#'+id).value;
+  act('study','editSubject',null,{sid,name:v('se_n'),keywords:v('se_k'),apps:v('se_a'),goalH:+v('se_g')||0,classAuto:$('#se_c').checked}); sEdit=null; }
+function drawStudy(force){
+  const N=stu(); if(!N||!$('#snow')) return;
+  // 离开电脑回来、还没说这段在干啥的
+  if($('#saway')){ const AW=(N.awayAsk||[]).slice().reverse(), key=JSON.stringify(AW);
+    if(key!==window._awKey){ window._awKey=key; const so=N.subjects.filter(x=>!x.hidden).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+      $('#saway').innerHTML=AW.length?`<div class="muted" style="font-size:12px;margin:8px 0 4px">离开电脑的这几段，在干啥？（不选就按「没碰设备不算」）</div>`+AW.map(a=>`<div class="syncrow" style="flex-wrap:wrap"><b style="color:var(--text)">${tm(a.f)}–${tm(a.t)}</b><span class="msg">${hm2(Math.round((a.t-a.f)/60000))}</span><select id="saw_${a.id}" style="max-width:120px">${so}</select><button class="btn" onclick="act('study','awayAnswer',null,{id:'${a.id}',kind:'study',sid:$('#saw_${a.id}').value})">学习</button><button class="btn" onclick="act('study','awayAnswer',null,{id:'${a.id}',kind:'rest'})">休息</button><button class="btn" onclick="act('study','awayAnswer',null,{id:'${a.id}',kind:'skip'})">不算</button></div>`).join(''):''; } }
+  if($('#splan')) $('#splan').textContent=N.plan?`今日计划 ${N.plan.done}/${N.plan.total}${N.plan.reviewed?' · 已复盘':''}`:'还没写今日计划';
+  if(!force&&document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#study')&&document.activeElement.tagName==='INPUT') return; // 正在打字就别刷新
+  $$('#smode button').forEach(b=>{ b.classList.toggle('on',b.dataset.m===N.mode); b.onclick=()=>act('study','mode',null,{mode:b.dataset.m}); });
+  const subs=N.subjects.filter(x=>!x.hidden), T=N.totals||{}, R=N.running, opt=sel=>subs.map(x=>`<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.name)}</option>`).join('');
+  // 现在
+  if(R){ $('#snow').innerHTML=`<div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${R.color}"></span><b style="font-size:16px">${esc(R.name)}</b><span class="tag">${R.mode==='auto'?'自动':'手动'}</span></div>
+      <div class="stimer" id="stimer">${clock(Date.now()-R.start)}</div>
+      <div class="muted">${R.mode==='auto'?esc(R.why||''):'从 '+tm(R.start)+' 开始'}</div>
+      <div class="acts"><button class="btn pri" onclick="act('study','stop')">■ 结束</button>${R.mode==='auto'?`<select class="btn" onchange="act('study','reassign',null,{sid:this.value})"><option value="">认错了？改成…</option>${opt('')}</select>`:''}</div>`; }
+  else { const c=N.cand, n=N.now;
+    $('#snow').innerHTML=`<div class="stimer" style="color:var(--faint)">00:00:00</div>`+
+      (N.mode==='auto'?`<div class="muted">自动识别中 · ${c?`看起来在学「${esc(c.name)}」，再 ${Math.max(0,Math.ceil((60000-(Date.now()-c.since))/1000))} 秒开始记`:n?esc(n.why):'现在没识别到在学习'}</div>`
+        +(N.pc?`<div class="muted" style="font-size:11.5px;margin-top:3px">电脑当前：${esc(N.pc.proc||'')} · ${esc(N.pc.title||'')}${N.pc.idle>60?' · 空闲 '+Math.round(N.pc.idle/60)+' 分钟':''}</div>`:'')
+      :`<div class="muted">手动档：点下面科目的 ▶ 开始</div>`); }
+  // 科目
+  $('#sadd').innerHTML=sAdding?`<div class="sform"><input id="sa_n" placeholder="名字，比如：学习英语 / 准备面试"><input id="sa_k" placeholder="自动识别关键词（窗口标题里出现就算，逗号分开）"><input id="sa_a" placeholder="自动识别程序 / App（比如 Code, notion, com.eusoft.eudic）"><input id="sa_g" type="number" min="0" placeholder="每周目标（小时）"><div class="acts" style="margin:0"><button class="btn pri" onclick="sSaveNew()">添加</button><button class="btn" onclick="sAddForm()">取消</button></div></div>`:'';
+  $('#ssubs').innerHTML=subs.map(x=>{ const t=T[x.id]||{today:0,week:0}, g=x.goalH*60, pct=g?Math.min(100,t.week/g*100):0, on=R&&R.sid===x.id;
+    const row=`<div class="srow"><div class="bar" style="background:${x.color}"></div>
+      <div style="min-width:0"><div class="nm">${esc(x.name)}<span class="tag">${x.source==='calendar'?'课表':x.source==='course'?'本学期':'自定义'}</span></div>
+        <div class="muted" style="font-size:12px">今天 ${hm2(t.today)} · 本周 ${hm2(t.week)}${g?' / '+x.goalH+'h':''}</div>
+        ${g?`<div class="prog"><i style="width:${pct}%;background:${x.color}"></i></div>`:''}</div>
+      <div style="display:flex;gap:5px"><button class="btn" title="设置" onclick="sEdit=sEdit==='${x.id}'?null:'${x.id}';drawStudy(true)">✎</button>${on?`<button class="btn pri" onclick="act('study','stop')">■</button>`:`<button class="btn" title="手动开始" onclick="act('study','start',null,{sid:'${x.id}'})">▶</button>`}</div></div>`;
+    const ed=sEdit===x.id?`<div class="sform"><input id="se_n" value="${esc(x.name)}"><input id="se_k" value="${esc(x.keywords.join(', '))}" placeholder="关键词（窗口标题里出现就算）"><input id="se_a" value="${esc(x.apps.join(', '))}" placeholder="程序 / App 名"><input id="se_g" type="number" min="0" value="${x.goalH||''}" placeholder="每周目标（小时）">
+      <label class="muted"><input id="se_c" type="checkbox" style="width:auto" ${x.classAuto?'checked':''}> 日历上这门课的时间段自动算学习</label>
+      <div class="acts" style="margin:0"><button class="btn pri" onclick="sSaveEdit('${x.id}')">保存</button><button class="btn" onclick="act('study','editSubject',null,{sid:'${x.id}',hidden:true});sEdit=null">隐藏这个科目</button></div></div>`:'';
+    return row+ed; }).join('')||'<div class="muted">还没有科目</div>';
+  // 日历
+  $('#scalst').textContent=N.calErr?'⚠ '+N.calErr:N.icsSet?(N.calAt?'已连上':'读取中…'):'';
+  $('#scal').innerHTML=(N.today.length?N.today.map(e=>{const sb=subs.find(x=>x.id===e.sid), now=Date.now()>=e.start&&Date.now()<e.end;
+      return `<div class="mini" style="display:flex;gap:8px;padding:3px 0;${now?'color:var(--acc)':''}"><span style="font-family:var(--mono)">${tm(e.start)}–${tm(e.end)}</span><span style="flex:1">${esc(e.title)}${e.location?' <span class="muted">· '+esc(e.location)+'</span>':''}</span>${sb?`<span class="dot" style="background:${sb.color}"></span>`:''}</div>`}).join('')
+      :`<div class="muted">${N.icsSet?'今天没有课':'还没连日历'}</div>`)+
+    `<details style="margin-top:8px" ${N.icsSet?'':'open'}><summary class="muted">${N.icsSet?'换日历地址':'连上日历（课表里的课会自动变成科目）'}</summary>
+      <div class="sform"><div class="muted">Google 日历网页 → 设置 → 左边点你的课表日历 → 「集成日历」→ 复制「iCal 格式的私密地址」粘贴到这里</div>
+      <input id="sics" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics">
+      <div class="acts" style="margin:0"><button class="btn pri" onclick="act('study','setIcs',null,{url:$('#sics').value})">保存</button>${N.icsSet?`<button class="btn" onclick="act('study','refreshCal')">刷新</button>`:''}
+      <label class="muted" style="margin-left:6px"><input type="checkbox" style="width:auto" ${N.classAuto?'checked':''} onchange="act('study','classAuto',null,{on:this.checked})"> 上课时间自动算</label></div></div></details>`;
+  // 记录
+  $('#srec').innerHTML=N.recent.length?N.recent.slice(0,15).map(r=>{const sb=N.subjects.find(x=>x.id===r.sid)||{};
+    // 每条：几点到几点 · 科目 · 时长；下面一行是这段时间各设备在干啥（App / 视频），再下面是自己写的备注
+    const what=(r.what||[]).map(w=>`${esc(w.dev)} · ${esc(w.label)} ${hm2(w.min)}${w.titles&&w.titles.length?`<span class="faint">（${w.titles.map(esc).join('、')}）</span>`:''}`).join('<br>');
+    const editing=sNote===r.idx;
+    return `<div class="srec"><div class="r1"><span class="dot" style="background:${sb.color||'#888'}"></span><b class="tt">${tm(r.start)}–${tm(r.end)}</b><span>${esc(r.name||'?')}</span><span class="muted">${new Date(r.start).toLocaleDateString([], {month:'numeric',day:'numeric'})} · ${hm2(Math.round((r.end-r.start)/60000))} · ${r.mode==='auto'?'自动':'手动'}</span><span style="flex:1"></span>
+      <button class="btn" style="padding:1px 7px" title="写一句在干啥" onclick="sNote=sNote===${r.idx}?null:${r.idx};drawStudy(true)">✎</button><button class="btn" style="padding:1px 7px" title="删掉这条" onclick="act('study','deleteSession',null,{idx:${r.idx}})">×</button></div>
+      <div class="r2">${what||`<span class="faint">${r.why?esc(r.why):'这段时间没有设备活动记录'}</span>`}</div>
+      ${r.note&&!editing?`<div class="r3">📝 ${esc(r.note)}</div>`:''}
+      ${editing?`<div class="r3" style="display:flex;gap:6px"><input class="inp" id="snote" style="flex:1" maxlength="300" placeholder="这段时间在干啥（比如：背了 30 个词、刷了两道 DP）" value="${esc(r.note||'')}"><button class="btn pri" onclick="act('study','sessionNote',null,{idx:${r.idx},note:$('#snote').value});sNote=null">保存</button></div>`:''}</div>`}).join('')
+    :'<div class="muted">还没有记录</div>';
+}
+
+/* ---------- 设备详情 + 权限管家 ---------- */
+let DT=null, dtPrev='overview', dtData=null;
+const call=async(adapter,action,args)=>{ const r=await post('/api/action',{adapter,action,args:args||{}}); if(!r.ok) throw new Error(r.error); return r.result; };
+function dtOpen(id){ DT=id; dtData=null; const cur=$$('section').find(s=>s.classList.contains('on')); dtPrev=cur&&cur.id!=='detail'?cur.id:'overview';
+  $$('section').forEach(s=>s.classList.toggle('on',s.id==='detail')); $$('nav button').forEach(b=>b.classList.remove('on'));
+  const d=(S.devices||{})[id]||{}; $('#dtname').textContent=d.name||id; $('#dtbody').innerHTML='<div class="muted">读取中…（安卓设备要几秒）</div>'; dtLoad(); $('main').scrollTop=0; }
+function dtClose(){ DT=null; $(`nav button[data-tab="${dtPrev}"]`).click(); }
+async function dtLoad(){ if(!DT) return; try{ dtData=await call('device','detail',{device:DT}); dtDraw(); }catch(e){ $('#dtbody').innerHTML=`<div class="muted">读取失败：${esc(e.message)}</div>`; } }
+async function dtDo(action,args,msg){ try{ toast(await call('device',action,Object.assign({device:DT},args))); setTimeout(dtLoad,600); }catch(e){ toast(e.message,true); } }
+function dtDraw(){
+  const D=dtData; if(!D) return; const s=(S.devices||{})[DT]||{}, U=((((S.adapters||{}).device||{}).note||{}).usage||{})[DT];
+  let h='<div class="dgrid">';
+  for(const sec of D.sections) h+=`<div><div class="h" style="margin-top:6px">${esc(sec.title)}<span class="grow"></span></div><div class="dkv">${sec.rows.map(([k,v])=>`<b>${esc(k)}</b><span>${esc(v==null?'—':v)}</span>`).join('')}</div></div>`;
+  if(U) h+=`<div><div class="h" style="margin-top:6px">今天使用<span class="grow"></span></div><div class="big">${hm2(U.totalMin)}</div><div class="muted" style="font-size:12px">学习 ${hm2(U.studyMin)} · 娱乐 ${hm2(U.funMin)}</div><div class="dkv" style="margin-top:8px">${(U.top||[]).map(x=>`<b>${hm2(x.min)}</b><span>${esc(x.label)}</span>`).join('')}</div></div>`;
+  h+='</div>';
+  if(D.controls){ const C=D.controls, T=(k,t,v)=>`<div class="tg"><span class="nm">${t}</span><button class="sw2 ${v?'on':''}" onclick="dtDo('setting',{key:'${k}',value:${!v}})"></button></div>`;
+    h+=`<div class="h" style="margin-top:14px">快捷设置<span class="grow"></span></div><div class="dgrid"><div>${T('rotation','自动旋转',C.rotation)}${T('autoBright','自动亮度',C.autoBright)}</div><div>${T('zen','勿扰',C.zen)}${T('bluetooth','蓝牙',C.bluetooth)}</div></div>`; }
+  if(D.perm){ const P=D.perm;
+    h+=`<div class="h" style="margin-top:14px">权限管家 · 无障碍<span class="grow"></span><span class="muted" style="letter-spacing:0">${P.root?'右边开关 = 打开/关闭；「保活」= 被系统关掉后 30 秒内自动重开':'这台没有 root，改不了'}</span></div>`;
+    h+=P.a11y.map(a=>`<div class="tg"><span class="nm">${esc(a.name)}<small>${esc(a.comp)}</small></span>
+      <label class="muted" style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox" ${a.keep?'checked':''} ${P.root?'':'disabled'} onchange="dtDo('a11y',{comp:'${esc(a.comp)}',keep:this.checked})">保活</label>
+      <button class="sw2 ${a.on?'on':''}" ${P.root?'':'disabled'} onclick="dtDo('a11y',{comp:'${esc(a.comp)}',on:${!a.on}})"></button></div>`).join('')||'<div class="muted">没装无障碍服务</div>';
+    h+=`<div class="h" style="margin-top:14px">权限管家 · 免确认截屏 / 录音<span class="grow"></span></div><div class="muted" style="font-size:12px;margin-bottom:6px">这些 App 截屏、识屏、录系统声音时不再弹「开始录制或投放？」。只加你信任的。</div>`;
+    h+=P.proj.map(p=>`<div class="tg"><span class="nm">${esc(p)}</span><button class="btn" style="padding:2px 9px" onclick="dtDo('projection',{pkg:'${p}',on:false})">移除</button></div>`).join('')||'<div class="muted">还没有</div>';
+    h+=`<div class="acts"><select class="btn" id="dtproj" style="max-width:260px"><option value="">＋ 选一个 App 加进来…</option></select><button class="btn" onclick="const v=$('#dtproj').value; if(v) dtDo('projection',{pkg:v,on:true})">加入</button></div>`;
+    const AL=P.alive||[];
+    h+=`<div class="h" style="margin-top:14px">权限管家 · 保持运行<span class="grow"></span></div><div class="muted" style="font-size:12px;margin-bottom:6px">被系统清掉后 30 秒内自动拉起（不弹界面）。比如欧路词典：群星取词点词时要用到它。</div>`;
+    h+=AL.map(a=>`<div class="tg"><span class="nm">${esc(a.name)}<small>${esc(a.pkg)} · ${a.running?'正在运行':'没在运行'}</small></span><button class="btn" style="padding:2px 9px" onclick="dtDo('alive',{pkg:'${a.pkg}',on:false})">移除</button></div>`).join('')||'<div class="muted">还没有</div>';
+    h+=`<div class="acts"><select class="btn" id="dtalive" style="max-width:260px"><option value="">＋ 选一个 App 加进来…</option></select><button class="btn" ${P.root?'':'disabled'} onclick="const v=$('#dtalive').value; if(v) dtDo('alive',{pkg:v,on:true})">加入</button></div>`;
+    call('device','apps',{device:DT}).then(list=>{ const sel=$('#dtproj'); if(sel) sel.innerHTML='<option value="">＋ 选一个 App 加进来…</option>'+list.filter(x=>!P.proj.includes(x)).map(x=>`<option>${esc(x)}</option>`).join('');
+      const s2=$('#dtalive'); if(s2) s2.innerHTML='<option value="">＋ 选一个 App 加进来…</option>'+list.filter(x=>!AL.some(a=>a.pkg===x)).map(x=>`<option>${esc(x)}</option>`).join(''); }).catch(()=>{});
+  }
+  if(D.reach&&D.reach.length) h+=`<div class="h" style="margin-top:14px">连接通道<span class="grow"></span></div><div class="dkv">${D.reach.map(c=>`<b>${esc(c.label)}</b><span>${c.ok?'✓ '+esc(c.host||'')+(c.ms!=null?' · '+c.ms+'ms':''):'✗ '+esc(c.err||'')}</span>`).join('')}</div>`;
+  $('#dtbody').innerHTML=h;
+}
+
+/* ---------- 综合 ---------- */
+function drawSum(){
+  if(!S||!$('#sumdev')) return;
+  const N=(((S.adapters||{}).device||{}).note)||{}, U=N.usage||{}, devs=Object.values(S.devices||{});
+  const name=id=>((S.devices||{})[id]||{}).name||id;
+  const tot=Object.values(U).reduce((t,u)=>t+u.totalMin,0), st=Object.values(U).reduce((t,u)=>t+u.studyMin,0), fun=Object.values(U).reduce((t,u)=>t+u.funMin,0);
+  const SN=stu(), T=SN?SN.totals||{}:{}, timer=Object.values(T).reduce((t,x)=>t+(x.today||0),0);
+  $('#sumday').textContent=N.day||'';
+  $('#sumtop').innerHTML=`<div class="dgrid"><div><div class="muted" style="font-size:12px">所有设备屏幕时间</div><div class="big">${hm2(tot)}</div>
+     <div class="bar3"><i style="width:${tot?st/tot*100:0}%;background:var(--ok)"></i><i style="width:${tot?fun/tot*100:0}%;background:var(--relay)"></i></div>
+     <div class="muted" style="font-size:12px"><span class="dot ok"></span> 学习 ${hm2(st)}　<span class="dot relay"></span> 娱乐 ${hm2(fun)}　其他 ${hm2(Math.max(0,tot-st-fun))}</div></div>
+     <div><div class="muted" style="font-size:12px">学习计时（手动记的）</div><div class="big">${hm2(timer)}</div>
+     <div class="muted" style="font-size:12px">${SN?SN.subjects.filter(x=>(T[x.id]||{}).today).map(x=>esc(x.name)+' '+hm2(T[x.id].today)).join(' · ')||'今天还没计时':''}</div></div></div>`;
+  $('#sumdev').innerHTML=Object.keys(U).length?Object.entries(U).sort((a,b)=>b[1].totalMin-a[1].totalMin).map(([id,u])=>`<div style="margin:8px 0 12px;cursor:pointer" onclick="dtOpen('${id}')">
+     <div style="display:flex;gap:8px;align-items:baseline"><b style="flex:1">${esc(name(id))}</b><span style="font-family:var(--mono)">${hm2(u.totalMin)}</span></div>
+     <div class="bar3"><i style="width:${u.totalMin?u.studyMin/u.totalMin*100:0}%;background:var(--ok)"></i><i style="width:${u.totalMin?u.funMin/u.totalMin*100:0}%;background:var(--relay)"></i></div>
+     <div class="muted" style="font-size:12px">${(u.top||[]).slice(0,4).map(x=>esc(x.label)+' '+hm2(x.min)).join(' · ')}</div></div>`).join(''):'<div class="muted">还没有使用数据（电脑来自托盘的使用统计，平板来自 Play Trigger）</div>';
+  const MU=(((S.adapters||{}).music||{}).note);
+  if($('#summusic')) $('#summusic').innerHTML=!MU?'<div class="muted">群星音乐没开</div>':(()=>{ const mx=Math.max(1,...MU.days.map(d=>d.ms));
+    return `<div class="dgrid"><div><div class="muted" style="font-size:12px">今天听歌</div><div class="big">${hm2(Math.round(MU.today.ms/60000))}</div><div class="muted" style="font-size:12px">${MU.today.plays} 首${MU.now?' · 正在放 '+esc(MU.now.t):''}</div></div>
+      <div><div class="muted" style="font-size:12px">最近 7 天</div><div style="display:flex;gap:4px;align-items:flex-end;height:46px;margin-top:6px">${MU.days.map(d=>`<i title="${d.day} ${Math.round(d.ms/60000)} 分钟" style="flex:1;height:${Math.max(2,d.ms/mx*44)}px;background:var(--acc);opacity:.75;border-radius:3px"></i>`).join('')}</div></div></div>`
+      +(MU.today.songs.length?`<div class="muted" style="font-size:12px;margin-top:8px">今天：${MU.today.songs.slice(0,5).map(x=>esc(x.t)+(x.a?' · '+esc(x.a):'')+' '+Math.round(x.ms/60000)+'分').join('　')}</div>`:'')
+      +(MU.artists.length?`<div class="muted" style="font-size:12px;margin-top:4px">这周常听：${MU.artists.slice(0,5).map(x=>esc(x.a)).join('、')}</div>`:''); })();
+  $('#sumstat').innerHTML=devs.filter(d=>!d.discovered||seen(d)).map(d=>{ const a=d.adb||{}, b=(d.reach||{}).beacon||{}, bat=a.battery!=null?a.battery:b.battery, chg=a.battery!=null?a.charging:b.charging, l=link(d);
+     return `<div class="tg" style="cursor:pointer" onclick="dtOpen('${d.id}')"><span>${I(d.type,16)}</span><span class="nm">${esc(d.name)}<small>${d.self?'本机':l.st!=='off'?esc(l.label||''):'离线'}${a.screen?' · '+(a.screen==='on'?'亮屏':'息屏'):''}${a.app&&a.screen==='on'?' · 在用 '+esc(appName(a.app)):''}</small></span>${bat!=null?`<span class="chip">${chg?'⚡':''}${bat}%</span>`:''}<span class="muted">›</span></div>`; }).join('');
+}
+
+function connect(){
+  const es=new EventSource('/api/stream');
+  es.onmessage=e=>{ S=JSON.parse(e.data); $('#live').className='live ok'; render(); };
+  es.onerror=()=>{ $('#live').className='live bad'; };
+}
+connect();
+
+/* ---------- 星链（群星链接） ---------- */
+let slLastChat='';
+function drawStarlink(){
+  const n=((S.adapters||{}).starlink||{}).note; if(!n||!$('#sldevs')) return;
+  $('#slme').textContent=n.me.name+' · TCP '+n.me.port;
+  const devs=n.devices.slice().sort((a,b)=>(b.online-a.online)||((b.pair==='paired')-(a.pair==='paired')));
+  const dot=on=>`<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${on?'var(--acc)':'rgba(255,255,255,.18)'}"></span>`;
+  const pairTxt={paired:'已配对',none:'未配对',us:'等对方确认',peer:'请求配对'};
+  $('#sldevs').innerHTML=devs.length?devs.map(d=>{
+    const id=esc(d.id).replace(/'/g,'');
+    let btns='';
+    if(d.pair==='peer') btns=`<b style="letter-spacing:1px">${esc(d.key)}</b> <button class="btn" onclick="act('starlink','accept',null,{id:'${id}'})">接受</button><button class="btn" onclick="act('starlink','reject',null,{id:'${id}'})">拒绝</button>`;
+    else if(d.pair==='us') btns=`<span class="muted">验证码 <b>${esc(d.key)}</b></span>`;
+    else if(d.pair==='paired') btns=(d.online?`<button class="btn" onclick="act('starlink','ping',null,{id:'${id}'})">Ping</button>`+(d.canRing?`<button class="btn" onclick="act('starlink','ring',null,{id:'${id}'})">响铃</button>`:'')+`<button class="btn" onclick="slPick('${id}')">发文件</button>`:'')+`<button class="btn" onclick="confirm('取消和 ${esc(d.name)} 的配对？')&&act('starlink','unpair',null,{id:'${id}'})">取消配对</button>`;
+    else if(d.online) btns=`<button class="btn" onclick="act('starlink','pair',null,{id:'${id}'})">配对</button>`;
+    const bat=d.battery?` · 🔋${d.battery.level}%${d.battery.charging?'⚡':''}`:'';
+    // 一台设备一块，分三行：名字 / 信息 / 按钮
+    return `<div class="sldev${d.online?'':' off'}"><div class="sl1">${dot(d.online)}<b>${esc(d.name)}</b><span class="chip">${d.online?'在线':'离线'}</span></div>
+      <div class="sl2 muted">${d.starry?'群星':'KDE'} v${d.v||'?'} · ${pairTxt[d.pair]||d.pair}${d.address?' · '+esc(d.address):''}${bat}</div>
+      ${btns?`<div class="sl3">${btns}</div>`:''}</div>`;
+  }).join(''):'<div class="muted">还没发现设备（手机上打开群星链接 / KDE Connect）</div>';
+  $('#slkoofr').textContent='Koofr：'+(n.koofr.msg||'');
+  const key=n.chat.map(m=>m.id+m.pending).join();
+  { const last=n.chat[n.chat.length-1]; $('#slpeek').textContent=n.chat.length?`${n.chat.length} 条 · ${last.out?'我':(last.from||last.name||'对方')}：${String(last.text||'').slice(0,40)}`:'还没有消息'; }
+  if(key!==slLastChat){ slLastChat=key; const box=$('#slchat');
+    box.innerHTML=n.chat.length?n.chat.map(m=>`<div style="align-self:${m.out?'flex-end':'flex-start'};max-width:80%;background:${m.out?'color-mix(in srgb,var(--acc) 22%,transparent)':'rgba(255,255,255,.07)'};border-radius:12px;padding:6px 10px"><div class="muted" style="font-size:11px">${esc(m.from)} · ${new Date(m.ts).toLocaleString([], {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}${m.out&&m.pending?' · 待送达 '+m.pending:''}</div><div style="white-space:pre-wrap;word-break:break-word">${esc(m.text)}</div></div>`).join(''):'<div class="muted">还没有消息</div>';
+    box.scrollTop=box.scrollHeight; }
+  $('#sllog').textContent=(n.log||[]).join('\n');
+  drawSlNotifs(n); drawSlCmds(n);
+}
+// 手机通知：正在打字就别刷新（不然回复框会被冲掉）
+let slNKey='';
+function drawSlNotifs(n){
+  const box=$('#slnotifs'); if(!box) return;
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#slnotifs')) return;
+  const L=n.notifs||[], key=JSON.stringify(L.map(x=>[x.id,x.time,x.text])); if(key===slNKey) return; slNKey=key;
+  $('#slncount').textContent=L.length?L.length+' 条':'';
+  const ago=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.round(m/60)+' 小时前':new Date(t).toLocaleDateString(); };
+  box.innerHTML=L.length?L.map((x,i)=>`<div class="sln"><div class="n1"><span>${esc(x.dev)}</span>·<span>${esc(x.app)}</span><span class="grow"></span><span>${ago(x.time)}</span><button class="btn x" title="划掉（手机上也会消失）" onclick='act("starlink","notifDismiss",null,${JSON.stringify({sl:x.sl,id:x.id})})'>×</button></div>
+    <div class="n2">${x.title?`<b>${esc(x.title)}</b>　`:''}${esc(x.text)}</div>
+    ${x.rid?`<form class="n3" onsubmit='event.preventDefault();slReply(this,${JSON.stringify(x.sl)},${JSON.stringify(x.rid)})'><input name="r" class="inp" style="flex:1" placeholder="回复…" autocomplete="off"><button class="btn">发送</button></form>`:''}</div>`).join(''):'<div class="muted">还没有通知（手机连上群星链接、开了通知使用权后，新通知会出现在这里）</div>';
+}
+function slReply(f,sl,rid){ const v=f.r.value.trim(); if(!v) return; f.r.value=''; f.r.blur(); act('starlink','notifReply',null,{sl,rid,message:v}); }
+// 电脑命令编辑
+let slCmdEdit=null;
+function drawSlCmds(n){
+  const box=$('#slcmds'); if(!box) return;
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#slcmds')) return;
+  if(!slCmdEdit) slCmdEdit=(n.commands||[]).map(c=>Object.assign({},c));
+  box.innerHTML=slCmdEdit.map((c,i)=>`<div class="slc"><input class="inp" value="${esc(c.name)}" placeholder="按钮名字" oninput="slCmdEdit[${i}].name=this.value"><input class="inp" value="${esc(c.command)}" placeholder="命令" oninput="slCmdEdit[${i}].command=this.value"><button class="btn" onclick="slCmdEdit.splice(${i},1);drawSlCmds({})">删</button></div>`).join('')||'<div class="muted">没有命令</div>';
+}
+function slCmdAdd(){ (slCmdEdit=slCmdEdit||[]).push({key:'',name:'',command:''}); drawSlCmds({}); const ins=$$('#slcmds input'); if(ins.length) ins[ins.length-2].focus(); }
+async function slCmdSave(){ await act('starlink','cmdSave',null,{list:slCmdEdit||[]}); slCmdEdit=null; }
+let slDev; function slPick(id){ slDev=id; const f=document.createElement('input'); f.type='file'; f.multiple=true;
+  f.onchange=async()=>{ for(const x of f.files){ toast('正在发送 '+x.name+'…');
+    const r=await fetch(`/api/upload?sl=${encodeURIComponent(slDev)}&name=${encodeURIComponent(x.name)}`,{method:'POST',headers:{'X-Starry':'1'},body:x}).then(r=>r.json()).catch(e=>({ok:false,error:e.message}));
+    r.ok?toast(x.name+'：'+r.result):toast(r.error,true); } }; f.click(); }
+function slFold(on){ const c=$('#slchatcard'); if(!c) return; const f=on==null?!c.classList.contains('folded'):!!on; c.classList.toggle('folded',f); try{ localStorage.setItem('slChatFold',f?'1':'') }catch(e){} if(!f){ const b=$('#slchat'); b.scrollTop=b.scrollHeight; } }
+try{ if(localStorage.getItem('slChatFold')) slFold(true); }catch(e){}
+$('#slform').onsubmit=e=>{ e.preventDefault(); const v=$('#slmsg').value.trim(); if(!v) return; $('#slmsg').value=''; act('starlink','chat',null,{text:v}); };
+
+/* ---------- 动作 ---------- */
+let tt; function toast(m,err){ const t=$('#toast'); t.textContent=m; t.className='toast on'+(err?' err':''); clearTimeout(tt); tt=setTimeout(()=>t.className='toast',3400); }
+const post=(u,body)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify(body)}).then(r=>r.json());
+async function act(adapter,action,device,extra){
+  toast('执行中…');
+  try{ const r=await post('/api/action',{adapter,action,args:Object.assign(device?{device}:{},extra||{})});
+    r.ok?toast(typeof r.result==='string'&&r.result.length<220?r.result:'完成'):toast(r.error,true); }
+  catch(e){ toast('请求失败：'+e.message,true); }
+}
+const open_=t=>act('system','open',null,{target:t});
+function confirmAct(msg,...a){ if(confirm(msg)) act(...a); }
+let askDev; function ask(d){ askDev=d; $('#dlgX').value=''; $('#dlgT').textContent='发文字到 '+((S.devices[d]||{}).name||''); $('#dlg').showModal(); $('#dlgX').focus(); }
+$('#dlg').addEventListener('close',()=>{ if($('#dlg').returnValue==='ok'){ const v=$('#dlgX').value.trim(); if(v) act(kOf(askDev),'shareText',askDev,{text:v}); } });
+let pickDev; function pick(d){ pickDev=d; $('#file').value=''; $('#file').click(); }
+$('#file').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; toast('正在发送 '+f.name+'…');
+  const r=await fetch(`/api/upload?device=${encodeURIComponent(pickDev)}&name=${encodeURIComponent(f.name)}`,{method:'POST',headers:{'X-Starry':'1'},body:f}).then(r=>r.json()).catch(e=>({ok:false,error:e.message}));
+  r.ok?toast(`已发送（${r.via==='kde'?'KDE Connect':'adb → Download'}）`):toast(r.error,true); };
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#dlg').open) tell('hide'); });
+if(APP){ const b=$('#bigview'); b.style.display=''; b.innerHTML=I('web',15); b.onclick=()=>tell('browser'); }
+// 面板每次弹出时刷新一下状态显示
+if(WV) WV.addEventListener('message',e=>{ if(e.data==='shown'&&S) render(); });
+
+// ---------- 功能管理（三层） ----------
+const FEAT_LAYER={link:['连接','设备之间怎么连通 —— 必需，关掉会影响其它功能'],service:['服务','跑在连接上的跨设备能力'],plugin:['小功能','个人向、不同步也行，随时可关']};
+const FEAT_NAME={reach:'选路',tailscale:'Tailscale 组网',adb:'ADB 安卓中控',starlink:'群星链接',kde:'KDE Connect（旧）',clip:'共享剪贴板',device:'设备详情 · 综合 · 权限管家',stats:'使用统计',music:'群星音乐',system:'控制台',maint:'维护工具',study:'学习计时',wallpaper:'视频壁纸',caption:'实时字幕',vocab:'单词复习',memory:'内存管家',shine:'群星闪耀',heal:'自愈重装',modules:'平板模块',location:'定位（已停用）',notebook:'英语笔记本',keys:'API 密钥（统一）'};
+let FEAT=null;
+async function featLoad(){
+  try{ const r=await (await fetch('/api/adapters',{cache:'no-store'})).json(); if(!r.ok) throw new Error(r.error); FEAT=r; featDraw(); $('#featst').textContent=''; }
+  catch(e){ $('#featst').textContent='读不到（中台可能在重启）'; setTimeout(featLoad,3000); }
+}
+function featDraw(){
+  if(!FEAT) return;
+  $('#featlist').innerHTML=FEAT.layers.map(l=>{
+    const items=FEAT.items.filter(i=>i.layer===l); if(!items.length) return '';
+    const on=items.filter(i=>i.on).length;
+    return `<div class="glass card"><div class="h">${FEAT_LAYER[l][0]}<span class="muted" style="margin-left:8px">${FEAT_LAYER[l][1]}</span><span class="grow"></span><span class="muted">${on}/${items.length} 开着</span></div>`+
+      items.map(i=>{
+        const st=!i.on?'':(!i.loaded?'bad':(i.ok?'ok':'bad'));
+        const info=!i.on?'已关闭':(!i.loaded?'没加载起来（看中台日志）':(i.ok?(i.ms!=null?i.ms+' ms':'正常'):esc(i.error||'出错')));
+        return `<div class="row"><span class="dot ${st}"></span><div class="main"><div>${esc(FEAT_NAME[i.name]||i.name)} <span class="muted">${esc(i.name)}</span></div><div>${esc(i.desc)}<span class="muted"> · ${info}</span></div></div><div class="sw ${i.on?'on':''}" onclick="featToggle('${esc(i.name)}',${!i.on})"></div></div>`;
+      }).join('')+'</div>';
+  }).join('');
+}
+async function featToggle(name,on){
+  const it=FEAT&&FEAT.items.find(i=>i.name===name);
+  if(it&&it.layer==='link'&&!on&&!confirm('「'+(FEAT_NAME[name]||name)+'」属于连接层，关掉后别的功能可能连不上设备。确定关？')) return;
+  $('#featst').textContent='保存中…';
+  const r=await post('/api/adapters',{name,on});
+  if(!r.ok){ $('#featst').textContent='失败：'+r.error; return; }
+  if(it) it.on=on; featDraw();
+  $('#featst').textContent='中台重启中…'; setTimeout(featLoad,4500);
+}
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('nav button[data-tab="feat"]'); if(b) featLoad(); });
+if(document.querySelector('#feat.on')) featLoad();
+
+/* ---------- 无线 ADB ---------- */
+let wdLast='';
+function drawWadb(){
+  const n=((S.adapters||{}).adb||{}).note; if(!n||!$('#wddevs')) return;
+  try{ drawWadbApps(n); }catch(e){}
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#wadb')&&/INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  const key=JSON.stringify([n.devices,n.fresh,n.pairing,n.tsPeers,n.takeover]); 
+  $('#wdlog').textContent=(n.log||[]).join('\n')||'（还没有记录）';
+  if(key===wdLast) return; wdLast=key;
+  $('#wdtake').textContent=n.takeover?'群星已接管（旧脚本不再重连）':'';
+  const sw=(on,label,call)=>`<span class="wsw${on?' on':''}" onclick="${call}"><i></i>${label}</span>`;
+  const viaTxt={lan:'内网',tailscale:'Tailscale 穿透'};
+  $('#wddevs').innerHTML=n.devices.length?n.devices.map(d=>{
+    const id=esc(d.id).replace(/'/g,'');
+    const st=d.connected?`<span class="wdbadge ok">已连上 · ${viaTxt[d.via]||esc(d.via||'')}</span>`:(d.scanning?'<span class="wdbadge">扫端口中…</span>':'<span class="wdbadge">没连上</span>');
+    const info=[d.serial?'序列号 '+esc(d.serial):'没有序列号', d.connected?esc(d.connected):'', d.ip?'内网 '+esc(d.ip):'', d.inMdns?'广播里能看到':'广播里没有', d.tsName?'Tailscale：'+esc(d.tsName):''].filter(Boolean).join(' · ');
+    const tsSel=!d.tsName?`<select class="inp" id="wdts_${id}" style="padding:3px 6px"><option value="">选它在 Tailscale 里的名字…</option>${(n.tsPeers||[]).map(p=>`<option value="${esc(p.name)}">${esc(p.name)}${p.ip?' · '+esc(p.ip):''}${p.os?' · '+esc(p.os):''}</option>`).join('')}</select>`:'';
+    const tunCall=d.tunnel?`act('adb','wadbSet',null,{device:'${id}',tunnel:false})`:`act('adb','wadbSet',null,{device:'${id}',tunnel:true,tsName:(document.getElementById('wdts_${id}')||{}).value||undefined})`;
+    return `<div class="wdd"><div class="w1"><span class="dot" style="background:${d.connected?'var(--ok)':'rgba(255,255,255,.2)'}"></span><b>${esc(d.name)}</b>${st}</div>
+      <div class="w2">${info}</div>
+      <div class="w3">${sw(d.auto,'自动重连',`act('adb','wadbSet',null,{device:'${id}',auto:${!d.auto}})`)}${sw(d.tunnel,'内网穿透',tunCall)}${tsSel}
+        <span style="flex:1"></span>${d.connected?`<button class="btn" onclick="act('adb','mirror','${id}')">投屏</button><button class="btn" onclick="act('adb','disconnect','${id}')">断开</button>`:`<button class="btn" onclick="act('adb','connect','${id}')">连接</button>${d.ip?`<button class="btn" onclick="act('adb','wadbScan',null,{device:'${id}'})">扫端口</button>`:''}`}</div></div>`;
+  }).join(''):'<div class="muted">config.json 里还没有带 adb 的设备</div>';
+  $('#wdfreshcard').style.display=n.fresh.length?'':'none';
+  $('#wdfresh').innerHTML=n.fresh.map(f=>`<div class="wdd"><div class="w1"><b>${esc(f.serial)}</b><span class="wdbadge">${esc(f.ip)}:${f.port}</span></div><div class="w2">开着无线调试，但还不在群星里</div>
+    <div class="w3"><input class="inp" id="wdn_${esc(f.serial)}" placeholder="起个名字，比如 小米手机" style="flex:1;min-width:140px"><select class="inp" id="wdt_${esc(f.serial)}" style="padding:3px 6px"><option value="phone">手机</option><option value="pad">平板</option></select>
+    <button class="btn" onclick="act('adb','wadbAdd',null,{serial:'${esc(f.serial)}',name:$('#wdn_${esc(f.serial)}').value,type:$('#wdt_${esc(f.serial)}').value})">加入群星</button></div></div>`).join('');
+  $('#wdpair').innerHTML=n.pairing.length?n.pairing.map(p=>`<div class="wdd"><div class="w1"><b>${esc(p.serial||p.name)}</b><span class="wdbadge">${esc(p.ip)}:${p.port}</span></div>
+    <div class="w3"><input class="inp" id="wdc_${p.port}" placeholder="6 位配对码" maxlength="6" style="width:120px"><button class="btn pri" onclick="wdPair('${esc(p.ip)}:${p.port}',$('#wdc_${p.port}').value)">配对</button></div></div>`).join(''):'<div class="muted" style="font-size:12px">现在没有设备在等配对</div>';
+}
+// 各设备的群星 App：每台设备一块，旧了的显示「更新到 x」
+let wdAKey='';
+function drawWadbApps(n){
+  const A=n.apps, box=$('#wdapps'); if(!A||!box) return;
+  const key=JSON.stringify(A); if(key===wdAKey) return; wdAKey=key;
+  const L=Object.fromEntries(A.pkgs.map(p=>[p.pkg,p.latest])), short=p=>p.replace(/^com\.starry\./,'');
+  const devs=A.devs.filter(d=>d.online||d.apps);
+  box.innerHTML=(devs.length?devs.map(d=>{ const id=esc(d.id).replace(/'/g,'');
+    const rows=d.apps?Object.entries(d.apps).sort().map(([p,v])=>{ const l=L[p], old=l&&l.versionCode>v.versionCode, busy=A.busy.includes(d.id+'|'+p);
+      return `<div class="row" style="padding:5px 0"><div class="main"><div>${esc(short(p))} <span class="muted">${esc(v.versionName||'?')}</span></div>${l?`<div>电脑上最新 ${esc(l.versionName)}（${esc(l.file)}）</div>`:'<div>电脑上没有这个 App 的 APK</div>'}</div>${busy?'<span class="wdbadge">装着呢…</span>':old?`<button class="btn pri" onclick="act('adb','appInstall',null,{device:'${id}',pkg:'${esc(p)}'})">更新到 ${esc(l.versionName)}</button>`:(l?'<span class="wdbadge ok">最新</span>':'')}</div>`; }).join(''):'<div class="muted">还没读到（点「刷新」）</div>';
+    return `<div class="wdd"><div class="w1"><b>${esc(d.name)}</b><span class="wdbadge${d.online?' ok':''}">${d.online?'adb 在线':'adb 没连上（上次读到的）'}</span></div><div style="margin:4px 0 0 4px">${rows}</div></div>`; }).join(''):'<div class="muted">没有连着 adb 的设备</div>')
+    +(A.log&&A.log.length?`<pre class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:6px 0 0">${esc(A.log.slice(-6).join('\n'))}</pre>`:'');
+}
+function wdPair(addr,code){ act('adb','wadbPair',null,{addr:String(addr||'').trim(),code:String(code||'').trim()}); }
+
+// 把自带的群星星云图（ui/icons/starry_wallpaper.jpg）设成面板背景（走和「选择图片…」一样的上传）
+async function useStarryWall(){ try{ const b=await fetch('/icons/starry_wallpaper.jpg').then(r=>r.blob());
+  const r=await fetch('/api/wallpaper?name=starry_wallpaper.jpg',{method:'POST',headers:{'X-Starry':'1'},body:b}).then(r=>r.json());
+  if(r.ok){ CFG.bg='custom'; applyLook(); tell('settings'); toast('背景已换成群星星云'); } else toast(r.error,true); }catch(e){ toast('换背景失败：'+e.message,true); } }
+
+// 统计页（study.html?embed=1）报自己的高度，iframe 跟着撑开，不出现第二条滚动条
+window.addEventListener('message',e=>{ const d=e.data; if(d&&d.starryStatsH&&$('#statsframe')) $('#statsframe').style.height=Math.max(300,Math.ceil(d.starryStatsH))+'px'; });
+
+// 学习页的按钮：切到「统计」格，再翻到统计 / 计划 / UP 主名单
+function goStats(t){ const b=$('#dock button[data-go="stats"]'); if(b) b.click(); const f=$('#statsframe');
+  const go=()=>{ try{ f.contentWindow.go(t); }catch(e){ setTimeout(go,200); } };
+  if(f.contentWindow&&f.contentWindow.go) go(); else f.addEventListener('load',()=>setTimeout(go,50),{once:true}); }
+</script>
+</body>
+</html>

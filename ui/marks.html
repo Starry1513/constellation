@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>群星 · 英语标记收件箱</title>
+<style>
+:root{--bg:#0d1020;--card:#161a30;--line:#2a3050;--tx:#e8ebf7;--mu:#8f97b8;--g:#ffd98a;--l:#8ad1ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 system-ui,"Microsoft YaHei UI",sans-serif}
+header{position:sticky;top:0;background:rgba(13,16,32,.95);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:2}
+h1{font-size:18px;font-weight:500;margin:0 12px 0 0}
+button,select{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--g)}button.pri{border-color:var(--g);color:var(--g)}
+main{max-width:900px;margin:0 auto;padding:16px 20px 60px}
+.day{color:var(--mu);margin:22px 0 8px;font-size:13px}
+.m{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
+.m.rev{opacity:.5}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mu)}
+.k{font-weight:500;border-radius:6px;padding:1px 8px;font-size:12px}.k.G{background:#3a3220;color:var(--g)}.k.L{background:#1d3240;color:var(--l)}
+.top a{color:var(--mu)}.sp{flex:1}
+.ctx{margin:8px 0 2px;padding-left:10px;border-left:2px solid var(--line)}
+.ctx div{color:var(--mu)}.ctx div.hit{color:var(--tx);font-weight:500}.ctx .zh{display:block;font-size:12px;color:#6f7899;font-weight:400}.ctx .t{font-size:12px;margin-right:8px;color:#5f6890}
+.note{width:100%;margin-top:8px;background:#0f1226;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit}
+.empty{color:var(--mu);text-align:center;margin-top:80px}
+#msg{color:var(--g);font-size:13px}
+</style></head><body>
+<header><h1>英语标记收件箱</h1>
+<select id="range"><option value="7">最近 7 天</option><option value="14">最近 14 天</option><option value="0">全部</option></select>
+<select id="show"><option value="todo">没复习的</option><option value="all">全部</option></select>
+<button class="pri" id="sum" title="生成给 Claude 的周末总结材料（复制到剪贴板 + 下载 .md）">生成周末总结</button>
+<span id="msg"></span></header>
+<main id="list"></main>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const clock=ms=>new Date(ms).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+let M=[];
+async function load(){
+  const d=+$('#range').value, since=d?Date.now()-d*864e5:0;
+  const r=await (await fetch('/api/marks?since='+since)).json(); M=(r.marks||[]).sort((a,b)=>b.at-a.at); draw();
+}
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify(b)}).then(r=>r.json());
+function lines(m){
+  if(m.ctx&&m.ctx.length) return m.ctx.map(c=>({t:fmt(c.t),text:c.text,zh:c.zh,hit:c.hit}));
+  if(m.live&&m.live.lines) return m.live.lines.map((c,i,a)=>({t:clock(c.at),text:c.text,hit:i===a.length-1}));
+  return m.text?[{t:'屏幕上',text:m.text,hit:true}]:[];
+}
+function draw(){
+  const L=$('#show').value==='todo'?M.filter(m=>!m.reviewed):M;
+  if(!L.length){$('#list').innerHTML='<div class="empty">这里还没有标记。看 YouTube 时点右下角「猜」「查」，或在开着实时字幕时按 Ctrl+Alt+G / Ctrl+Alt+L。</div>';return}
+  let day='',h='';
+  for(const m of L){
+    const d=new Date(m.at).toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short'});
+    if(d!==day){day=d;h+=`<div class="day">${esc(d)}</div>`}
+    const src=m.src==='youtube'?`<a href="${esc(m.url)}" target="_blank">${esc(m.title||m.videoId)} · ${fmt(m.t)}</a>`:esc((m.live&&m.live.app?m.live.app+' · ':'')+(m.title||'实时字幕'));
+    h+=`<div class="m ${m.reviewed?'rev':''}" data-id="${esc(m.id)}"><div class="top"><span class="k ${m.kind}">${m.kind==='G'?'猜猜看':'查过了'}</span>${src}<span>${esc(m.device||'')} ${clock(m.at)}</span><span class="sp"></span>
+      <button onclick="rev('${esc(m.id)}',${!!m.reviewed})">${m.reviewed?'撤销复习':'复习完'}</button><button onclick="del('${esc(m.id)}')">删除</button></div>
+      <div class="ctx">${lines(m).map(c=>`<div class="${c.hit?'hit':''}"><span class="t">${esc(c.t)}</span>${esc(c.text)}${c.zh?`<span class="zh">${esc(c.zh)}</span>`:''}</div>`).join('')||'<div>（没有拿到字幕）</div>'}</div>
+      <input class="note" placeholder="${m.kind==='G'?'写下你的猜测（可选）':'查到的意思（可选）'}" value="${esc(m.note||'')}" onchange="note('${esc(m.id)}',this.value)"></div>`;
+  }
+  $('#list').innerHTML=h;
+}
+async function rev(id,undo){await post('/api/marks/review',{ids:[id],undo});load()}
+async function del(id){if(confirm('删除这条标记？'))await post('/api/marks/review',{ids:[id],del:true});load()}
+async function note(id,v){await post('/api/marks/review',{ids:[id],note:v});const m=M.find(x=>x.id===id);if(m)m.note=v;msg('已保存')}
+function msg(s){$('#msg').textContent=s;setTimeout(()=>$('#msg').textContent='',3000)}
+function summary(){
+  const L=M.filter(m=>!m.reviewed);
+  const one=m=>{const ls=lines(m);const hit=ls.find(c=>c.hit);return`- [${m.kind}] ${m.src==='youtube'?(m.title||'')+' @'+fmt(m.t)+' '+(m.url||''):'（实时字幕）'+(m.title||'')}\n`+ls.map(c=>`    ${c.hit?'>> ':'   '}${c.text}${c.zh?'  （'+c.zh+'）':''}`).join('\n')+(m.note?`\n    我的${m.kind==='G'?'猜测':'笔记'}：${m.note}`:'')};
+  const G=L.filter(m=>m.kind==='G'),Lk=L.filter(m=>m.kind==='L');
+  return `# 本周英语标记（${new Date().toLocaleDateString('zh-CN')}，共 ${L.length} 条）
+
+请帮我做周末总结。每条标记带着前后几句字幕，">>" 是我标记时正在说的那句。我不确定具体是哪个词，请你先从命中句（和相邻句）里找出最可能让我卡住的词或短语。
+
+## G：猜猜看（${G.length} 条）
+我当时没查，想靠上下文猜。请出成"先猜后看"的小测：只给我原句和要猜的词，等我回答猜测后，再告诉我意思、在这里的用法，以及我猜得对不对。括号里的中文是字幕的中文对照，只给你参考，出题时不要给我看。
+
+${G.map(one).join('\n')||'（无）'}
+
+## L：查过了（${Lk.length} 条）
+我当时查过了。请不要再解释意思，而是：用一句话提醒我意思，然后给我一个和我日常生活有关的场景，让我用它造一个句子，你再帮我改得更地道。
+
+${Lk.map(one).join('\n')||'（无）'}
+
+## 最后
+把值得长期记的整理成卡片，每张四项：场景 / 我原本想说的中文 / 地道说法 / 我自己的一句话。
+`;
+}
+$('#sum').onclick=async()=>{
+  const s=summary();
+  try{await navigator.clipboard.writeText(s);msg('已复制到剪贴板，粘贴给 Claude 就行；也下载了一份 .md')}catch(e){msg('已下载 .md')}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/markdown'}));a.download='英语标记-'+new Date().toISOString().slice(0,10)+'.md';a.click();
+};
+$('#range').onchange=load;$('#show').onchange=draw;load();
+</script></body></html>

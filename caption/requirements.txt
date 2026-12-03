@@ -1,0 +1,8 @@
+sherpa-onnx
+numpy
+soundfile
+psutil
+pycaw
+comtypes
+proc-tap
+PyAudioWPatch

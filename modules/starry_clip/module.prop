@@ -1,0 +1,6 @@
+id=starry_clip
+name=群星 · 剪贴板同步补丁
+version=v1.2
+versionCode=3
+author=starry
+description=让 KDE Connect 剪贴板双向自动同步：允许它在后台写剪贴板；你复制时自动替它弹出读取小窗（ColorOS 上 KDE 自己的办法不灵）

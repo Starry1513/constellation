@@ -1,0 +1,562 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>群星 · 英语笔记本</title>
+<style>
+:root{--bg:#0d1020;--card:#161a30;--card2:#1b2040;--line:#2a3050;--tx:#e8ebf7;--mu:#8f97b8;--acc:#ffd98a;--g:#7ee8b0;--b:#8ad1ff;--r:#ff8a8a}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1d2450,transparent),var(--bg);color:var(--tx);font:15px/1.6 system-ui,"Microsoft YaHei UI",sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:17px;font-weight:500;margin:0;white-space:nowrap}h1 span{color:var(--acc)}
+.sp{flex:1}
+input,textarea,select{font:inherit;color:var(--tx);background:#0f1226;border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+textarea{width:100%;resize:vertical}
+button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--acc)}button.p{background:#3a3214;border-color:#6b5a22;color:var(--acc)}
+.small{font-size:12px;color:var(--mu)}
+.wrap{flex:1;display:flex;min-height:0}
+aside{width:240px;border-right:1px solid var(--line);overflow:auto;padding:10px 8px;flex:none}
+.grp{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;cursor:pointer}
+.grp:hover,.grp.on{background:var(--card)}.grp .n{margin-left:auto;color:var(--mu);font-size:12px}
+.au{padding:4px 8px 4px 40px;font-size:13px;color:var(--mu);cursor:pointer;border-radius:8px;display:flex}.au:hover,.au.on{color:var(--tx);background:var(--card)}.au .n{margin-left:auto}
+.sec{font-size:12px;color:var(--mu);margin:12px 8px 4px}
+.ic{width:26px;height:26px;border-radius:8px;flex:none;display:grid;place-items:center;font-size:13px;font-weight:600;color:#fff;overflow:hidden}
+.ic img{width:100%;height:100%;object-fit:cover}
+main{flex:1;overflow:auto;padding:14px;min-width:0}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.card:hover{border-color:#47507a}
+.ch{display:flex;gap:10px;align-items:center}.ch .t{font-weight:500;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta{font-size:12px;color:var(--mu)}
+.note{font-size:14px;color:#d7dcf0;border-left:2px solid var(--acc);padding-left:8px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.aisum{font-size:13px;color:var(--b)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:12px;background:var(--card2);border:1px solid var(--line);border-radius:20px;padding:1px 9px}
+.st{font-size:12px}.st.err{color:var(--r)}.st.fetching{color:var(--acc)}.st.ok{color:var(--g)}
+.empty{color:var(--mu);text-align:center;margin-top:60px}
+/* 详情 */
+#det{position:fixed;inset:0;background:rgba(5,7,16,.6);display:none;justify-content:flex-end;z-index:5}
+#det.show{display:flex}
+#det .pane{width:min(760px,100%);height:100%;background:#11142a;border-left:1px solid var(--line);overflow:auto;padding:16px 18px 40px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h2{font-size:18px;font-weight:500;margin:6px 0}
+h3{font-size:14px;color:var(--mu);font-weight:500;margin:18px 0 6px;display:flex;align-items:center;gap:8px}
+.tr{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 0}
+.ln{display:flex;gap:10px;padding:3px 10px;cursor:pointer}.ln:hover{background:var(--card)}
+.ln .tm{color:var(--mu);font-size:12px;width:44px;flex:none;padding-top:2px}.ln.star{background:#2b2714}.ln.star .tx{color:var(--acc)}
+.ex{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.ex b{color:var(--acc)}.ex .s{color:#cfd4ea;font-size:14px}.ex .w{font-size:13px;color:var(--b)}
+.ex pre,.ai pre{white-space:pre-wrap;font:inherit;font-size:14px;margin:6px 0 0}
+.ai{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+#modal{position:fixed;inset:0;background:rgba(5,7,16,.6);display:none;align-items:center;justify-content:center;z-index:6}
+#modal.show{display:flex}#modal .box{width:min(560px,94%);background:#11142a;border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2a3050;padding:8px 16px;border-radius:20px;display:none;z-index:9}
+@media(max-width:760px){aside{display:none}aside.show{display:block;position:fixed;inset:52px 0 0 0;width:auto;background:var(--bg);z-index:4}#menu{display:inline-block!important}}
+#menu{display:none}
+@media(max-width:760px){header{gap:6px;padding:8px 10px}header button{padding:5px 9px;font-size:13px}.pcOnly{display:none}#q{order:9;min-width:100%!important;max-width:none!important}#koofr{display:none}.cov{height:190px}}
+/* 转写 */
+#modal .box.wide{width:min(860px,96%);max-height:92vh;overflow:auto}
+.drop{border:2px dashed #47507a;border-radius:14px;padding:22px;text-align:center;color:var(--mu);cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--acc);color:var(--acc);background:#1a1d36}
+#dropAll{position:fixed;inset:0;background:rgba(13,16,32,.88);display:none;align-items:center;justify-content:center;z-index:20;font-size:22px;color:var(--acc);border:3px dashed var(--acc)}
+#dropAll.show{display:flex}
+.grid2{display:grid;grid-template-columns:110px 1fr;gap:8px 10px;align-items:center}
+.grid2 label{color:var(--mu);font-size:13px}
+.hw{font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.hw .ok{color:var(--g)}.hw .bad{color:var(--r)}
+.job{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer}.job:hover{background:var(--card)}
+.bar{height:4px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--acc)}
+video{width:100%;max-height:58vh;border-radius:12px;background:#000;margin-top:10px;display:block}
+#det .pane{width:min(920px,100%)!important;padding-top:0!important}
+#det .pane>.row:first-child{padding-top:14px}
+.vbox{position:sticky;top:0;z-index:3;background:#11142a;padding-bottom:6px;margin:0 -18px;padding-left:18px;padding-right:18px}
+.vbox video{max-height:40vh;margin-top:8px}
+.emb{position:relative;width:100%;aspect-ratio:16/9;max-height:40vh;margin-top:8px;border-radius:12px;overflow:hidden;background:#000}
+.emb.tall{aspect-ratio:auto;height:min(62vh,640px);max-height:none;max-width:400px;margin-left:auto;margin-right:auto}
+.emb iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.trbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:14px 0 8px}.fbar{margin:8px 0 2px}
+.trbar .sp{flex:1}#trbar{justify-content:flex-end}.trbar button{padding:3px 10px;font-size:13px}
+.fl{font-size:13px;border-radius:20px;padding:2px 11px;border:1.5px solid var(--c);color:var(--c);cursor:pointer;user-select:none;white-space:nowrap}
+.fl.on{background:var(--c);color:#111;font-weight:500}.fl .c{opacity:.75;margin-left:3px;font-size:12px}
+.tr{max-height:none!important;overflow:visible!important;border:none!important;padding:0!important}
+.ln{border-radius:8px}.ln .zh{display:block;color:var(--mu);font-size:13px;margin-top:1px}
+.ln .tx mark{background:none;color:inherit;border-bottom:2px solid var(--c);padding:0 1px}
+.an{margin:2px 10px 8px 64px;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--c) 10%,transparent);border-left:3px solid var(--c);font-size:13.5px;line-height:1.55;cursor:pointer}
+.an .tg{color:var(--c);font-weight:600;font-size:12px;margin-right:6px}.an .k{color:#fff;font-weight:500;margin-right:4px}
+.tr.only .ln:not(.has){display:none}
+@media(max-width:760px){.an{margin-left:12px}.vbox video{max-height:32vh}.vbox>.row.small>span:last-child{display:none}.fl{font-size:12px;padding:1px 9px}}
+/* 卡片封面 */
+.list{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))!important}
+.card{padding:0!important;overflow:hidden;transition:transform .15s,border-color .15s}.card:hover{transform:translateY(-2px)}
+.card .body{padding:10px 14px 12px;display:flex;flex-direction:column;gap:6px}
+.cov{position:relative;height:150px;background:linear-gradient(135deg,#1d2450,#2a1d48);overflow:hidden}
+.cov img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.05)}
+.cov .pf{position:absolute;left:8px;top:8px}.cov .dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.65);font-size:12px;padding:1px 7px;border-radius:6px}
+.cov .play{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:opacity .15s;font-size:34px;color:#fff;text-shadow:0 2px 10px #000}.card:hover .cov .play{opacity:.9}
+.cov.none{height:54px}.cov.none .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--mu);font-size:12px}
+/* 复习 */
+.rv{max-width:620px;margin:20px auto;display:flex;flex-direction:column;gap:12px}
+.rcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 22px 18px;min-height:220px;display:flex;flex-direction:column;gap:10px}
+.rcard .fr{font-size:18px;line-height:1.5}.rcard .bk{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:6px}
+.rcard .say{font-size:17px;color:#fff}.rcard .v{color:var(--b);font-size:14px}.rcard .m{color:var(--g)}
+.rbtn{display:flex;gap:10px}.rbtn button{flex:1;padding:10px}
+.ln.cur{background:#1f2a50}.ln.cur .tx{color:#fff}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+.sc .h{color:var(--acc);font-weight:500}.sc .say{margin:4px 0 2px}.sc .say b{color:#fff;font-weight:500}.sc .v{color:var(--b);font-size:13px}.sc .m{color:var(--g);margin-top:3px}.sc .m::before{content:'我来用 → ';color:var(--mu);font-size:12px}
+.sc .src{font-size:12px;color:var(--mu);margin-top:4px;cursor:pointer}
+.wd.on{background:var(--acc);color:#111;border-radius:4px}
+/* 类型 / 清单 / 精看 */
+.lb{font-size:12px;border-radius:20px;padding:1px 9px;border:1px solid var(--line);background:var(--card2);cursor:pointer;user-select:none;white-space:nowrap}
+.lb.on{color:#111;font-weight:500}.lb.sug{border-style:dashed}
+.lb.ls.on{background:var(--b);border-color:var(--b)}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;margin:0 8px 0 8px}
+.tagrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.tagrow .k{font-size:12px;color:var(--mu);width:34px}
+.goals{display:flex;gap:6px;flex-wrap:wrap}
+.seg{display:flex;gap:10px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
+.seg:hover{border-color:var(--acc)}.seg .tm{color:var(--acc);font-size:13px;width:44px;flex:none;padding-top:1px}
+.seg .tt{font-weight:500}.seg .why{font-size:13px;color:var(--mu)}.seg .q{font-size:13px;color:var(--b);margin-top:2px}
+.ln.fz{border-left:3px solid var(--acc);padding-left:7px}
+.vidst{font-size:13px;color:var(--mu);margin-top:10px;display:flex;gap:8px;align-items:center}
+</style></head><body>
+<header>
+  <button id="menu" onclick="document.querySelector('aside').classList.toggle('show')">☰</button>
+  <h1>✦ 群星 · <span>英语笔记本</span></h1>
+  <input id="q" placeholder="搜标题 / 博主 / 想法 / 表达" style="min-width:180px;flex:1;max-width:340px">
+  <div class="sp"></div>
+  <span id="koofr" class="small"></span>
+  <button class="p" onclick="openAsr()">🎬 转写视频</button>
+  <button onclick="openAdd()">＋ 记一条</button>
+  <button class="pcOnly" onclick="weekPrompt()">本周总结提示词</button>
+  <button onclick="openSet()">设置</button>
+</header>
+<div class="wrap">
+  <aside id="side"></aside>
+  <main><div id="list" class="list"></div><div id="empty" class="empty" style="display:none">还没有记录。<br>手机上在小红书 / B 站里点「分享 → 收进群星」，或者右上角「记一条」粘贴链接。</div></main>
+</div>
+<div id="det"><div class="pane" id="pane"></div></div>
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+<div id="dropAll">松手就开始转写 🎬</div>
+<input type="file" id="fileIn" accept="video/*,audio/*,.mkv" multiple style="display:none">
+<script>
+const K = new URLSearchParams(location.search).get('k') || '';
+const H = Object.assign({ 'Content-Type': 'application/json' }, K ? { 'X-Starry-Token': K } : { 'X-Starry': '1' });
+const api = async (p, body) => { const r = await fetch(p, body ? { method: 'POST', headers: H, body: JSON.stringify(body) } : { headers: H }); const j = await r.json(); if (!j.ok) throw new Error(j.error || r.status); return j; };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2200); };
+const fmtT = t => { t = Math.max(0, Math.round(+t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? '刚刚' : s < 3600 ? Math.floor(s / 60) + ' 分钟前' : s < 86400 ? Math.floor(s / 3600) + ' 小时前' : new Date(t).toLocaleDateString('zh-CN'); };
+async function copy(text) { try { await navigator.clipboard.writeText(text); toast('已复制，贴给 Claude 就行'); } catch (e) { const a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); toast('已复制'); } }
+
+let S = { platform: '', author: '', label: '', list: '', inbox: false }, D = null, timer;
+function icon(k, size) {
+  const p = (D && D.platforms[k]) || { mark: '?', color: '#555' };
+  const st = size ? `width:${size}px;height:${size}px` : '';
+  return p.icon ? `<span class="ic" style="${st}"><img src="/notebook/icon/${k}.png${K ? '?k=' + encodeURIComponent(K) : ''}"></span>` : `<span class="ic" style="background:${p.color};${st}">${p.mark}</span>`;
+}
+async function load() {
+  const q = new URLSearchParams(); if (S.platform) q.set('platform', S.platform); if (S.author) q.set('author', S.author);
+  if (S.label) q.set('label', S.label); if (S.list) q.set('list', S.list); if (S.inbox) q.set('inbox', '1');
+  const qs = document.getElementById('q').value.trim(); if (qs) q.set('q', qs);
+  D = await api('/api/notebook?' + q);
+  side(); if (S.view === 'scenes') showScenes(); else if (S.view === 'review') showReview(); else list();
+  document.getElementById('koofr').textContent = D.koofr && D.koofr.msg ? '☁ ' + D.koofr.msg : '';
+  clearTimeout(timer); if (D.items.some(x => x.status === 'fetching' || x.videoStatus === 'fetching')) timer = setTimeout(load, 3000);
+}
+function side() {
+  const g = D.groups.sort((a, b) => b.n - a.n);
+  const none = !S.platform && !S.label && !S.list && !S.inbox && !S.view;
+  let h = `<div class="grp ${none ? 'on' : ''}" onclick="pick('','')"><span class="ic" style="background:#3a4270">✦</span>全部<span class="n">${g.reduce((a, b) => a + b.n, 0)}</span></div>`;
+  h += `<div class="grp ${S.inbox ? 'on' : ''}" onclick="pickF({inbox:true})"><span class="ic" style="background:#5a3b6b">待</span>待整理（没选类型）<span class="n">${D.inbox || ''}</span></div>`;
+  h += `<div class="grp ${S.view === 'review' ? 'on' : ''}" onclick="showReview()"><span class="ic" style="background:#2f6b54">复</span>今日复习<span class="n">${D.reviewDue || ''}</span></div>`;
+  h += `<div class="sec">按类型</div>` + (D.labels || []).map(l => `<div class="grp ${S.label === l.id ? 'on' : ''}" onclick="pickF({label:'${l.id}'})"><span class="dot" style="background:${l.color}"></span>${esc(l.name)}<span class="n">${l.n || ''}</span></div>`).join('');
+  h += `<div class="sec" style="display:flex">清单<span class="sp"></span><span style="cursor:pointer;color:var(--acc)" onclick="newList()">＋ 新建</span></div>` + ((D.lists || []).map(l => `<div class="grp ${S.list === l.id ? 'on' : ''}" onclick="pickF({list:'${l.id}'})" oncontextmenu="listMenu('${l.id}');return false"><span class="ic" style="background:#2a4a6b">☰</span>${esc(l.name)}<span class="n">${l.n || ''}</span></div>`).join('') || '<div class="small" style="padding:2px 10px">还没有清单</div>');
+  h += `<div class="sec">按平台 · 博主</div>`;
+  for (const x of g) {
+    h += `<div class="grp ${S.platform === x.key && !S.author && !S.label && !S.list ? 'on' : ''}" onclick="pick('${x.key}','')">${icon(x.key)}${esc(x.name)}<span class="n">${x.n}</span></div>`;
+    if (S.platform === x.key) for (const [a, n] of Object.entries(x.authors).sort((a, b) => b[1] - a[1])) h += `<div class="au ${S.author === a ? 'on' : ''}" onclick="pick('${x.key}',${esc(JSON.stringify(a))})">${esc(a)}<span class="n">${n}</span></div>`;
+  }
+  h += `<div class="sec">其他记录</div>`;
+  h += `<div class="grp ${S.view === 'scenes' ? 'on' : ''}" onclick="showScenes()"><span class="ic" style="background:#2f6b54">景</span>情景库<span class="n">${D.nScenes || ''}</span></div>`;
+  if (D.vocab) h += `<div class="grp" onclick="location.href='/vocab${K ? '?k=' + encodeURIComponent(K) : ''}'">${icon('eudic')}欧路生词本<span class="n">${D.vocab.n}</span></div>`;
+  h += `<div class="grp" onclick="location.href='/marks.html'"><span class="ic" style="background:#6b5a22">猜</span>猜 / 查标记<span class="n">${D.marks}</span></div>`;
+  document.getElementById('side').innerHTML = h;
+}
+const scHtml = (x, src) => `<div class="sc"><div class="h">${esc(x.scene)}</div><div class="say"><b>${esc(x.say)}</b>${x.zh ? ' —— ' + esc(x.zh) : ''}</div>
+  <div class="v">${esc([x.vibe, x.why].filter(Boolean).join('：'))}</div>${x.mine ? `<div class="m">${esc(x.mine)}</div>` : ''}
+  ${src ? `<div class="src" onclick="open1('${x.id}')">${(x.tags || []).map(t => '#' + esc(t)).join(' ')} · ${esc((D.platforms[x.platform] || {}).name || '')}${x.author ? '·' + esc(x.author) : ''}《${esc(x.title || '')}》</div>` : ''}</div>`;
+async function showScenes() {
+  S.view = 'scenes'; side(); document.querySelector('aside').classList.remove('show');
+  const L = (await api('/api/notebook/scenes')).scenes, q = document.getElementById('q').value.trim().toLowerCase();
+  const xs = L.filter(x => !q || JSON.stringify(x).toLowerCase().includes(q));
+  const by = {}; for (const x of xs) { const k = (x.tags && x.tags[0]) || '其他'; (by[k] = by[k] || []).push(x); }
+  document.getElementById('empty').style.display = xs.length ? 'none' : 'block';
+  document.getElementById('list').innerHTML = Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `<div style="grid-column:1/-1;color:var(--mu);margin-top:6px">${esc(k)}（${v.length}）</div>` + v.map(x => scHtml(x, true)).join('')).join('');
+}
+function pick(p, a) { S.view = ''; S.platform = p; S.author = a; S.label = ''; S.list = ''; S.inbox = false; document.querySelector('aside').classList.remove('show'); load(); }
+function pickF(o) { S.view = ''; S.platform = ''; S.author = ''; S.label = o.label || ''; S.list = o.list || ''; S.inbox = !!o.inbox; document.querySelector('aside').classList.remove('show'); load(); }
+async function newList(fromDet) {
+  const name = prompt('新清单的名字（比如：面试、职场对话、拒绝别人）'); if (!name || !name.trim()) return null;
+  const j = await api('/api/notebook/lists', { op: 'add', name: name.trim() }); D.lists = j.lists.map(l => Object.assign({ n: 0 }, (D.lists || []).find(x => x.id === l.id), l));
+  if (!fromDet) load(); return j.list;
+}
+async function listMenu(id) {
+  const l = D.lists.find(x => x.id === id); const name = prompt('改名（清空 = 删除这个清单，里面的视频不会删）', l.name); if (name === null) return;
+  if (!name.trim()) { if (confirm('删除清单「' + l.name + '」？')) await api('/api/notebook/lists', { op: 'del', id }); if (S.list === id) S.list = ''; }
+  else await api('/api/notebook/lists', { op: 'rename', id, name: name.trim() });
+  load();
+}
+const labelOf = k => (D.labels || []).find(x => x.id === k) || { name: k, color: '#888' };
+const listOf = k => (D.lists || []).find(x => x.id === k) || { name: k };
+const ST = { new: '排队中', fetching: '取字幕中', ok: '', nosub: '', err: '' };
+function list() {
+  const L = D.items;
+  document.getElementById('empty').style.display = L.length ? 'none' : 'block';
+  document.getElementById('list').innerHTML = L.map(it => `<div class="card" onclick="open1('${it.id}')">
+    ${it.hasThumb ? `<div class="cov"><img loading="lazy" src="/api/notebook/thumb/${it.id}?v=${it.thumbAt || 0}${K ? '&k=' + encodeURIComponent(K) : ''}" onerror="this.parentNode.remove()">${it.duration ? `<span class="dur">${fmtT(it.duration)}</span>` : ''}${it.hasVideo ? '<span class="play">▶</span>' : ''}</div>` : ''}
+    <div class="body">
+    <div class="ch">${icon(it.platform, 34)}<div style="min-width:0"><div class="t">${esc(it.title || it.url || '（无标题）')}</div>
+    <div class="meta">${esc(it.author || '未知作者')} · ${ago(it.at)} · ${esc(it.device)}</div></div></div>
+    ${(it.labels || []).length || (it.lists || []).length ? `<div class="chips">${(it.labels || []).map(k => `<span class="lb on" style="background:${labelOf(k).color};border-color:${labelOf(k).color}">${esc(labelOf(k).name)}</span>`).join('')}${(it.lists || []).map(k => `<span class="lb">☰ ${esc(listOf(k).name)}</span>`).join('')}</div>` : (it.suggested || []).length ? `<div class="chips small">AI 建议：${it.suggested.map(k => esc(labelOf(k).name)).join('、')}</div>` : ''}
+    ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
+    ${it.ai && it.ai.summary ? `<div class="aisum">AI：${esc(it.ai.summary)}</div>` : ''}
+    ${it.expressions.length ? `<div class="chips">${it.expressions.slice(0, 6).map(e => `<span class="chip">${esc(e.expr)}</span>`).join('')}</div>` : ''}
+    <div class="st ${it.status}">${it.status === 'fetching' || it.status === 'err' || it.status === 'new' ? esc(it.statusMsg || ST[it.status]) : (it.nSub ? '字幕 ' + it.nSub + ' 句' : esc(it.statusMsg || '没有字幕'))}${it.hasVideo ? ' · ▶ 可精看' : it.videoStatus === 'fetching' ? ' · 视频下载中' : it.videoStatus === 'err' ? ' · 视频没下下来' : ''}</div>
+  </div></div>`).join('');
+}
+// ---------- 详情 ----------
+let CUR = null;
+async function open1(id) { CUR = (await api('/api/notebook/item?open=1&id=' + id)).item; curI = -1; FG = ''; AF = ''; ONLY = false; trbarHtml.busy = ''; det(); if (!CUR.anno && CUR.transcript.length && D.hasKey && CUR.status === 'ok') annoGo(); detPoll(); document.getElementById('det').classList.add('show'); }
+document.getElementById('det').onclick = e => { if (e.target.id === 'det') { document.getElementById('det').classList.remove('show'); load(); } };
+// 详情页开着、还在识别：每 2 秒刷新进度，识别完自动出字幕（视频不重载）
+function detPoll() {
+  clearTimeout(detPoll.t);
+  if (!CUR || !document.getElementById('det').classList.contains('show') || (CUR.status !== 'fetching' && CUR.status !== 'new' && CUR.videoStatus !== 'fetching' && !(CUR.aiStatus || '').includes('中'))) return;
+  detPoll.t = setTimeout(async () => {
+    try { const j = await api('/api/notebook/item?id=' + CUR.id); const v = document.getElementById('vid'), keep = v ? { t: v.currentTime, p: v.paused } : EMB_T != null ? { t: EMB_T, p: true } : null;
+      const changed = j.item.status !== CUR.status || j.item.transcript.length !== CUR.transcript.length || !!j.item.ai !== !!CUR.ai || j.item.videoStatus !== CUR.videoStatus;
+      if (!changed && j.item.videoPct !== CUR.videoPct) { const vs = document.querySelector('#pane .vidst'); CUR = j.item; if (vs) { const b = vs.querySelector('.bar i'), sp = vs.querySelector('span'); if (b) b.style.width = (CUR.videoPct || 0) + '%'; if (sp) sp.textContent = '⏳ ' + (CUR.videoMsg || ''); } detPoll(); return; }
+      CUR = j.item;
+      if (changed) { curI = -1; det(); const v2 = document.getElementById('vid'); if (v2 && keep) { v2.currentTime = keep.t; if (!keep.p) v2.play(); } }
+      else { const st = document.querySelector('#pane .st'); if (st) st.textContent = CUR.statusMsg; const b = document.querySelector('#pane .bar i'); if (b && CUR.progress != null) b.style.width = CUR.progress + '%'; }
+    } catch (e) {}
+    detPoll();
+  }, 2000);
+}
+function det() {
+  curI = -1; setTimeout(() => { const t = document.getElementById('tr'); if (t) t.classList.toggle('only', ONLY); }, 0);
+  const it = CUR, P = D.platforms[it.platform] || {};
+  document.getElementById('pane').innerHTML = `
+  <div class="row"><button onclick="document.getElementById('det').classList.remove('show');load()">← 返回</button><div class="sp"></div>
+    <button onclick="refetch()">重新取字幕</button><button onclick="del1()">删除</button></div>
+  <div class="row" style="margin-top:10px">${icon(it.platform, 40)}<div style="flex:1;min-width:0"><h2>${esc(it.title || '（无标题）')}</h2>
+  <div class="meta">${esc(P.name || '')} · <span contenteditable onblur="upd({author:this.textContent})">${esc(it.author || '未知作者')}</span> · ${new Date(it.at).toLocaleString('zh-CN', { hour12: false })} · ${esc(it.device)}
+  ${it.url ? ` · <a href="${esc(it.url)}" target="_blank" style="color:var(--b)">打开原视频</a>` : ''}</div></div></div>
+  <div class="st ${it.status}" style="margin-top:6px">${esc(it.statusMsg)}</div>
+  ${it.progress != null ? `<div class="bar"><i style="width:${it.progress}%"></i></div>` : ''}
+  <div class="tagrow"><span class="k">类型</span>${(D.labels || []).map(l => { const on = (it.labels || []).includes(l.id), sg = !on && (it.suggested || []).includes(l.id); return `<span class="lb ${on ? 'on' : ''} ${sg ? 'sug' : ''}" style="${on ? `background:${l.color};border-color:${l.color}` : sg ? `border-color:${l.color};color:${l.color}` : ''}" onclick="tagT('${l.id}')" title="${sg ? 'AI 建议的，点一下确认' : ''}">${esc(l.name)}</span>`; }).join('')}
+    ${(it.suggested || []).some(k => !(it.labels || []).includes(k)) ? `<span class="small" style="cursor:pointer;color:var(--acc)" onclick="upd({acceptSuggested:true}).then(det)">✓ 用 AI 建议</span>` : ''}</div>
+  <div class="tagrow"><span class="k">清单</span>${(D.lists || []).map(l => `<span class="lb ls ${(it.lists || []).includes(l.id) ? 'on' : ''}" onclick="listT('${l.id}')">${esc(l.name)}</span>`).join('')}<span class="lb" onclick="newListDet()">＋ 新清单</span></div>
+  <div class="vbox">
+  ${it.hasVideo ? `<video id="vid" controls playsinline preload="metadata" src="/api/notebook/media/${it.id}${K ? '?k=' + encodeURIComponent(K) : ''}"></video>` : embHtml(it)}
+  ${!it.hasVideo && it.url ? `<div class="vidst">${it.videoStatus === 'fetching' ? `<span>⏳ ${esc(it.videoMsg || '视频下载中…')}</span>${it.videoPct != null ? `<span class="bar" style="flex:1;max-width:220px"><i style="width:${it.videoPct}%"></i></span>` : ''}<span class="small">${embOf(it) ? '下载好会自动换成本地播放' : ''}</span>` : it.videoStatus === 'err' ? '⚠ ' + esc(it.videoMsg) + ' <button onclick="cacheVid()">重试</button>' : '<button onclick="cacheVid()">下载到电脑，在这里精看</button>'}</div>` : ''}
+  ${it.hasVideo || embOf(it) ? `<div class="row small" style="margin-top:4px"><label><input type="checkbox" id="follow" checked> 字幕跟着视频滚</label><span class="sp"></span><span>点时间跳过去 · 点句子加 ★ · 空格暂停 · ← → 上一句 / 下一句</span></div>` : ''}
+  ${it.transcript.length ? `<div class="trbar fbar" id="fbar">${fbarHtml(it)}</div>` : ''}
+  </div>
+  <div class="trbar" id="trbar">${trbarHtml(it)}</div>
+  <div class="tr" id="tr">${trHtml(it)}</div>
+  <h3>我的想法</h3><textarea id="note" rows="3" placeholder="看的时候想到什么就写" onblur="upd({note:this.value})">${esc(it.note)}</textarea>
+  ${it.scenes && it.scenes.length ? `<h3>情景 → 怎么说（${it.scenes.length}）</h3>${it.scenes.map(x => scHtml(x)).join('')}` : ''}
+  <h3>AI 原文 <span class="sp"></span><button onclick="clipPrompt()">复制提示词给 Claude</button>${D.hasKey ? '<button class="p" onclick="aiNow()">DeepSeek 总结</button>' : ''}</h3>
+  ${it.ai ? `<div class="ai"><pre>${esc(it.ai.text)}</pre></div>` : '<div class="small">还没总结。复制提示词交给 Claude，再把回复贴到下面框里保存（会自动读出表达）。</div>'}
+  <textarea id="aiIn" rows="2" placeholder="把 AI 的回复贴在这里，然后点保存" style="margin-top:6px"></textarea>
+  <div class="row" style="margin-top:6px"><button onclick="saveAi()">保存 AI 结果</button></div>
+  <h3>表达 <span class="small">（在下面字幕里选中一段文字，点「收表达」）</span><span class="sp"></span><button onclick="addExprSel()">收表达</button></h3>
+  <div id="exs">${it.expressions.map((e, i) => `<div class="ex"><div class="row"><b>${esc(e.expr)}</b>${e.zh ? '<span>' + esc(e.zh) + '</span>' : ''}<span class="sp"></span>
+    <button onclick="fp(${i})">第一性讲解</button><button onclick="rev(${i})">${e.review ? '已进复习' : '进复习'}</button><button onclick="rmEx(${i})">×</button></div>
+    ${e.sent ? `<div class="s">${esc(e.sent)}</div>` : ''}${e.why ? `<div class="w">第一性：${esc(e.why)}</div>` : ''}${e.fp ? `<pre>${esc(e.fp)}</pre>` : ''}</div>`).join('') || '<div class="small">还没有</div>'}</div>
+  ${it.desc ? `<h3>原文 / 简介</h3><div class="small" style="white-space:pre-wrap">${esc(it.desc)}</div>` : ''}`;
+}
+// ---------- 视频和字幕同步 ----------
+function seek(t, ev) {
+  ev && ev.stopPropagation(); const v = document.getElementById('vid');
+  if (v) { v.currentTime = Math.max(0, t - 0.15); v.play(); return; }
+  const f = document.getElementById('emb'), e = CUR && embOf(CUR); if (!f || !e) return;
+  if (e.kind === 'yt') { ytCmd('seekTo', [Math.max(0, t - 0.15), true]); ytCmd('playVideo', []); EMB_T = t; }
+  else if (e.kind === 'bili') f.src = e.src + '&autoplay=1&t=' + Math.floor(t);
+}
+// ---------- 视频还没下好：先用平台自己的播放器 ----------
+let EMB_T = null;
+function embOf(it) {
+  const u = it.url || '';
+  let m = u.match(/(?:[?&]v=|youtu\.be\/|\/shorts\/|\/live\/)([\w-]{11})/);
+  if (it.platform === 'yt' && m) return { kind: 'yt', src: 'https://www.youtube.com/embed/' + m[1] + '?enablejsapi=1&playsinline=1&rel=0&origin=' + encodeURIComponent(location.origin) };
+  m = u.match(/BV[0-9A-Za-z]{10}/);
+  if (it.platform === 'bili' && m) { const pg = +(u.match(/[?&]p=(\d+)/) || [])[1] || 1; return { kind: 'bili', src: 'https://player.bilibili.com/player.html?bvid=' + m[0] + '&page=' + pg + '&high_quality=1&danmaku=0' }; }
+  m = u.match(/instagram\.com\/(?:reel|reels|p|tv)\/([\w-]+)/);
+  if (it.platform === 'ins' && m) return { kind: 'ins', src: 'https://www.instagram.com/reel/' + m[1] + '/embed/' , tall: true };
+  m = u.match(/tiktok\.com\/.*\/video\/(\d+)/);
+  if (it.platform === 'tiktok' && m) return { kind: 'tt', src: 'https://www.tiktok.com/embed/v2/' + m[1], tall: true };
+  return null;
+}
+function embHtml(it) { const e = embOf(it); if (!e) return ''; EMB_T = null; return `<div class="emb ${e.tall ? 'tall' : ''}"><iframe id="emb" src="${e.src}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" onload="embReady()"></iframe></div>`; }
+function ytCmd(func, args) { const f = document.getElementById('emb'); if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*'); }
+function embReady() { const e = CUR && embOf(CUR); if (e && e.kind === 'yt') { const f = document.getElementById('emb'); f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'nb', channel: 'widget' }), '*'); } }
+window.addEventListener('message', ev => { if (!/youtube\.com$/.test((() => { try { return new URL(ev.origin).hostname; } catch (e) { return ''; } })())) return; try { const d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; if (d && d.info && typeof d.info.currentTime === 'number') EMB_T = d.info.currentTime; } catch (e) {} });
+let curI = -1;
+function syncTick() {
+  const v = document.getElementById('vid') || (document.getElementById('emb') && EMB_T != null ? { currentTime: EMB_T } : null); if (!v || !CUR || !document.getElementById('det').classList.contains('show')) return;
+  const tr = CUR.transcript, t = v.currentTime; let i = -1;
+  for (let k = 0; k < tr.length; k++) if (tr[k].t <= t + 0.05) i = k; else break;
+  const lns = document.querySelectorAll('#tr .ln');
+  if (i !== curI) {
+    if (lns[curI]) { lns[curI].classList.remove('cur'); lns[curI].querySelector('.tx').innerHTML = txHtml(CUR, tr[curI]); }
+    curI = i;
+    if (lns[i]) { lns[i].classList.add('cur');
+      const w = tr[i].words; if (w && w.length) lns[i].querySelector('.tx').innerHTML = w.map((x, j) => `<span class="wd" data-j="${j}">${esc(x.w)}</span>`).join(' ');
+      if (document.getElementById('follow').checked) { const pane = document.getElementById('pane'), vb = document.querySelector('.vbox'), top = lns[i].getBoundingClientRect().top - pane.getBoundingClientRect().top, want = (vb ? vb.offsetHeight : 0) + 70; if (Math.abs(top - want) > 40) pane.scrollTo({ top: pane.scrollTop + top - want, behavior: 'smooth' }); } }
+  }
+  // 逐词高亮（Whisper 有每个词的时间）
+  if (lns[i] && tr[i].words) { const w = tr[i].words; lns[i].querySelectorAll('.wd').forEach((el, j) => el.classList.toggle('on', w[j].s <= t && t < (w[j].e || (w[j + 1] ? w[j + 1].s : 1e9)))); }
+}
+setInterval(syncTick, 120);
+document.addEventListener('keydown', e => {
+  const v = document.getElementById('vid'); if (!v || !document.getElementById('det').classList.contains('show') || /INPUT|TEXTAREA/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) return;
+  if (e.code === 'Space') { e.preventDefault(); v.paused ? v.play() : v.pause(); }
+  const tr = CUR.transcript;
+  if (e.key === 'ArrowRight' && tr[curI + 1]) { e.preventDefault(); seek(tr[curI + 1].t); }
+  if (e.key === 'ArrowLeft' && tr.length) { e.preventDefault(); const k = curI >= 0 && v.currentTime - tr[curI].t > 1.2 ? curI : Math.max(0, curI - 1); seek(tr[k].t); }
+});
+async function upd(o) { CUR = (await api('/api/notebook/update', Object.assign({ id: CUR.id }, o))).item; }
+// 类型 / 清单：点一下开关；保持视频进度
+function keepVid(fn) { const v = document.getElementById('vid'), k = v ? { t: v.currentTime, p: v.paused } : null; return Promise.resolve(fn()).then(() => { det(); const v2 = document.getElementById('vid'); if (v2 && k) { v2.currentTime = k.t; if (!k.p) v2.play(); } }); }
+function tagT(k) { return keepVid(() => upd({ toggleLabel: k })); }
+function listT(k) { return keepVid(() => upd({ toggleList: k })); }
+async function newListDet() { const l = await newList(true); if (l) await listT(l.id); }
+function srtPick() {
+  const f = document.createElement('input'); f.type = 'file'; f.accept = '.srt,.vtt,text/plain';
+  f.onchange = async () => { const x = f.files[0]; if (!x) return; try { const txt = await x.text(); await keepVid(() => upd({ srt: txt, srtName: x.name })); toast('已换成手修字幕'); } catch (e) { toast(e.message); } };
+  f.click();
+}
+let RV = null;
+async function showReview() {
+  S.view = 'review'; side(); document.querySelector('aside').classList.remove('show'); document.getElementById('empty').style.display = 'none';
+  const j = await api('/api/notebook/review'); RV = { cards: j.cards, i: 0, shown: false, done: 0, due: j.due, total: j.total }; rvDraw();
+}
+function rvDraw() {
+  const el = document.getElementById('list'), c = RV.cards[RV.i];
+  if (!c) { el.innerHTML = `<div class="rv" style="grid-column:1/-1"><div class="rcard" style="align-items:center;justify-content:center;text-align:center"><div class="fr">今天的复习做完了 ✓</div><div class="small">${RV.done ? '刚才复习了 ' + RV.done + ' 张。' : ''}卡片来自 AI 提炼的情景和你收的表达（共 ${RV.total} 张），会按 1 / 3 / 7 / 16 / 35 天再出现。</div></div></div>`; return; }
+  const pf = (D.platforms[c.platform] || {}).name || '';
+  el.innerHTML = `<div class="rv" style="grid-column:1/-1">
+    <div class="row small"><span>${c.kind === 'scene' ? '情景：这时候你会怎么说？' : '填空：想起这个表达'}</span><span class="sp"></span><span>${RV.i + 1} / ${RV.cards.length}</span></div>
+    <div class="rcard" onclick="RV.shown=true;rvDraw()">
+      <div class="fr">${esc(c.front)}</div>
+      ${RV.shown ? `<div class="bk"><div class="say">${esc(c.back.say)}</div>${c.back.zh ? `<div>${esc(c.back.zh)}</div>` : ''}${c.back.vibe ? `<div class="v">${esc(c.back.vibe)}</div>` : ''}${c.back.mine ? `<div class="m">我来用 → ${esc(c.back.mine)}</div>` : ''}
+        <div class="small" style="cursor:pointer;color:var(--b)" onclick="event.stopPropagation();rvOpen()">▶ ${esc(pf)}${c.author ? '·' + esc(c.author) : ''}《${esc(c.title || '')}》${c.t != null ? ' ' + fmtT(c.t) : ''}</div></div>` : '<div class="small" style="margin-top:auto">先在心里说一遍，再点卡片看答案</div>'}
+    </div>
+    ${RV.shown ? `<div class="rbtn"><button onclick="rvMark(false)">忘了（10 分钟后再来）</button><button class="p" onclick="rvMark(true)">会说</button></div>` : `<div class="rbtn"><button class="p" onclick="RV.shown=true;rvDraw()">看答案</button></div>`}
+  </div>`;
+}
+async function rvMark(ok) { const c = RV.cards[RV.i]; try { await api('/api/notebook/review', { key: c.key, ok }); } catch (e) { toast(e.message); } RV.i++; RV.done++; RV.shown = false; rvDraw(); }
+async function rvOpen() { const c = RV.cards[RV.i]; await open1(c.id); if (c.t != null) setTimeout(() => seek(c.t), 600); }
+document.addEventListener('keydown', e => { if (S.view !== 'review' || !RV || document.getElementById('det').classList.contains('show') || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return; if (e.code === 'Space') { e.preventDefault(); if (!RV.shown) { RV.shown = true; rvDraw(); } } if (RV.shown && e.key === '1') rvMark(false); if (RV.shown && (e.key === '2' || e.key === 'Enter')) rvMark(true); });
+async function cacheVid() { await api('/api/notebook/video', { id: CUR.id }); CUR.videoStatus = 'fetching'; CUR.videoMsg = '马上开始下载视频…'; CUR.videoPct = null; det(); detPoll(); }
+// ---------- 字幕下的标注（按类型上色）+ 中英对照 ----------
+let AF = '', ZH = false, ONLY = false;
+try { ZH = localStorage.getItem('nb.zh') === '1'; } catch (e) {}
+const annoOf = it => ((it.anno || {}).items || []).filter(a => !AF || a.label === AF);
+function txHtml(it, s) {
+  let h = esc(s.text);
+  for (const a of annoOf(it).filter(a => a.t === s.t && a.key && a.key.length < 60)) {
+    const k = esc(a.key), i = h.toLowerCase().indexOf(k.toLowerCase());
+    if (i >= 0) h = h.slice(0, i) + `<mark style="--c:${labelOf(a.label).color}">` + h.slice(i, i + k.length) + '</mark>' + h.slice(i + k.length);
+  }
+  return h;
+}
+function trHtml(it) {
+  if (!it.transcript.length) return '<div class="small" style="padding:8px 10px">没有字幕</div>';
+  const A = annoOf(it);
+  return it.transcript.map(s => { const as = A.filter(a => a.t === s.t);
+    return `<div class="ln ${it.stars.includes(s.t) ? 'star' : ''} ${as.length ? 'has' : ''}" data-t="${s.t}" onclick="star(${s.t},event)"><span class="tm" onclick="seek(${s.t},event)">${fmtT(s.t)}</span><span><span class="tx">${txHtml(it, s)}</span>${ZH && s.zh ? `<span class="zh">${esc(s.zh)}</span>` : ''}</span></div>`
+      + as.map(a => { const l = labelOf(a.label); return `<div class="an" style="--c:${l.color}" onclick="seek(${a.t},event)"><span class="tg">${esc(l.name)}</span>${a.key ? `<span class="k">${esc(a.key)}</span>` : ''}${esc(a.note)}</div>`; }).join(''); }).join('');
+}
+function fbarHtml(it) {
+  const all = (it.anno || {}).items || [], cnt = k => all.filter(a => a.label === k).length;
+  return `<span class="fl ${!AF ? 'on' : ''}" style="--c:#c9cfe8" onclick="setAF('')">全部${all.length ? `<span class="c">${all.length}</span>` : ''}</span>`
+    + (D.labels || []).map(l => `<span class="fl ${AF === l.id ? 'on' : ''}" style="--c:${l.color}" onclick="setAF('${l.id}')">${esc(l.name)}${cnt(l.id) ? `<span class="c">${cnt(l.id)}</span>` : ''}</span>`).join('')
+    + `<span class="sp"></span><span class="fl ${ZH ? 'on' : ''}" style="--c:#c9cfe8" onclick="zhGo()">中 / 英</span>`;
+}
+function trbarHtml(it) {
+  const all = (it.anno || {}).items || [], cnt = k => all.filter(a => a.label === k).length;
+  const busy = trbarHtml.busy || '';
+  return (busy ? `<span class="small">${esc(busy)}</span>` : '')
+    + (it.transcript.length ? (it.anno ? `<button onclick="annoGo(true)" title="重新让 AI 标注">↻ 标注</button>` : D.hasKey ? `<button class="p" onclick="annoGo()">AI 标注</button>` : '') : '')
+    + `<button class="${ONLY ? 'p' : ''}" onclick="ONLY=!ONLY;trRedraw()" title="只显示有标注的句子">只看标注</button>`
+    + `<button onclick="copy(CUR.transcript.map(s=>s.text).join('\\n'))">复制</button><button onclick="editTr()">手动改</button><button onclick="srtPick()" title="Subtitle Edit 修好后导出的 .srt / .vtt">导入 .srt</button>`;
+}
+function trRedraw() {
+  const tr = document.getElementById('tr'), bar = document.getElementById('trbar'); if (!tr || !CUR) return;
+  tr.innerHTML = trHtml(CUR); tr.classList.toggle('only', ONLY); bar.innerHTML = trbarHtml(CUR); const fb = document.getElementById('fbar'); if (fb) fb.innerHTML = fbarHtml(CUR); curI = -1;
+}
+function setAF(k) { AF = AF === k ? '' : k; trRedraw(); }
+async function annoGo(force) {
+  if (trbarHtml.busy) return; trbarHtml.busy = 'AI 标注中…'; trRedraw();
+  try { const j = await api('/api/notebook/anno', { id: CUR.id, force: !!force }); CUR.anno = j.anno; if (j.suggested) CUR.suggested = j.suggested; trbarHtml.busy = ''; keepVid(() => {}); }
+  catch (e) { trbarHtml.busy = ''; trRedraw(); toast(e.message); }
+}
+async function zhGo() {
+  ZH = !ZH; try { localStorage.setItem('nb.zh', ZH ? '1' : '0'); } catch (e) {}
+  if (ZH && CUR.transcript.some(s => !s.zh)) {
+    if (!D.hasKey) { toast('要在设置里填 DeepSeek key 才能翻译'); ZH = false; return trRedraw(); }
+    trbarHtml.busy = '翻译中…'; trRedraw();
+    try { const j = await api('/api/notebook/translate', { id: CUR.id }); j.zh.forEach((z, i) => { if (CUR.transcript[i]) CUR.transcript[i].zh = z; }); } catch (e) { toast(e.message); }
+    trbarHtml.busy = '';
+  }
+  trRedraw();
+}
+// 精看：按目的让 AI 标出值得看的片段（旧版，界面已换成字幕下标注）
+let FG = '';
+function inFocus(it, t) { const f = FG && (it.focus || {})[FG]; if (!f) return false; const tr = it.transcript; return f.segs.some(s => { const i = tr.findIndex(x => x.t === s.t); const end = s.end != null && s.end > s.t ? s.end : (tr[i + 2] || tr[tr.length - 1]).t; return t >= s.t && t <= end; }); }
+function segsHtml(it) {
+  const f = FG && (it.focus || {})[FG]; if (!FG) return '<div class="small">选一个目的，AI 会标出 3–5 段最值得看的地方，点一下跳过去。</div>';
+  if (!f) return '<div class="small">分析中…</div>';
+  return f.segs.map(s => `<div class="seg" onclick="seek(${s.t},event)"><span class="tm">${fmtT(s.t)}</span><div><div class="tt">${esc(s.title)}</div><div class="why">${esc(s.why)}</div>${s.quote ? `<div class="q">“${esc(s.quote)}”</div>` : ''}</div></div>`).join('') + `<div class="small" style="cursor:pointer" onclick="focusGo('${FG}',true)">↻ 重新分析</div>`;
+}
+async function focusGo(g, force) {
+  FG = g; if ((CUR.focus || {})[g] && !force) return keepVid(() => {});
+  if (force) { CUR.focus = Object.assign({}, CUR.focus); delete CUR.focus[g]; }
+  await keepVid(() => {});
+  try { const j = await api('/api/notebook/focus', { id: CUR.id, goal: g, force: !!force }); CUR.focus = Object.assign({}, CUR.focus, { [g]: j.focus }); }
+  catch (e) { toast(e.message); FG = ''; }
+  keepVid(() => {});
+}
+async function star(t, ev) { if (String(getSelection()).trim()) return; await upd({ star: t }); det(); }
+async function clipPrompt() { const j = await api('/api/notebook/prompt?id=' + CUR.id); copy(j.prompt); }
+async function aiNow() { toast('DeepSeek 总结中…'); try { CUR = (await api('/api/notebook/ai', { id: CUR.id })).item; det(); } catch (e) { toast(e.message); } }
+async function saveAi() { const v = document.getElementById('aiIn').value.trim(); if (!v) return; await upd({ ai: v }); det(); toast('已保存'); }
+async function addExprSel() {
+  const sel = String(getSelection()).trim(); const expr = prompt('要收的表达', sel); if (!expr) return;
+  let sent = ''; const n = getSelection().anchorNode; const ln = n && (n.parentElement || n).closest && (n.parentElement || n).closest('.ln'); if (ln) sent = ln.querySelector('.tx').textContent;
+  const zh = prompt('这里的意思（可留空）', '') || '';
+  CUR = (await api('/api/notebook/expr', { id: CUR.id, expr, sent, zh })).item; det();
+}
+async function fp(i) {
+  const e = CUR.expressions[i];
+  if (D.hasKey && confirm('用 DeepSeek 生成「' + e.expr + '」的第一性讲解？\n（取消 = 复制提示词给 Claude）')) { toast('生成中…'); try { CUR = (await api('/api/notebook/ai', { id: CUR.id, expr: e.expr })).item; det(); } catch (x) { toast(x.message); } return; }
+  const j = await api('/api/notebook/prompt?kind=fp&id=' + CUR.id + '&expr=' + encodeURIComponent(e.expr)); copy(j.prompt);
+}
+async function rev(i) { const e = CUR.expressions[i]; const j = await api('/api/notebook/expr', Object.assign({ id: CUR.id, review: true }, e)); CUR = j.item; det(); toast(j.review && j.review.phrase ? '短语已标记（复习页之后接上）' : '已加进单词复习'); }
+async function rmEx(i) { CUR = (await api('/api/notebook/expr', { id: CUR.id, remove: CUR.expressions[i].expr })).item; det(); }
+async function refetch() { await api('/api/notebook/refetch', { id: CUR.id }); toast('重新取字幕中'); document.getElementById('det').classList.remove('show'); load(); }
+async function del1() { if (!confirm('删除这条？')) return; await api('/api/notebook/delete', { id: CUR.id }); document.getElementById('det').classList.remove('show'); load(); }
+function editTr() {
+  modal(`<b>手动粘贴 / 修改字幕</b><div class="small">一行一句；行首可以带时间，比如 [1:23]</div>
+  <textarea id="trIn" rows="14">${esc(CUR.transcript.map(s => '[' + fmtT(s.t) + '] ' + s.text).join('\n'))}</textarea>
+  <div class="row"><div class="sp"></div><button onclick="closeM()">取消</button><button class="p" onclick="saveTr()">保存</button></div>`);
+}
+async function saveTr() { await upd({ transcriptText: document.getElementById('trIn').value }); closeM(); det(); }
+// ---------- 新增 / 设置 / 周总结 ----------
+function modal(h) { document.getElementById('mbox').classList.remove('wide'); document.getElementById('mbox').innerHTML = h; document.getElementById('modal').classList.add('show'); }
+function closeM() { document.getElementById('modal').classList.remove('show'); }
+document.getElementById('modal').onclick = e => { if (e.target.id === 'modal') closeM(); };
+function openAdd() {
+  modal(`<b>记一条</b><div class="small">粘贴分享链接或分享文字（小红书 / B 站 / YouTube…），群星会自己取标题、博主和整段字幕。也可以只写一句日常想说的话。</div>
+  <textarea id="aText" rows="3" placeholder="分享文字 / 链接"></textarea>
+  <textarea id="aNote" rows="3" placeholder="我的想法（可不写）"></textarea>
+  <div class="tagrow"><span class="k">类型</span>${(D.labels || []).map(l => `<span class="lb" data-l="${l.id}" data-c="${l.color}" onclick="this.classList.toggle('on');this.style.background=this.classList.contains('on')?this.dataset.c:''">${esc(l.name)}</span>`).join('')}</div>
+  <div class="tagrow"><span class="k">清单</span>${(D.lists || []).map(l => `<span class="lb ls" data-s="${l.id}" onclick="this.classList.toggle('on')">${esc(l.name)}</span>`).join('') || '<span class="small">还没有（左边栏可以新建）</span>'}</div>
+  <div class="row"><select id="aPf"><option value="">自动判断平台</option>${Object.entries(D.platforms).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select><div class="sp"></div>
+  <button onclick="closeM()">取消</button><button class="p" onclick="doAdd()">收进笔记本</button></div>`);
+  setTimeout(() => document.getElementById('aText').focus(), 50);
+}
+async function doAdd() {
+  const text = document.getElementById('aText').value.trim(), note = document.getElementById('aNote').value.trim(), platform = document.getElementById('aPf').value;
+  if (!text && !note) return;
+  const labels = [...document.querySelectorAll('#mbox .lb.on[data-l]')].map(x => x.dataset.l), lists = [...document.querySelectorAll('#mbox .lb.on[data-s]')].map(x => x.dataset.s);
+  await api('/api/notebook/add', { text, note, labels, lists, platform: platform || undefined, device: /Android/.test(navigator.userAgent) ? 'web-手机' : 'pc', source: 'panel' });
+  closeM(); toast('已收进笔记本'); load();
+}
+// ---------- 转写视频：拖进来 / 选文件 / 监视文件夹；选显卡、模型 ----------
+let AS = null;
+async function openAsr(probe) {
+  AS = await api('/api/notebook/asr' + (probe ? '?probe=1' : ''));
+  const A = AS.set, hw = AS.hw || {};
+  const nv = (hw.gpus || []).filter(g => /nvidia|geforce|rtx|gtx|quadro/i.test(g));
+  const gpuLine = (hw.gpus || []).length ? hw.gpus.map(esc).join('，') : '没探测到';
+  const cudaOk = hw.cuda > 0, libsOk = (hw.cudaLibs || []).some(x => /cudnn/.test(x)) && (hw.cudaLibs || []).some(x => /cublas/.test(x));
+  let gpuState;
+  if (!nv.length) gpuState = `<span class="bad">没有 NVIDIA 显卡</span>，只能用 CPU（Whisper 的显卡加速只支持 NVIDIA）`;
+  else if (!cudaOk) gpuState = `<span class="bad">有 NVIDIA 显卡但 CUDA 不可用</span>（显卡驱动太旧？更新驱动后点「重新检测」）`;
+  else if (!libsOk) gpuState = `<span class="bad">显卡可用，还缺运行库</span> <button onclick="instCuda()">一键安装（约 1GB）</button>`;
+  else gpuState = `<span class="ok">✓ 显卡加速可用</span>`;
+  if (hw.installing) gpuState += ` <span class="small">${esc(hw.installing)}</span>`;
+  const opt = (v, cur, txt) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${txt}</option>`;
+  modal(`<div class="row"><b style="font-size:16px">🎬 转写视频</b><span class="sp"></span><button onclick="closeM()">关闭</button></div>
+  <div class="drop" id="dropBox" onclick="document.getElementById('fileIn').click()">把视频 / 音频拖到这里（或拖到页面任何地方），也可以点这里选文件<br><span class="small">上传完自动开始转写，转好${A.autoAi ? '自动用 DeepSeek 总结，' : ''}放进「本地视频」</span></div>
+  <div class="hw"><div><b>监视文件夹</b>：往这个文件夹里放视频（下载、录屏直接存这里也行），会自动转写，原文件不动</div>
+    <div class="row" style="margin-top:6px"><label><input type="checkbox" id="aWatch" ${A.watch ? 'checked' : ''} onchange="setAsr({watch:this.checked})"> 开启</label>
+    <input id="aDir" value="${esc(A.watchDir)}" style="flex:1;min-width:240px" onchange="setAsr({watchDir:this.value})"><button onclick="api('/api/notebook/asr/open',{})">打开文件夹</button></div></div>
+  <div class="grid2">
+    <label>识别引擎</label><select onchange="setAsr({engine:this.value})">${opt('whisper', A.engine, 'Whisper（推荐，快语速 / 口语更准，带逐词时间）')}${opt('sensevoice', A.engine, 'SenseVoice（很快，但快语速容易乱）')}</select>
+    <label>模型</label><select onchange="setAsr({model:this.value})" ${A.engine !== 'whisper' ? 'disabled' : ''}>${AS.models.map(m => opt(m.id, A.model, m.name + ' · ' + m.size + ' · ' + m.note + ((hw.models || []).includes(m.id) ? ' ✓已下载' : ''))).join('')}</select>
+    <label>用什么跑</label><select onchange="setAsr({device:this.value})">${opt('auto', A.device, '自动（有显卡用显卡，不行就 CPU）')}${opt('cuda', A.device, '显卡（NVIDIA CUDA）')}${opt('cpu', A.device, 'CPU')}</select>
+    <label>精度</label><select onchange="setAsr({compute:this.value})">${opt('auto', A.compute, '自动（显卡 float16，CPU int8）')}${opt('int8_float16', A.compute, 'int8_float16（显存小的显卡用）')}${opt('float16', A.compute, 'float16（显卡）')}${opt('int8', A.compute, 'int8（最省）')}${opt('float32', A.compute, 'float32（最慢）')}</select>
+    <label>语言</label><select onchange="setAsr({lang:this.value})">${opt('en', A.lang, '英语')}${opt('auto', A.lang, '自动判断')}${opt('zh', A.lang, '中文')}${opt('ja', A.lang, '日语')}</select>
+    <label>转好之后</label><label style="color:var(--tx)"><input type="checkbox" ${A.autoAi ? 'checked' : ''} onchange="setAsr({autoAi:this.checked})"> 自动用 DeepSeek 总结${AS.hw && !D.hasKey ? '（还没填 key）' : ''}</label>
+  </div>
+  <div class="hw"><div class="row"><b>这台电脑</b><span class="sp"></span><button onclick="openAsr(true)">重新检测</button></div>
+    <div>显卡：${gpuLine}</div><div>${gpuState}</div>
+    <div class="small">CPU ${hw.cpu || '?'} 线程 · 已下载模型：${(hw.models || []).join('、') || '无'}${hw.err ? ' · ' + esc(hw.err) : ''}</div></div>
+  <div><b>任务</b> <span class="small">${AS.queue ? '排队 / 进行中 ' + AS.queue + ' 个' : ''}</span></div>
+  <div id="jobs">${AS.jobs.map(j => `<div class="job" onclick="closeM();open1('${j.id}')">${icon(j.platform, 26)}<div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(j.title || '（无标题）')}</div>
+    <div class="st ${j.status}">${esc(j.statusMsg || '')}${j.status === 'ok' && j.n ? '' : ''}</div>${j.progress != null ? `<div class="bar"><i style="width:${j.progress}%"></i></div>` : ''}</div><span class="small">${ago(j.at)}</span></div>`).join('') || '<div class="small">还没有</div>'}</div>`);
+  document.getElementById('mbox').classList.add('wide');
+  const db = document.getElementById('dropBox');
+  clearTimeout(openAsr.t); if (AS.queue || hw.installing) openAsr.t = setTimeout(() => { if (document.getElementById('dropBox')) openAsr(); }, 3000);
+}
+async function setAsr(o) { try { await api('/api/notebook/asr/set', o); toast('已保存'); openAsr(); } catch (e) { toast(e.message); } }
+async function instCuda() { await api('/api/notebook/asr/cuda', {}); toast('开始安装，装好会自动重新检测'); openAsr(); }
+// 上传（带进度）
+function upFiles(files) {
+  files = [...files].filter(f => /^(video|audio)\//.test(f.type) || /\.(mkv|mp4|webm|mov|m4a|mp3|wav|flac)$/i.test(f.name));
+  if (!files.length) return toast('不是视频 / 音频');
+  let i = 0;
+  const next = () => {
+    const f = files[i++]; if (!f) { toast('上传完了，开始转写'); load(); if (document.getElementById('dropBox')) openAsr(); return; }
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/notebook/upload?name=' + encodeURIComponent(f.name) + (K ? '&k=' + encodeURIComponent(K) : ''));
+    for (const [k, v] of Object.entries(H)) if (k !== 'Content-Type') x.setRequestHeader(k, v);
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.upload.onprogress = e => { if (e.lengthComputable) toast('上传 ' + (files.length > 1 ? i + '/' + files.length + ' ' : '') + Math.round(e.loaded / e.total * 100) + '%：' + f.name); };
+    x.onload = () => { try { const j = JSON.parse(x.responseText); if (!j.ok) toast(j.error); } catch (e) { toast('上传失败'); } next(); };
+    x.onerror = () => { toast('上传失败：' + f.name); next(); };
+    x.send(f);
+  };
+  next();
+}
+document.getElementById('fileIn').onchange = e => { upFiles(e.target.files); e.target.value = ''; };
+let dragN = 0;
+window.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragN++; document.getElementById('dropAll').classList.add('show'); } });
+window.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; document.getElementById('dropAll').classList.remove('show'); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); dragN = 0; document.getElementById('dropAll').classList.remove('show'); if (e.dataTransfer.files.length) upFiles(e.dataTransfer.files); });
+async function weekPrompt() { const j = await api('/api/notebook/prompt?kind=week'); copy(j.prompt); }
+function openSet() {
+  modal(`<b>设置</b>
+  <div class="small">DeepSeek 等 API key 统一在「API 设置」里填一次，笔记本和各设备上的群星取词都会用它。${D.hasKey ? '（现在已填）' : '（现在还没填）'}</div>
+  <div class="row"><button class="p" onclick="location.href='/keys${K ? '?k=' + encodeURIComponent(K) : ''}'">打开 API 设置</button><button onclick="koofrAll()">全部重新同步到 Koofr</button><div class="sp"></div><button onclick="closeM()">关闭</button></div>
+  <b style="margin-top:6px">平台登录（群星浏览器）</b>
+  <div class="small">小红书 / 抖音取不到时，群星会在电脑上用一个单独的 Chrome / Edge 窗口打开那一条（平时挪在屏幕外），一次只开一条、间隔 8 秒以上。这里登录一次，以后都用这个登录状态；登录信息只存在电脑本地 data/notebook/browser 里。</div>
+  <div id="brBox" class="small">检查中…</div>`);
+  brStat();
+}
+async function brStat() {
+  const box = document.getElementById('brBox'); if (!box) return;
+  try { const j = await api('/api/notebook/browser');
+    if (j.off) { box.textContent = j.msg; return; }
+    box.innerHTML = Object.entries(j.sites).map(([k, v]) => `<div class="row" style="margin:4px 0"><span style="width:60px">${esc(v.name)}</span><span>${v.login === null ? '浏览器还没开' : v.login ? '<span style="color:var(--g)">已登录</span>' : '<span style="color:var(--r)">没登录</span>'}</span><div class="sp"></div><button onclick="brLogin('${k}')">${v.login ? '重新登录' : '去登录'}</button></div>`).join('');
+  } catch (e) { box.textContent = '出错：' + e.message; }
+}
+async function brLogin(k) { try { const j = await api('/api/notebook/browser', { op: 'login', site: k }); toast(j.msg); setTimeout(brStat, 20000); } catch (e) { toast(e.message); } }
+async function koofrAll() { toast('同步中…'); try { const j = await api('/api/notebook/koofr', {}); toast(j.koofr.msg); } catch (e) { toast(e.message); } }
+document.getElementById('q').oninput = () => { clearTimeout(window.qt); window.qt = setTimeout(load, 300); };
+load().catch(e => document.getElementById('empty').style.display = 'block');
+</script></body></html>

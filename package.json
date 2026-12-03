@@ -1,0 +1,11 @@
+{
+  "name": "constellation-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "hub.js",
+  "scripts": {
+    "start": "node hub.js",
+    "test": "node --test \"tests/**/*.test.js\""
+  }
+}

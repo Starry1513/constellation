@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>群星 · API 设置</title>
+<style>
+:root{--bg:#0d1020;--card:#161a30;--line:#2a3050;--tx:#e8ebf7;--mu:#8f97b8;--acc:#ffd98a;--g:#7ee8b0;--r:#ff8a8a}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(1200px 600px at 70% -10%,#1d2450,transparent),var(--bg);color:var(--tx);font:15px/1.6 system-ui,"Microsoft YaHei UI",sans-serif}
+header{display:flex;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
+h1{font-size:17px;font-weight:500;margin:0}h1 span{color:var(--acc)}.sp{flex:1}
+main{max-width:720px;margin:0 auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.top{display:flex;align-items:center;gap:10px}.top b{font-size:17px;font-weight:500}
+.pill{font-size:12px;border-radius:20px;padding:1px 10px;border:1px solid var(--line);color:var(--mu)}.pill.ok{color:var(--g);border-color:#2c5444}.pill.no{color:var(--r);border-color:#5a2f3a}
+.uses{font-size:13px;color:var(--mu);margin:6px 0 10px;padding-left:18px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+input,select{font:inherit;color:var(--tx);background:#0f1226;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+input{flex:1;min-width:220px}
+button{font:inherit;color:var(--tx);background:#1b2040;border:1px solid var(--line);border-radius:10px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--acc)}button.p{background:#3a3214;border-color:#6b5a22;color:var(--acc)}
+.dev{font-size:13px;color:var(--mu);margin-top:10px}.dev div{display:flex;gap:8px}.dev b{font-weight:500;color:var(--tx);min-width:120px}
+.small{font-size:12px;color:var(--mu)}
+a{color:#8ad1ff}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2a3050;padding:8px 16px;border-radius:20px;display:none}
+</style></head><body>
+<header><h1>✦ 群星 · <span>API 设置</span></h1><div class="sp"></div><a id="back" href="/notebook">英语笔记本 →</a></header>
+<main>
+  <div class="small" style="margin-bottom:12px">在这里填一次，群星里所有用到这个接口的地方都自动用上：电脑上的功能直接读，平板 / 手机上的 App 由群星推过去。key 只存在你自己电脑上，页面只显示打码后的样子。</div>
+  <div id="list"></div>
+</main>
+<div id="toast"></div>
+<script>
+const K = new URLSearchParams(location.search).get('k') || '';
+if (K) document.getElementById('back').href = '/notebook?k=' + encodeURIComponent(K);
+const H = Object.assign({ 'Content-Type': 'application/json' }, K ? { 'X-Starry-Token': K } : { 'X-Starry': '1' });
+const api = async (p, b) => { const r = await fetch(p, b ? { method: 'POST', headers: H, body: JSON.stringify(b) } : { headers: H }); const j = await r.json(); if (!j.ok) throw new Error(j.error || r.status); return j; };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2600); };
+let V, timer;
+function draw() {
+  document.getElementById('list').innerHTML = Object.entries(V.providers).map(([id, p]) => `
+  <div class="card">
+    <div class="top"><b>${esc(p.name)}</b>
+      ${p.has ? `<span class="pill">${esc(p.masked)}</span>` : '<span class="pill no">还没填</span>'}
+      ${p.test ? `<span class="pill ${p.test.ok ? 'ok' : 'no'}">${esc(p.test.msg)}</span>` : ''}</div>
+    <ul class="uses">${p.uses.map(u => '<li>' + esc(u) + '</li>').join('')}</ul>
+    <div class="row"><input id="k_${id}" type="password" autocomplete="off" placeholder="${p.has ? '要换就粘新的；留空 = 不改' : '粘贴 API key'}">
+      <select id="m_${id}">${p.models.map(m => `<option ${m === p.model ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+    <div class="row"><button class="p" onclick="save('${id}')">保存并测试</button>${p.has ? `<button onclick="test('${id}')">测试</button><button onclick="push('${id}')">重新推到设备</button><button onclick="clr('${id}')">清除</button>` : ''}</div>
+    ${Object.keys(p.push).length ? `<div class="dev">${Object.values(p.push).map(d => `<div><b>${esc(d.name)}</b><span>${esc(d.msg)}</span></div>`).join('')}</div>` : ''}
+  </div>`).join('');
+}
+async function load() {
+  V = await api('/api/keys'); draw();
+  clearTimeout(timer);
+  if (Object.values(V.providers).some(p => Object.values(p.push).some(d => /中/.test(d.msg)))) timer = setTimeout(load, 2500);
+}
+async function save(id) {
+  const key = document.getElementById('k_' + id).value.trim(), model = document.getElementById('m_' + id).value;
+  toast('保存中…');
+  try { const j = await api('/api/keys/set', { id, key, model }); V = j; draw(); toast(j.test ? (j.test.ok ? '能用 ✓ 正在推给各设备' : '保存了，但测试没通过：' + j.test.msg) : '已保存'); setTimeout(load, 1500); }
+  catch (e) { toast(e.message); }
+}
+async function test(id) { toast('测试中…'); const j = await api('/api/keys/test', { id }); V = j; draw(); toast(j.test.msg); }
+async function push(id) { toast('推送中…'); api('/api/keys/push', { id }).then(j => { V = j; draw(); }); setTimeout(load, 1500); }
+async function clr(id) { if (!confirm('清除这个 key？各设备上也会一起清掉')) return; V = await api('/api/keys/set', { id, clear: true }); draw(); setTimeout(load, 1500); }
+load().catch(e => document.getElementById('list').textContent = '读不到：' + e.message);
+</script></body></html>

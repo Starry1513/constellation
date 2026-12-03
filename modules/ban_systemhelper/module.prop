@@ -1,0 +1,6 @@
+id=ban_systemhelper
+name=Ban SystemHelper
+version=v1.0
+versionCode=1
+author=starry
+description=开机检查：联通 SystemHelper 若回来了就卸载（user 0），并禁止它的 uid 联网。删模块=取消（不会自动装回）。

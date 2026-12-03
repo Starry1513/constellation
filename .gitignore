@@ -1,0 +1,32 @@
+# 运行数据、日志、缓存（都在你自己电脑上，不进仓库）
+data/
+uploads/
+state.json
+hub.log
+*.log
+node_modules/
+# 备份
+*.bak*
+_backup_*/
+_inbox/
+# 大模型文件（几 GB）
+caption/models/
+caption/.venv/
+caption/last_audio.f32
+caption/overlay_pos.json
+notebook/whisper_models/
+notebook/inbox/
+# 含口令 / 密钥：不进仓库（以后推到 GitHub 也安全）
+config.json
+config.json.*
+vocab/_words_export.json
+# 平板模块的打包产物
+modules/*.zip
+modules/_to_delete/
+群星.lnk
+
+# Python 虚拟环境、缓存
+.venv/
+**/.venv/
+__pycache__/
+*.pyc
