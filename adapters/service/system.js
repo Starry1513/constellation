@@ -35,6 +35,7 @@ class SystemAdapter extends Adapter {
       glass:     { name: '随手面板', file: path.join(this.home, 'glass_panel', '启动随手面板.vbs'), run: t => start('', 'wscript.exe ' + q(t.file)) },
       oconnect:  { name: 'O+Connect 多开', file: path.join(this.home, 'apps', 'O+Connect_multi', 'O+Connect.exe'), run: t => start('', q(t.file)) },
       marks:     { name: '英语标记收件箱', run: () => start('', q('http://127.0.0.1:' + (((hub.cfg || {}).http || {}).port || 8787) + '/marks.html')) },
+      music:     { name: '群星音乐', run: () => start('', q('http://127.0.0.1:' + (((hub.cfg || {}).http || {}).port || 8787) + '/music')) },
       findhub:   { name: '谷歌查找设备', run: () => start('', q('https://www.google.com/android/find')) },
       findmy:    { name: 'iCloud 查找', run: () => start('', q('https://www.icloud.com/find')) },
       hubLog:    { name: '中台日志', file: path.join(hub.root, 'hub.log'), run: t => start('', 'notepad.exe ' + q(t.file)) },

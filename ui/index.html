@@ -267,7 +267,9 @@ main select option{background:#141632;color:var(--text)}
 .sln .n3{display:flex;gap:6px;margin-top:6px}
 .sln .x{margin-left:auto;padding:1px 8px}
 .slc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;margin-bottom:6px;align-items:center}
+html.is-mobile [data-pc]{display:none!important}
 </style>
+<script>if(window.StarryNative||/StarryHubAndroid|Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))document.documentElement.classList.add('is-mobile');</script>
 <link rel="stylesheet" href="linear.css">
 <script src="vendor/qrcode.js"></script>
 </head>
@@ -339,6 +341,7 @@ main select option{background:#141632;color:var(--text)}
     </div>
     <span id="pagetitle"></span>
     <div class="grow"></div>
+    <button class="btn" id="musicwin" data-pc="1" title="在独立窗口打开群星音乐" style="display:none;padding:0 8px;font-size:12px" onclick="open_('music')">独立窗口 ↗</button>
     <span class="muted" id="upd"></span>
     <button class="btn" id="bigview" title="在浏览器里大窗口打开" style="display:none;padding:4px 7px"></button>
     <span class="live" id="live" title="中台连接"></span>
@@ -350,6 +353,8 @@ main select option{background:#141632;color:var(--text)}
     <div class="ng">连接</div>
     <button data-tab="starlink">星链</button>
     <button data-tab="wadb" data-need="adb">无线 ADB</button>
+    <div class="ng">服务</div>
+    <button data-tab="music" data-need="music" data-pc="1">音乐</button>
     <div class="ng">小功能</div>
     <button data-tab="study" data-need="study">学习</button>
     <button data-tab="stats" data-need="study">统计</button>
@@ -388,6 +393,9 @@ main select option{background:#141632;color:var(--text)}
       <div class="glass card"><div class="h">最近记录<span class="grow"></span></div><div id="srec"></div></div>
     </section>
 
+    <section id="music" data-pc="1">
+      <div class="glass card" style="padding:0;margin-bottom:0;overflow:hidden"><iframe id="musicframe" title="群星音乐" style="display:block;width:100%;height:calc(100vh - 140px);min-height:480px;border:0;background:transparent" allow="autoplay"></iframe></div>
+    </section>
 
     <section id="wadb">
       <div class="glass card"><div class="h">无线 ADB<span class="grow"></span><span id="wdtake" class="muted"></span><button class="btn" onclick="act('adb','wadbRefresh')">重新扫描</button></div>
@@ -491,6 +499,7 @@ main select option{background:#141632;color:var(--text)}
   <div id="dock">
     <button data-go="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>概览</button>
     <button data-go="starlink"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2"/><circle cx="12" cy="7" r="2.4"/><circle cx="18" cy="14" r="2"/><path d="M7.2 15.3l3.6-6.3M13.8 8.6l3 4"/></svg>星链</button>
+    <button data-go="music" data-need="music" data-pc="1"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>音乐</button>
     <button data-go="study" data-need="study"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>学习</button>
     <button data-go="stats" data-need="study"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="6.5" width="3" height="11" rx="1"/><rect x="15.5" y="9" width="3" height="8.5" rx="1"/></svg>统计</button>
     <button id="dockset"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>设置</button>
@@ -509,6 +518,7 @@ main select option{background:#141632;color:var(--text)}
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=null, CFG={};
+const IS_MOBILE=document.documentElement.classList.contains('is-mobile');
 const WV=window.chrome&&window.chrome.webview, APP=!!WV&&new URLSearchParams(location.search).has('app');
 const tell=m=>{ try{ WV&&WV.postMessage(m); }catch(e){} };
 
@@ -530,7 +540,8 @@ const P={
  text:'<path d="M4 6h16M4 12h10M4 18h7"/>', clip:'<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>',
  file:'<path d="M12 4v12M7 9l5-5 5 5M5 20h14"/>', bell:'<path d="M6 10a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 004 0"/>',
  ping:'<path d="M12 12m-2 0a2 2 0 104 0 2 2 0 10-4 0M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>',
- retry:'<path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/>', web:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>'
+ retry:'<path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/>', web:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>',
+ music:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'
 };
 const I=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${P[n]||P.other}</svg>`;
 
@@ -625,7 +636,10 @@ $('#autostart').onclick=()=>{ const on=!$('#autostart').classList.contains('on')
 fetch('/api/settings').then(r=>r.json()).then(s=>{ CFG=s; applyLook(); });
 
 /* ---------- 标签页 ---------- */
-$$('nav button').forEach(b=>b.onclick=()=>{ $$('nav button').forEach(x=>x.classList.toggle('on',x===b)); $$('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.tab)); if(b.dataset.tab==='stats'&&!$('#statsframe').src) $('#statsframe').src='/study.html?embed=1#stats';
+$$('nav button').forEach(b=>b.onclick=()=>{ $$('nav button').forEach(x=>x.classList.toggle('on',x===b)); $$('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.tab));
+  if(b.dataset.tab==='stats'&&!$('#statsframe').src) $('#statsframe').src='/study.html?embed=1#stats';
+  if(b.dataset.tab==='music'&&!IS_MOBILE&&!$('#musicframe').src) $('#musicframe').src='/music?embed=1';
+  if($('#musicwin')) $('#musicwin').style.display=(!IS_MOBILE&&b.dataset.tab==='music')?'':'none';
   try{ localStorage.setItem('tab',b.dataset.tab); }catch(e){}
   $('#pagetitle').textContent=b.textContent; $('.app').classList.remove('menu');
   // 底部那一排跟着亮；不在底部的页（字幕、控制台、设置页…）就让「设置」亮
@@ -637,10 +651,10 @@ $('#dockset').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu
 document.addEventListener('click',e=>{ if(!e.target.closest('#nav')&&!e.target.closest('#menubtn')&&!e.target.closest('#dockset')) $('.app').classList.remove('menu'); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') $('.app').classList.remove('menu'); });
 $('#pagetitle').textContent='概览';
-// 小功能关掉（功能管理里）就不显示它的页
-function navNeeds(){ const A=(S&&S.adapters)||{}; $$('nav button[data-need], #dock button[data-need]').forEach(b=>{ b.style.display=A[b.dataset.need]?'':'none'; });
-  $$('nav .ng').forEach(g=>{ let n=g.nextElementSibling, any=false; while(n&&!n.classList.contains('ng')){ if(n.style.display!=='none') any=true; n=n.nextElementSibling; } g.style.display=any?'':'none'; }); }
-try{ const t=localStorage.getItem('tab'); if(t) $(`nav button[data-tab="${t}"]`)?.click(); }catch(e){}
+// 小功能关掉（功能管理里）就不显示它的页；标了 data-pc 的不在移动端显示
+function navNeeds(){ const A=(S&&S.adapters)||{}; $$('nav button[data-need], #dock button[data-need]').forEach(b=>{ b.style.display=(A[b.dataset.need]&&!(IS_MOBILE&&b.dataset.pc))?'':'none'; });
+  $$('nav .ng').forEach(g=>{ let n=g.nextElementSibling, any=false; while(n&&!n.classList.contains('ng')){ if(n.style.display!=='none'&&!(IS_MOBILE&&n.dataset.pc)) any=true; n=n.nextElementSibling; } g.style.display=any?'':'none'; }); }
+try{ const t=localStorage.getItem('tab'); if(t&&!(IS_MOBILE&&t==='music')) $(`nav button[data-tab="${t}"]`)?.click(); }catch(e){}
 
 /* ---------- 概览 ---------- */
 const APPS={'tv.danmaku.bili':'B站','com.eusoft.eudic':'欧路词典','com.android.launcher':'桌面','com.tencent.mm':'微信','com.tencent.mobileqq':'QQ','org.mozilla.firefox':'Firefox',
@@ -731,6 +745,7 @@ function drawConsole(devs){
   const tg=sys.targets||{}, kdeOk=(S.adapters.kde||{}).ok;
   $('#wins').innerHTML=
     tile('cast','投屏 '+(padAny?padAny.name:''),'scrcpy',`act('adb','mirror','${padAny?padAny.id:''}')`,!!pad)+
+    (!IS_MOBILE&&S.adapters.music?tile('music','群星音乐','播放器 · 歌词',"open_('music')",!!(S.adapters.music||{}).ok):'')+
     tile('kde','KDE Connect','剪贴板 · 文件 · 通知',"act('kde','openApp')",kdeOk)+
     tile('globe','Tailscale 后台','管理设备',"open_('tailscale')")+
     tile('chart','使用统计看板','',"open_('usage')",(tg.usage||{}).ok)+

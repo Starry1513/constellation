@@ -252,6 +252,7 @@ function Load-Page {
 $menu = New-Object Windows.Forms.ContextMenuStrip
 function Add-Item([string]$text, [scriptblock]$fn) { $i = $menu.Items.Add($text); $i.add_Click($fn); return $i }
 Add-Item '打开面板' { Show-Panel } | Out-Null
+Add-Item '群星音乐' { Start-Process "$Base/music" } | Out-Null
 $menu.Items.Add('-') | Out-Null
 Add-Item '本机终端' { Act 'system' 'terminal' $null @{ kind = 'pc' } } | Out-Null
 Add-Item '平板 root 终端' { Act 'system' 'terminal' 'pad' @{ kind = 'root' } } | Out-Null

@@ -1,0 +1,79 @@
+{
+  "http": {
+    "host": "0.0.0.0",
+    "port": 8787
+  },
+  "poll": {
+    "intervalMs": 8000,
+    "pingEveryMs": 30000,
+    "reachEveryMs": 15000
+  },
+  "tools": {
+    "tailscale": "C:\\Program Files\\Tailscale\\tailscale.exe",
+    "adb": "adb",
+    "scrcpy": "..\\scrcpy\\scrcpy.exe",
+    "kdeconnect": ""
+  },
+  "devices": [
+    {
+      "id": "pc",
+      "name": "我的电脑",
+      "type": "pc",
+      "self": true,
+      "ts": "my-pc"
+    },
+    {
+      "id": "phone",
+      "name": "主力手机",
+      "type": "phone",
+      "reach": [
+        { "via": "lan", "host": "auto" },
+        { "via": "tailscale", "name": "my-phone" }
+      ],
+      "adb": {
+        "lan": "adb-SERIAL._adb-tls-connect._tcp",
+        "tailscale": ":5555",
+        "tunnel": true
+      }
+    }
+  ],
+  "adapters": {
+    "tailscale": true,
+    "reach": true,
+    "adb": true,
+    "kde": false,
+    "clip": true,
+    "stats": true,
+    "modules": false,
+    "system": true,
+    "caption": true,
+    "study": true,
+    "vocab": true,
+    "memory": false,
+    "device": true,
+    "shine": false,
+    "wallpaper": true,
+    "heal": false,
+    "music": true,
+    "maint": true,
+    "starlink": true,
+    "notebook": true,
+    "keys": true,
+    "localsend": true,
+    "ctl": true
+  },
+  "music": {
+    "ip": "",
+    "sdPath": "/storage/sdcard1",
+    "python": "",
+    "playlistAlbums": []
+  },
+  "beacon": {
+    "port": 47820,
+    "secret": "CHANGE_ME_TO_A_RANDOM_24_CHAR_SECRET"
+  },
+  "starlink": {
+    "name": "群星·电脑",
+    "type": "desktop"
+  }
+}
