@@ -433,6 +433,8 @@ const server = http.createServer(async (req, res) => {
   }
   // 群星信标上报（位置、电量）：设备可能在局域网也可能经 Tailscale，所以不限来源，只认口令签名
   if (req.url === '/api/beacon' && req.method === 'POST') return beaconPost(req, res);
+  // MCP 服务器：给 Claude 等 AI 用，靠口令认证（Bearer）
+  if (req.url === '/mcp' || req.url.startsWith('/mcp?')) return require('./lib/mcp').route(hub, keyOk, req, res);
   // 群星代理（Mac 等）：在局域网或 Tailscale 都能连，靠口令认证
   if (req.url.startsWith('/api/agent/')) return agentRoute(req, res);
   // 安卓「群星字幕」第一次用时从这里下载识别模型（公开的模型文件，只读；局域网和 Tailscale 都能下）

@@ -137,6 +137,11 @@ class AdbAdapter extends Adapter {
 
   actions() {
     return {
+      // 截屏 → PNG 的 base64（给 MCP 用）
+      screencap: ({ device }) => new Promise((ok, no) => {
+        require('child_process').execFile(this.exe, ['-s', this.need(device), 'exec-out', 'screencap', '-p'], { encoding: 'buffer', maxBuffer: 64 << 20, timeout: 20000, windowsHide: true },
+          (e, out) => e ? no(new Error('截屏失败：' + e.message)) : out.length < 100 ? no(new Error('截屏是空的（锁屏或安全界面）')) : ok(out.toString('base64')));
+      }),
       // { device, cmd } → 在设备上跑一条 shell
       shell: async ({ device, cmd }) => (await this.adb(['-s', this.need(device), 'shell', cmd], { timeoutMs: 30000 })).out,
       // 手动重连：按通道优先级挨个 adb connect
