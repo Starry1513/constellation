@@ -8,7 +8,8 @@ const net = require('net');
 const { run } = require('../../lib/run');
 
 const KEYS = { back: 'input keyevent 4', home: 'input keyevent 3', recents: 'input keyevent 187', notifications: 'cmd statusbar expand-notifications', quick: 'cmd statusbar expand-settings', power: 'input keyevent 26', lock: 'input keyevent 223' };
-const ENABLE = `C=com.starry.link/com.starry.link.android.Ctl; cur=$(settings get secure enabled_accessibility_services); [ "$cur" = null ] && cur=; case ":$cur:" in *":$C:"*) ;; *) settings put secure enabled_accessibility_services "\${cur:+$cur:}$C";; esac; settings put secure accessibility_enabled 1; echo ok`;
+// 先把它从列表里拿掉再加回去：服务被系统杀过两次会被标成「崩溃」不再自动绑定，重新写一次设置就会重新绑定
+const ENABLE = `C=com.starry.link/com.starry.link.android.Ctl; cur=$(settings get secure enabled_accessibility_services); [ "$cur" = null ] && cur=; rest=$(echo "$cur" | tr ':' '\\n' | grep -v -x "$C" | paste -sd: -); settings put secure enabled_accessibility_services "$rest"; sleep 1; settings put secure enabled_accessibility_services "\${rest:+$rest:}$C"; settings put secure accessibility_enabled 1; pm grant com.starry.link android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo ok`;
 
 class CtlAdapter extends Adapter {
   constructor() { super('ctl', ['control']); }
@@ -94,6 +95,7 @@ class CtlAdapter extends Adapter {
           .catch(e => { s.err = e.message; }).finally(() => { s.busy = false; });
       }
       if (!s.sl && !s.adb) s.svc = null;
+      if (s.svc === false && s.adb && Date.now() - (s.fixAt || 0) > 10 * 60e3) { s.fixAt = Date.now(); this.actions().enable({ device: d.id }).then(() => this.L(d.name + '：控制服务掉了，已自动重开')).catch(() => {}); }
       const slOn = !!(sl && sl.linkOnline && sl.linkOnline(d.id));
       if (slOn && !s.sl && !s.adb) { s.svc = false; s.err = '星链连着，但这台的群星链接太旧，更新到 0.6.0'; }
       out[d.id] = { sl: slOn, old: slOn && !s.sl, adb: s.adb, svc: s.svc == null ? null : !!s.svc, via: s.via || null, pkg: s.pkg || null, size: s.size || null, err: s.err || null };

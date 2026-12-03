@@ -1,0 +1,106 @@
+/* 群星 · Linear 风：配色不变（--acc / --base / 主题色照旧），只改质感和排版
+   - 卡片不透明、细边框、小圆角、无发光：背景的星空不再穿过卡片（解决重叠）
+   - 标题小而清楚；卡片里的子项改成分隔线列表，不再盒子套盒子
+   - 按钮 28px 高、6px 圆角；底栏扁平 */
+:root{
+  --l-bg: color-mix(in srgb, var(--base) 88%, #fff 3%);
+  --l-bg2: color-mix(in srgb, var(--base) 80%, #fff 6%);
+  --l-line: rgba(255,255,255,.075);
+  --l-line2: rgba(255,255,255,.12);
+  --l-r: 10px;
+}
+html,body{font:13.5px/1.55 Inter,"Segoe UI Variable Text","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;letter-spacing:0;-webkit-font-smoothing:antialiased}
+#neb{opacity:calc(var(--neb) * .45)}
+#sky{opacity:.45;z-index:0}
+.app{z-index:1}
+
+/* 顶栏 */
+header{padding:12px 16px 8px;gap:8px}
+.logo svg{width:22px;height:22px}
+.logo b{font-size:15px;letter-spacing:.04em;font-weight:600}
+.logo small{display:none}
+#pagetitle{font-size:15px;font-weight:600;color:var(--text);letter-spacing:0;margin-left:2px}
+#pagetitle::before{content:'/';color:var(--faint);margin-right:8px;font-weight:400}
+
+/* 卡片 */
+main{padding:4px 12px 20px}
+.glass{background:var(--l-bg);border:1px solid var(--l-line);border-radius:var(--l-r);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.glass::before{display:none}
+.card{padding:12px 14px;margin-bottom:10px}
+.h{font-size:12.5px;font-weight:600;letter-spacing:0;color:var(--text);margin:0 0 10px;gap:8px;min-height:24px;flex-wrap:wrap}
+.card>.h::before{content:'';width:6px;height:6px;border-radius:2px;background:var(--acc);text-shadow:none;flex:none}
+.h .grow{background:none;min-width:8px}
+.h .muted,.h #slme,.h #lsme{font-weight:400;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.muted{color:var(--faint);font-size:12px;line-height:1.55}
+
+/* 卡片里的子项：分隔线列表 */
+.wdd,.sldev,.sln{background:none;border:0;border-top:1px solid var(--l-line);border-radius:0;padding:10px 0;margin:0}
+.wdd:first-child,.sldev:first-child,.sln:first-child{border-top:0;padding-top:2px}
+#sldevs{gap:0}
+.wdd .w2,.sldev .sl2{margin-left:0;color:var(--faint)}
+.wdd .w3,.sldev .sl3{margin-left:0;gap:6px}
+.wdd .w1,.sldev .sl1{flex-wrap:wrap;row-gap:4px;min-width:0}
+.wdd .w1 b,.sldev .sl1 b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13.5px}
+.wdbadge,.sldev .sl1 .chip{font-size:11px;line-height:18px;padding:0 6px;border-radius:5px;background:rgba(255,255,255,.04);border:1px solid var(--l-line);margin-left:0}
+.wdd .w1 .wdbadge:first-of-type{margin-left:auto}
+
+/* 按钮 / 输入 */
+.btn{height:28px;padding:0 10px;border-radius:6px;font-size:12.5px;background:rgba(255,255,255,.045);border:1px solid var(--l-line2);gap:5px}
+.btn:hover:not(:disabled){background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2)}
+.btn.pri{background:color-mix(in srgb,var(--acc) 85%,#000);border-color:transparent;color:#0b0b14;font-weight:600}
+.btn.pri:hover:not(:disabled){background:var(--acc);border-color:transparent}
+.btn svg{width:14px;height:14px}
+.inp,main :is(input:not([type]),input[type=text],input[type=number],input[type=time],input[type=url],input[type=password],input[type=search],select,textarea){height:30px;border-radius:6px;background:rgba(0,0,0,.25);border:1px solid var(--l-line2);padding:0 9px;font-size:13px}
+main textarea{height:auto;padding:6px 9px}
+.inp:focus,main :is(input,select,textarea):focus{outline:none;border-color:color-mix(in srgb,var(--acc) 70%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.acts{gap:6px;margin-top:10px}
+
+/* 小标签 */
+.chip,.badge{border-radius:5px;padding:1px 7px;font-size:11.5px;background:rgba(255,255,255,.04);border:1px solid var(--l-line)}
+.tag{border-radius:4px}
+.ico{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--l-line)}
+.ttl{font-size:14px}
+.sub{font-size:11px}
+.seg{border-radius:7px;background:rgba(0,0,0,.25);border:1px solid var(--l-line)}
+.seg button{border-radius:5px}
+.seg button.on{background:rgba(255,255,255,.09)}
+.tile{border-radius:8px;background:rgba(255,255,255,.035);border:1px solid var(--l-line)}
+.tile:hover:not(:disabled){transform:none;background:rgba(255,255,255,.07)}
+.row,.set,.tg,.srow,.srec{border-color:var(--l-line)}
+
+/* 设备卡：标题行不挤 */
+.dev .top{gap:10px;min-width:0}
+.dev .top>div:not(.ico){min-width:0}
+.dev .top .chip{flex:none}
+.kv{grid-template-columns:44px minmax(0,1fr)}
+.kv>*{min-width:0;overflow-wrap:anywhere}
+
+/* 底栏：扁平 */
+#dock{margin:0 10px 10px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--base) 92%,#fff 4%);border:1px solid var(--l-line);backdrop-filter:none;box-shadow:0 -8px 24px rgba(0,0,0,.35)}
+#dock button{border-radius:8px;font-size:10.5px;letter-spacing:0;padding:6px 0 4px}
+#dock button.on{background:rgba(255,255,255,.07);box-shadow:none}
+#dock button.on svg{filter:none}
+
+/* 侧边栏 / 弹窗 / 提示 */
+nav{background:var(--l-bg2);border:1px solid var(--l-line);border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.6);backdrop-filter:none}
+nav .ng{letter-spacing:0;font-size:11px;font-weight:600}
+nav button{border-radius:6px;padding:6px 10px;font-size:13px}
+nav button.on{background:rgba(255,255,255,.08);box-shadow:none}
+.toast{border-radius:8px;background:var(--l-bg2);backdrop-filter:none}
+dialog{border-radius:12px;background:var(--l-bg2);backdrop-filter:none}
+
+/* 手机：再紧凑一点，防止横向溢出 */
+@media (max-width:560px){
+  main{padding:2px 10px 16px}
+  .card{padding:11px 12px}
+  .h{font-size:12.5px}
+  .btn{height:30px}
+  .w3 .btn,.sl3 .btn{flex:0 0 auto}
+  .slc{grid-template-columns:minmax(0,1fr) auto}
+  .slc>*:nth-child(2){grid-column:1/-1;order:3}
+  .capform{grid-template-columns:minmax(0,1fr)}
+  .dkv{grid-template-columns:64px minmax(0,1fr)}
+  input[type=range]{width:110px}
+}
+section{min-width:0}
+section.on{animation:none}

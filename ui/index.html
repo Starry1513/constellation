@@ -268,6 +268,7 @@ main select option{background:#141632;color:var(--text)}
 .sln .x{margin-left:auto;padding:1px 8px}
 .slc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;margin-bottom:6px;align-items:center}
 </style>
+<link rel="stylesheet" href="linear.css">
 <script src="vendor/qrcode.js"></script>
 </head>
 <body>
@@ -406,7 +407,7 @@ main select option{background:#141632;color:var(--text)}
     </section>
     <section id="starlink">
       <div class="glass card"><div class="h">群星链接<span class="grow"></span><span id="slme" class="muted"></span>
-        <button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
+        <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
         <div id="sldevs"><div class="muted">等待数据…</div></div></div>
       <div class="glass card"><div class="h">手机通知<span class="grow"></span><span id="slncount" class="muted"></span><button class="btn" onclick="act('starlink','notifClear')">清空</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会出现在这里，能直接回复（微信、短信这类带「回复」的）或者划掉。手机上要给「群星」打开通知使用权。</div>
@@ -1129,6 +1130,7 @@ function lsPick(fp){ const f=document.createElement('input'); f.type='file'; f.m
 function lsText(fp){ const t=prompt('发给对方的文字'); if(t) act('localsend','sendText',null,{fp,text:t}); }
 function slFold(on){ const c=$('#slchatcard'); if(!c) return; const f=on==null?!c.classList.contains('folded'):!!on; c.classList.toggle('folded',f); try{ localStorage.setItem('slChatFold',f?'1':'') }catch(e){} if(!f){ const b=$('#slchat'); b.scrollTop=b.scrollHeight; } }
 try{ if(localStorage.getItem('slChatFold')) slFold(true); }catch(e){}
+try{ if(window.StarryNative&&StarryNative.openLink) $('#slnative').style.display=''; }catch(e){}   // 安卓群星 App 里：进原生的配对 / 聊天页
 $('#slform').onsubmit=e=>{ e.preventDefault(); const v=$('#slmsg').value.trim(); if(!v) return; $('#slmsg').value=''; act('starlink','chat',null,{text:v}); };
 
 /* ---------- 动作 ---------- */

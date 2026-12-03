@@ -47,6 +47,25 @@ button{white-space:nowrap}
 .row .g{overflow:hidden}
 .ttl,.row .g{overflow-wrap:anywhere}
 main{overflow-x:hidden}
+
+/* Linear 风（和群星面板一致）：配色不变，细边框、小圆角、紧凑按钮 */
+body{font:13.5px/1.55 Inter,"Segoe UI Variable Text","PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.card{border-radius:10px;border-color:rgba(255,255,255,.075);padding:12px 14px;margin-bottom:10px}
+html.embed .card{background:color-mix(in srgb,#04040c 88%,#fff 3%);backdrop-filter:none}
+.card>.h{font-size:12.5px;font-weight:600}
+button,select,input,textarea{border-radius:6px;font-size:12.5px;border-color:rgba(255,255,255,.12)}
+button{height:28px;padding:0 10px;background:rgba(255,255,255,.045)}
+button:hover{border-color:rgba(255,255,255,.22)}
+button.on{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22);color:var(--tx)}
+.seg{gap:2px;padding:2px;border:1px solid rgba(255,255,255,.075);border-radius:7px;background:rgba(0,0,0,.25)}
+.seg button{border:0;background:none;height:24px;border-radius:5px}
+.seg button.on{background:rgba(255,255,255,.09)}
+.tile{border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)}
+.tile b{font-size:20px}
+.row,td{border-color:rgba(255,255,255,.06)}
+.chip{border-radius:5px}
+.dlabel{font-size:13px}
+@media(max-width:640px){.card>.h{gap:6px}.dlabel{flex-basis:0}}
 </style></head><body>
 <header><h1>群星学习</h1><nav id="nav"><button data-t="stats">统计</button><button data-t="plan">计划 / 复盘</button><button data-t="list">UP 主名单</button><button data-t="set">设置</button></nav><span class="sp"></span><a href="/" class="mu sm">← 回群星</a></header>
 <main id="main"></main><div id="msg"></div>
