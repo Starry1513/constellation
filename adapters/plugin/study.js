@@ -319,26 +319,64 @@ class StudyAdapter extends Adapter {
       if (d.self || d.type === 'pc' || /:/.test(d.id)) continue;
       const cfg = this.db.aw[d.id] = this.db.aw[d.id] || {};
       const serial = adb.serialFor ? adb.serialFor(d.id) : null;
-      if (!serial) { if (!cfg.at || now - cfg.at > 3600e3) Object.assign(cfg, { ok: false, msg: 'adb 没连上，连上后自动补读最近 24 小时' }); continue; }
+      if (!serial) {
+        // 没有 adb：经星链让手机自己把使用记录发过来（手机存着最近几天，电脑关着的那段也能补）
+        try { if (await this.slPull(d, cfg)) continue; } catch (e) { cfg.ok = false; cfg.msg = '经星链读取失败：' + e.message; continue; }
+        if (!cfg.at || now - cfg.at > 3600e3) Object.assign(cfg, { ok: false, msg: 'adb 和星链都没连上，连上后自动补读' });
+        continue;
+      }
+      // adb 只能读最近 24 小时：隔了快一天没读（电脑关机了），先经星链把更早的补上
+      if (!cfg.at || now - cfg.at > 20 * 3600e3) { try { await this.slPull(d, cfg); } catch (e) {} }
       try {
         const r = await run(exe, ['-s', serial, 'shell', cmd], { timeoutMs: 30000 });
         const scr = this.hub.get(d.id, 'adb', 'screen'), nowApp = scr === 'on' ? (this.hub.get(d.id, 'adb', 'app') || null) : null;
         const list = usageIntervals(r.out, now, nowApp);
         if (!list.length) { if (!cfg.ok) cfg.msg = '这次没读到（设备可能在休眠），5 分钟后再试'; continue; }
-        // 按天存：24 小时窗口里的换成新的，窗口之前已经存着的留着
-        const byDate = {};
-        for (const e of list) {
-          let f = e.f;
-          while (f < e.t) { const ds = dateOf(f), end = Math.min(e.t, new Date(ds + 'T00:00:00').getTime() + 864e5); (byDate[ds] = byDate[ds] || []).push({ f, t: end, pkg: e.pkg }); f = end; }
-        }
-        for (const [ds, arr] of Object.entries(byDate)) {
-          const old = ((this.log.load(ds).devs[d.id] || {}).aw || []).filter(x => x.t <= win0);
-          this.log.setAw(d.id, ds, [...old, ...arr]);
-        }
+        this.storeAw(d.id, list, win0);
         Object.assign(cfg, { ok: true, msg: `已读到最近 24 小时 ${list.length} 段`, at: now });
       } catch (e) { cfg.ok = false; cfg.msg = '读取失败：' + e.message; }
     }
     this.save();
+  }
+
+  // 把一段段前台记录按天存：win0 之后的换成新的，之前已经存着的留着
+  storeAw(devId, list, win0) {
+    const byDate = {};
+    for (const e of list) {
+      let f = Math.max(e.f, win0);
+      while (f < e.t) { const ds = dateOf(f), end = Math.min(e.t, new Date(ds + 'T00:00:00').getTime() + 864e5); (byDate[ds] = byDate[ds] || []).push({ f, t: end, pkg: e.pkg }); f = end; }
+    }
+    // win0 之后、但这次一段都没有的日子也要清（那几天手机确实没用）
+    for (let ds = dateOf(win0); ds <= dateOf(); ds = addDays(ds, 1)) if (!byDate[ds]) byDate[ds] = [];
+    for (const [ds, arr] of Object.entries(byDate)) {
+      const cur = (this.log.load(ds).devs[devId] || {}).aw || [];
+      if (!arr.length && !cur.some(x => x.t > win0)) continue;
+      this.log.setAw(devId, ds, [...cur.filter(x => x.t <= win0), ...arr]);
+    }
+  }
+
+  // 经星链要使用事件 → 拼成和 dumpsys 一样的文字 → 同一套解析。从上次读到的位置往前留 30 分钟重叠（那时正在用的 App 要重新算）
+  async slPull(d, cfg) {
+    const sl = this.hub.adapter('starlink'); if (!sl || !sl.usage) return false;
+    const now = Date.now(), since = Math.max(now - 7 * 864e5, (cfg.slUntil || 0) - 30 * 60e3);
+    const TYPES = { 1: 'ACTIVITY_RESUMED', 2: 'ACTIVITY_PAUSED', 23: 'ACTIVITY_STOPPED', 15: 'SCREEN_INTERACTIVE', 16: 'SCREEN_NON_INTERACTIVE', 17: 'KEYGUARD_SHOWN', 18: 'KEYGUARD_HIDDEN', 26: 'DEVICE_SHUTDOWN' };
+    const p2 = n => String(n).padStart(2, '0');
+    const fmt = t => { const x = new Date(t); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())} ${p2(x.getHours())}:${p2(x.getMinutes())}:${p2(x.getSeconds())}`; };
+    const lines = []; let from = since, until = since, pages = 0;
+    for (;;) {
+      const r = await sl.usage(d.id, from);
+      if (!r) { if (!pages) return false; break; }
+      if (r.error) throw new Error(r.error);
+      for (const [t, ty, pkg, cls] of r.events || []) if (TYPES[ty]) lines.push(`time="${fmt(t)}" type=${TYPES[ty]} package=${pkg} class=${cls} instanceId=${pkg}/${cls}`);
+      until = r.until || now; pages++;
+      if (!r.more || pages >= 10 || until <= from) break;
+      from = until;
+    }
+    const scr = this.hub.get(d.id, 'adb', 'screen'), nowApp = scr === 'on' ? (this.hub.get(d.id, 'adb', 'app') || null) : undefined;
+    const list = usageIntervals(lines.join('\n'), Math.min(now, until), nowApp);
+    this.storeAw(d.id, list, since);
+    Object.assign(cfg, { ok: true, via: 'starlink', msg: `经星链读到 ${lines.length} 条事件、${list.length} 段（${fmt(since).slice(5, 16)} 起）`, at: now, slUntil: until });
+    return true;
   }
 
   // 一次学习记录 [start, end] 里各设备在干啥：App / 视频（UP 主 + 标题），按时长排，取前 4。结束了 5 分钟以上的记录结果缓存
@@ -531,6 +569,7 @@ class StudyAdapter extends Adapter {
       setTitle: async (o) => this.watch.setTitle(o),
       judgeSeg: async (o) => this.watch.judgeSeg(o),
       watchSet: async (o) => { if (o.englishCounts != null) this.watch.db.englishCounts = !!o.englishCounts; if (o.ai != null) this.watch.db.ai = !!o.ai; this.watch.save(); return '已保存'; },
+      usageStarlink: async ({ device }) => { const d = this.hub.device(device); if (!d) throw new Error('没有设备 ' + device); const cfg = this.db.aw[d.id] = this.db.aw[d.id] || {}; if (!(await this.slPull(d, cfg))) throw new Error('星链没连上，或手机上的群星链接太旧（要 0.5.5）'); this.save(); return cfg.msg; },
       usageRefresh: async () => { await this.awPull(); return '已重新读取各设备的使用记录'; },
       reassign: async ({ sid }) => { const r = this.db.running; if (!r || !this.sub(sid)) throw new Error('没有在计时'); r.sid = sid; r.mode = 'manual'; this.save(); return '已改成 ' + this.sub(sid).name + '（转为手动）'; }
     };

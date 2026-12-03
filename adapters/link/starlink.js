@@ -16,6 +16,7 @@ const path = require('path');
 const os = require('os');
 
 const HUBCFG = 'starry.hubcfg', REPORT_REQ = 'starry.report.request', REPORT = 'starry.report';
+const USAGE_REQ = 'starry.usage.request', USAGE = 'starry.usage';   // 手机自己存的使用记录（电脑没开那几天也能补）
 const CHAT = 'starry.chat', ACK = 'starry.ack', SHARE = 'kdeconnect.share.request', FIND = 'kdeconnect.findmyphone.request', BATTERY = 'kdeconnect.battery';
 // 通知同步（手机通知显示在电脑上，能回复 / 划掉）+ 电脑命令（手机上点一下让电脑执行）：都是 KDE Connect 的标准包
 const NOTIF = 'kdeconnect.notification', NREPLY = 'kdeconnect.notification.reply', NREQ = 'kdeconnect.notification.request',
@@ -99,6 +100,10 @@ class StarlinkAdapter extends Adapter {
   // ---------- 收包 ----------
   async onPacket(d, p) {
     const b = p.body || {};
+    if (p.type === USAGE) {
+      const w = this.waiting['u' + (p.body || {}).rid]; if (w) { delete this.waiting['u' + p.body.rid]; w(p.body); }
+      return;
+    }
     if (p.type === REPORT) {      // 手机回的本机信息（设备详情用）
       this.reports[d.id] = { ts: Date.now(), sections: b.sections || [], error: b.error || null };
       this.log('收到 ' + d.name + ' 的本机信息（' + (b.sections || []).length + ' 段' + (b.error ? '，出错：' + b.error : '') + '）');
@@ -240,6 +245,16 @@ class StarlinkAdapter extends Adapter {
     const got = new Promise(res => { this.waiting[rid] = res; setTimeout(() => { if (this.waiting[rid]) { delete this.waiting[rid]; res(null); } }, timeoutMs); });
     if (!this.sl.send(d, packet(REPORT_REQ, { rid }))) { delete this.waiting[rid]; return last; }
     return (await got) || last;
+  }
+
+  /** 经星链要手机从 since 起的使用事件（不用 adb）。返回 { events:[[t,type,pkg,cls]], until, more } / { error } ；不在线或不支持 → null */
+  async usage(hubId, since, timeoutMs = 30000) {
+    const d = this.sl.devices.get((this.hubMap || {})[hubId]);
+    if (!d || d.pair !== 'paired' || !this.sl.connected(d) || !this.sl.supports(d, USAGE_REQ)) return null;
+    const rid = Math.random().toString(36).slice(2), k = 'u' + rid;
+    const got = new Promise(res => { this.waiting[k] = res; setTimeout(() => { if (this.waiting[k]) { delete this.waiting[k]; res(null); } }, timeoutMs); });
+    if (!this.sl.send(d, packet(USAGE_REQ, { rid, since }))) { delete this.waiting[k]; return null; }
+    return got;
   }
 
   onPaired(d) {
