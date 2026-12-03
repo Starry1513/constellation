@@ -164,6 +164,8 @@ class AdbAdapter extends Adapter {
       // 无线 ADB
       wadbPair: async ({ addr, code }) => this.w.pair(String(addr || '').trim(), String(code || '').trim()),
       wadbAdd: async (o) => this.w.addDevice(o),
+      wadbQr: async () => this.w.qrStart(),
+      wadbQrStop: async () => this.w.qrStop(),
       wadbSet: async (o) => this.w.setDevice(o),
       wadbScan: async ({ device }) => {
         const d = this.hub.device(device), sn = d && this.w.serialOf(d); if (!sn) throw new Error('这台设备没有序列号');

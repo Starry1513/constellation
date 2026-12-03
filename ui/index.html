@@ -268,6 +268,7 @@ main select option{background:#141632;color:var(--text)}
 .sln .x{margin-left:auto;padding:1px 8px}
 .slc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;margin-bottom:6px;align-items:center}
 </style>
+<script src="vendor/qrcode.js"></script>
 </head>
 <body>
 <div id="splash" hidden><div class="sp-bg"></div>
@@ -397,6 +398,8 @@ main select option{background:#141632;color:var(--text)}
       <div class="glass card" id="wdfreshcard" style="display:none"><div class="h">新发现的设备</div><div id="wdfresh"></div></div>
       <div class="glass card"><div class="h">配对新设备</div>
         <div class="muted" style="font-size:12px;margin-bottom:8px">设备上：开发者选项 → 无线调试 → 使用配对码配对设备。下面会自动出现它，输入 6 位配对码就行；没出现的话手动填地址。</div>
+        <div id="wdqrbox" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="btn pri" id="wdqrbtn" onclick="wdQr()">扫码配对</button><span class="muted" style="font-size:12px">设备上选「使用二维码配对设备」扫它，群星自动完成配对</span></div>
+        <div id="wdqr" style="display:none;margin-bottom:10px"></div>
         <div id="wdpair"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="wdaddr" placeholder="192.168.0.25:37123" style="flex:1;min-width:150px" class="inp"><input id="wdcode" placeholder="配对码" maxlength="6" style="width:90px" class="inp"><button class="btn" onclick="wdPair($('#wdaddr').value,$('#wdcode').value)">配对</button></div></div>
       <div class="glass card"><div class="h">日志</div><pre id="wdlog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
@@ -1138,6 +1141,7 @@ function drawWadb(){
   if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#wadb')&&/INPUT|SELECT/.test(document.activeElement.tagName)) return;
   const key=JSON.stringify([n.devices,n.fresh,n.pairing,n.tsPeers,n.takeover]); 
   $('#wdlog').textContent=(n.log||[]).join('\n')||'（还没有记录）';
+  try{ drawWadbQr(n.qr); }catch(e){}
   if(key===wdLast) return; wdLast=key;
   $('#wdtake').textContent=n.takeover?'群星已接管（旧脚本不再重连）':'';
   const sw=(on,label,call)=>`<span class="wsw${on?' on':''}" onclick="${call}"><i></i>${label}</span>`;
@@ -1172,6 +1176,28 @@ function drawWadbApps(n){
       return `<div class="row" style="padding:5px 0"><div class="main"><div>${esc(short(p))} <span class="muted">${esc(v.versionName||'?')}</span></div>${l?`<div>电脑上最新 ${esc(l.versionName)}（${esc(l.file)}）</div>`:'<div>电脑上没有这个 App 的 APK</div>'}</div>${busy?'<span class="wdbadge">装着呢…</span>':old?`<button class="btn pri" onclick="act('adb','appInstall',null,{device:'${id}',pkg:'${esc(p)}'})">更新到 ${esc(l.versionName)}</button>`:(l?'<span class="wdbadge ok">最新</span>':'')}</div>`; }).join(''):'<div class="muted">还没读到（点「刷新」）</div>';
     return `<div class="wdd"><div class="w1"><b>${esc(d.name)}</b><span class="wdbadge${d.online?' ok':''}">${d.online?'adb 在线':'adb 没连上（上次读到的）'}</span></div><div style="margin:4px 0 0 4px">${rows}</div></div>`; }).join(''):'<div class="muted">没有连着 adb 的设备</div>')
     +(A.log&&A.log.length?`<pre class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:6px 0 0">${esc(A.log.slice(-6).join('\n'))}</pre>`:'');
+}
+let wdQrText='',wdQrAt=0;
+function wdQr(){ fetch('/api/action',{method:'POST',headers:{'X-Starry':'1','Content-Type':'application/json'},body:JSON.stringify({adapter:'adb',action:'wadbQr',args:{}})}).then(r=>r.json()).then(r=>{ if(!r.ok) return toast(r.error); wdQrAt=Date.now(); drawWadbQr({text:r.result.text,name:r.result.name,state:'waiting',msg:'等设备扫码…',left:180}); }); }
+function drawWadbQr(q){
+  const box=$('#wdqr'); if(!box) return;
+  if(!q&&Date.now()-wdQrAt<20000) return;   // 刚点出来，状态还没轮询到
+  if(!q||q.state==='stopped'){ box.style.display='none'; box.innerHTML=''; wdQrText=''; $('#wdqrbtn').textContent='扫码配对'; return; }
+  box.style.display=''; $('#wdqrbtn').textContent='换一个二维码';
+  const col={waiting:'var(--muted,#aaa)',pairing:'#ffd479',ok:'var(--ok,#5fd38d)',failed:'#ff7b7b',timeout:'#ff7b7b'}[q.state]||'';
+  if(wdQrText!==q.text||!box.querySelector('canvas')){
+    wdQrText=q.text;
+    const qr=qrcode(0,'M'); qr.addData(q.text); qr.make();
+    const n=qr.getModuleCount(), sc=Math.floor(200/(n+8)), c=document.createElement('canvas'); c.width=c.height=(n+8)*sc;
+    const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.fillStyle='#000';
+    for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(qr.isDark(y,x)) g.fillRect((x+4)*sc,(y+4)*sc,sc,sc);
+    c.style.cssText='border-radius:10px;display:block;max-width:100%';
+    box.innerHTML='<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div id="wdqrc"></div><div style="min-width:0;flex:1"><div id="wdqrmsg" style="font-weight:600"></div><div class="muted" id="wdqrsub" style="font-size:12px;margin-top:4px"></div><button class="btn" style="margin-top:8px" onclick="wdQrAt=0;act(\'adb\',\'wadbQrStop\',null,{});drawWadbQr(null)">关闭</button></div></div>';
+    $('#wdqrc').appendChild(c);
+  }
+  $('#wdqrmsg').textContent=q.msg; $('#wdqrmsg').style.color=col;
+  $('#wdqrsub').textContent=q.state==='waiting'?('名字 '+q.name+' · 还剩 '+q.left+' 秒 · 手机和电脑要在同一个 Wi-Fi'):'';
+  const cv=box.querySelector('canvas'); if(cv) cv.style.opacity=(q.state==='waiting'||q.state==='pairing')?1:.35;
 }
 function wdPair(addr,code){ act('adb','wadbPair',null,{addr:String(addr||'').trim(),code:String(code||'').trim()}); }
 
