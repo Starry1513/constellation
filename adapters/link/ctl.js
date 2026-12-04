@@ -57,9 +57,32 @@ class CtlAdapter extends Adapter {
     throw new Error('这个操作要先在设备上打开「群星 · 星链控制」无障碍（或点「一键开启」）');
   }
 
+  /** 用 adb + su 起后台屏守护进程（手机上的群星链接没拿到 su 授权时走这条） */
+  async startVd(serial) {
+    const sh = cmd => this.adb(['-s', serial, 'shell', cmd], 20000).then(r => r.out);
+    const apk = (await sh('pm path com.starry.link')).trim().split('\n')[0].replace(/^package:/, '').trim();
+    const uid = ((await sh('dumpsys package com.starry.link | grep -m1 userId=')).match(/userId=(\d+)/) || [])[1];
+    const size = await sh('wm size; wm density');
+    const m = size.match(/Physical size: (\d+)x(\d+)/), d = (size.match(/Physical density: (\d+)/) || [])[1] || '400';
+    if (!apk || !uid || !m) throw new Error('读不到群星链接的安装信息');
+    const w = Math.min(+m[1], +m[2]), h = Math.max(+m[1], +m[2]);
+    await sh(`su -c "pkill -f com.starry.link.android.V[d]"`).catch(() => {});   // 单独一条：和启动命令写在一起会把自己也杀掉
+    const out = await sh(`su -c "CLASSPATH=${apk} nohup app_process /system/bin com.starry.link.android.Vd ${w} ${h} ${d} ${uid} >/data/local/tmp/starry_vd.log 2>&1 & for i in 1 2 3 4 5 6 7 8; do sleep 0.5; grep -q STARRY_VD /data/local/tmp/starry_vd.log && break; done; cat /data/local/tmp/starry_vd.log"`);
+    if (!/STARRY_VD_READY/.test(out)) throw new Error('后台屏没起来：' + out.trim().slice(0, 200));
+    this.L('经 adb 起了后台屏 ' + out.trim());
+  }
+
   /** 对一台设备做一个操作：自动挑路 → { via, result } */
   async exec(dev, op, args) {
     args = args || {};
+    // 后台屏：adb 连着就先用 adb + su 确保守护进程在跑（手机上的群星链接多半没有 su 授权）
+    if ((args.bg || /^bg\./.test(op)) && op !== 'bg.stop') {
+      const serial = this.serial(dev);
+      if (serial) {
+        const up = (await this.adb(['-s', serial, 'shell', 'su -c "pgrep -f com.starry.link.android.V[d]"'], 10000).catch(() => ({ out: '' }))).out.trim();
+        if (!/^\d+/.test(up)) await this.startVd(serial);
+      }
+    }
     const d = this.hub.device(dev); if (!d) throw new Error('没有设备 ' + dev);
     const errs = [];
     const sl = this.sl();
@@ -107,6 +130,7 @@ class CtlAdapter extends Adapter {
   actions() {
     const X = op => async ({ device, ...a }) => { const r = await this.exec(device, op, a); this.L(device + ' ' + op + ' → ' + r.via); return r; };
     return {
+      bgStart: X('bg.start'), bgStop: X('bg.stop'), bgToMain: X('bg.tomain'),
       info: X('info'), ui: X('ui'), tap: X('tap'), input: X('input'), key: X('key'), swipe: X('swipe'), open: X('open'), shot: X('shot'),
       // 用 adb 一键打开手机上的「星链控制」无障碍（root 不需要；adb shell 就有权限）
       enable: async ({ device }) => {

@@ -1108,7 +1108,7 @@ function drawCtl(){
   box.innerHTML=devs.length?devs.map(d=>{ const c=d.ctl, id=esc(d.id), can=c.sl||c.adb;
     return `<div class="wdd"><div class="w1"><b>${esc(d.name)}</b>${chip(c.sl,'星链')}${chip(c.adb,'无线 ADB')}${chip(c.svc,'控制服务')}</div>
       <div class="w2">${can?('现在走 '+({starlink:'星链',adb:'无线 ADB','adb-raw':'adb 命令'}[c.via]||'—')+(c.pkg?' · 前台 '+esc(c.pkg):'')+(c.size?' · '+c.size:'')):'星链和无线 ADB 都没连上'}${c.err?' · <span style="color:#ff7b7b">'+esc(c.err)+'</span>':''}</div>
-      <div class="w3">${can?`<button class="btn pri" onclick="ctlRead('${id}')">读屏幕</button><button class="btn" onclick="ctlDo('${id}','key',{key:'back'})">返回</button><button class="btn" onclick="ctlDo('${id}','key',{key:'home'})">主屏</button><button class="btn" onclick="ctlDo('${id}','key',{key:'recents'})">多任务</button><button class="btn" onclick="ctlShot('${id}')">截屏</button>`:''}${c.adb&&c.svc===false?`<button class="btn" onclick="act('ctl','enable',null,{device:'${id}'})">一键开启控制服务</button>`:''}</div></div>`; }).join(''):'<div class="muted">没有能控制的设备</div>';
+      <div class="w3">${can?`<button class="btn pri" onclick="ctlRead('${id}')">读屏幕</button><button class="btn" onclick="ctlDo('${id}','key',{key:'back'})">返回</button><button class="btn" onclick="ctlDo('${id}','key',{key:'home'})">主屏</button><button class="btn" onclick="ctlDo('${id}','key',{key:'recents'})">多任务</button><button class="btn" onclick="ctlShot('${id}')">截屏</button><button class="btn" onclick="bgOpen('${id}')">后台屏</button>`:''}${c.adb&&c.svc===false?`<button class="btn" onclick="act('ctl','enable',null,{device:'${id}'})">一键开启控制服务</button>`:''}</div></div>`; }).join(''):'<div class="muted">没有能控制的设备</div>';
 }
 async function ctlCall(dev,action,args){ const r=await fetch('/api/action',{method:'POST',headers:{'X-Starry':'1','Content-Type':'application/json'},body:JSON.stringify({adapter:'ctl',action,args:Object.assign({device:dev},args||{})})}).then(r=>r.json()).catch(e=>({ok:false,error:e.message})); if(!r.ok) toast(r.error,true); return r.ok?r.result:null; }
 async function ctlDo(dev,action,args){ const r=await ctlCall(dev,action,args); if(r){ toast(String(r.result)); if(ctlDev===dev&&$('#ctlview').style.display!=='none') setTimeout(()=>ctlRead(dev),700); } }
@@ -1122,6 +1122,31 @@ async function ctlRead(dev){
     <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto">${nodes.map(n=>{ const b=n.b||[0,0,0,0], x=(b[0]+b[2])>>1, y=(b[1]+b[3])>>1, lab=(n.text||n.desc||n.id||n.cls||'控件'), clk=(n.f||'').includes('c');
       return `<button class="btn" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${clk?'':'opacity:.6'}" title="${esc(lab)} @${x},${y}" onclick="ctlDo('${esc(dev)}','tap',{x:${x},y:${y}})">${esc(String(lab).slice(0,40))}</button>`; }).join('')}</div>`;
 }
+/* ---- 后台屏：手机上一块看不见的屏幕，App 在上面跑、群星在上面点，不打扰你用手机 ---- */
+let bgDev=null,bgT=null,bgW=0,bgH=0,bgBusy=false;
+async function bgOpen(dev){
+  bgDev=dev; const v=$('#ctlview'); v.style.display='';
+  v.innerHTML=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b>${esc((S.devices[dev]||{}).name||dev)} · 后台屏</b><span id="bginfo" class="muted" style="font-size:12px">启动中…</span><span style="flex:1"></span><button class="btn" onclick="bgClose(false)">收起</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><input class="inp" id="bgpkg" placeholder="包名，比如 tv.danmaku.bili" style="flex:1;min-width:160px"><button class="btn pri" onclick="bgDo('open',{pkg:$('#bgpkg').value.trim()})">打开</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn" onclick="bgDo('key',{key:'back'})">返回</button><button class="btn" onclick="bgRead()">读控件</button><input class="inp" id="bgtxt" placeholder="写字（写进当前输入框）" style="flex:1;min-width:120px"><button class="btn" onclick="bgDo('input',{value:$('#bgtxt').value})">写入</button><button class="btn" onclick="bgDo('bgToMain',{})" title="付款、验证码这种要你自己来的：把 App 挪到你的屏幕上">移到我屏幕</button><button class="btn" onclick="bgClose(true)">关掉后台屏</button></div>
+    <div style="position:relative;display:inline-block;max-width:100%"><img id="bgimg" style="max-width:100%;max-height:560px;border-radius:8px;border:1px solid rgba(255,255,255,.1);display:block;cursor:crosshair;background:#000;min-width:200px;min-height:120px" alt=""></div>
+    <div id="bgnodes" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:220px;overflow:auto"></div>`;
+  $('#bgimg').onclick=e=>{ const r=e.target.getBoundingClientRect(); if(!bgW) return; const x=Math.round((e.clientX-r.left)/r.width*bgW), y=Math.round((e.clientY-r.top)/r.height*bgH); bgDo('tap',{x,y}); };
+  const r=await ctlCall(dev,'bgStart',{}); if(!r){ $('#bginfo').textContent='没开起来'; return; }
+  bgW=r.result.w; bgH=r.result.h; $('#bginfo').textContent=`${bgW}×${bgH} · 经${({starlink:'星链',adb:'无线 ADB'}[r.via]||r.via)}${r.result.top?' · '+r.result.top:''} · 点画面就是点后台屏${r.result.screen&&!/Awake/.test(r.result.screen)?'（手机熄屏中：后台屏这时不出画面，亮屏后恢复）':''}`;
+  clearInterval(bgT); bgT=setInterval(bgShot,1500); bgShot();
+}
+async function bgShot(){
+  if(!bgDev||bgBusy||!$('#bgimg')) return; if(document.hidden) return; bgBusy=true;
+  try{ const r=await fetch('/api/action',{method:'POST',headers:{'X-Starry':'1','Content-Type':'application/json'},body:JSON.stringify({adapter:'ctl',action:'shot',args:{device:bgDev,bg:true,width:540}})}).then(r=>r.json());
+    if(r.ok&&typeof r.result.result==='string') $('#bgimg').src='data:image/jpeg;base64,'+r.result.result; }catch(e){}
+  bgBusy=false;
+}
+async function bgDo(action,args){ const r=await ctlCall(bgDev,action,Object.assign({bg:true},args)); if(r){ toast(String(r.result)); setTimeout(bgShot,500); } }
+async function bgRead(){ const r=await ctlCall(bgDev,'ui',{bg:true}); if(!r) return;
+  const ns=(r.result.nodes||[]).filter(n=>(n.text||n.desc)&&!/^\s*$/.test(n.text||n.desc));
+  $('#bgnodes').innerHTML=ns.slice(0,120).map(n=>{ const b=n.b||[0,0,0,0], x=(b[0]+b[2])>>1, y=(b[1]+b[3])>>1; return `<button class="btn" style="max-width:200px;overflow:hidden;text-overflow:ellipsis" onclick="bgDo('tap',{x:${x},y:${y}})">${esc(String(n.text||n.desc).slice(0,30))}</button>`; }).join('')||'<span class="muted">没读到控件</span>'; }
+async function bgClose(stop){ clearInterval(bgT); bgT=null; if(stop&&bgDev) await ctlCall(bgDev,'bgStop',{}); bgDev=null; $('#ctlview').style.display='none'; }
 async function ctlShot(dev){ const r=await ctlCall(dev,'shot',{width:540}); if(!r) return; const v=$('#ctlview'); v.style.display='';
   const src=r.result&&r.result.png?'data:image/png;base64,'+r.result.png:'data:image/jpeg;base64,'+r.result;
   v.innerHTML=`<div style="display:flex;gap:6px;margin-bottom:8px"><b>${esc((S.devices[dev]||{}).name||dev)}</b><span style="flex:1"></span><button class="btn" onclick="$('#ctlview').style.display='none'">关闭</button></div><img src="${src}" style="max-width:100%;max-height:520px;border-radius:10px;display:block">`; }
