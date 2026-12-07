@@ -466,6 +466,9 @@ html.is-mobile [data-pc]{display:none!important}
     <section id="settings">
       <div class="glass card" style="padding:0;overflow:hidden"><img src="/icons/starry_cover_small.jpg" srcset="/icons/starry_cover_small.jpg 800w, /icons/starry_cover.png 1600w" sizes="(max-width:800px) 100vw, 800px" alt="群星 Constellation · Starry Hub" style="display:block;width:100%;height:auto">
         <div style="padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">关于群星 · 把你所有的设备，连成一片星空</span><span class="grow"></span><button class="btn" onclick="useStarryWall()">用群星星云当背景</button></div></div>
+      <div class="glass card" id="alcard"><div class="h">异常提醒<span class="grow"></span><button class="btn" onclick="act('alerts','test')">发一条测试</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">出问题时电脑弹通知，同时发到在线的手机 / 平板。同一件事只提醒一次，恢复后再出问题才会再提醒。</div>
+        <div id="alkinds"></div><div id="allog"></div></div>
       <div class="glass card"><div class="h">窗口<span class="grow"></span></div>
         <div class="set"><label>面板浓度<small>越低越透，能看到后面的桌面</small></label><input type="range" min="20" max="100" data-k="opacity"><output></output></div>
         <div class="set"><label>面板大小</label><div class="seg" data-k="size"><button data-v="normal">标准</button><button data-v="large">大</button></div></div>
@@ -792,7 +795,7 @@ function render(){
   devs.sort((a,b)=>(b.self-a.self)||((ord[a.type]??9)-(ord[b.type]??9))||(a.discovered-b.discovered));
   drawMap(devs);
   $('#devs').innerHTML=devs.filter(d=>!(d.discovered&&!seen(d)&&!d.kde)).map(devCard).join('');
-  drawUsage(devs); drawConsole(devs); drawCaption(); drawStudy(); try{drawWadb();}catch(e){} drawSum(); drawVocab(); drawMemory(); try{drawStarlink();}catch(e){} try{drawLocalSend();}catch(e){} try{drawCtl();}catch(e){}
+  drawUsage(devs); drawConsole(devs); drawCaption(); drawStudy(); try{drawWadb();}catch(e){} drawSum(); drawVocab(); drawMemory(); try{drawStarlink();}catch(e){} try{drawLocalSend();}catch(e){} try{drawCtl();}catch(e){} try{drawAlerts();}catch(e){}
   const ts=(S.adapters.tailscale||{});
   $('#netname').textContent=ts.note&&ts.note.tailnet?ts.note.tailnet:'';
   $('#upd').textContent=new Date(S.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -1153,6 +1156,12 @@ async function bgClose(stop){ clearInterval(bgT); bgT=null; if(stop&&bgDev) awai
 async function ctlShot(dev){ const r=await ctlCall(dev,'shot',{width:540}); if(!r) return; const v=$('#ctlview'); v.style.display='';
   const src=r.result&&r.result.png?'data:image/png;base64,'+r.result.png:'data:image/jpeg;base64,'+r.result;
   v.innerHTML=`<div style="display:flex;gap:6px;margin-bottom:8px"><b>${esc((S.devices[dev]||{}).name||dev)}</b><span style="flex:1"></span><button class="btn" onclick="$('#ctlview').style.display='none'">关闭</button></div><img src="${src}" style="max-width:100%;max-height:520px;border-radius:10px;display:block">`; }
+function drawAlerts(){
+  const n=((S.adapters||{}).alerts||{}).note, c=$('#alcard'); if(!c) return; if(!n){ c.style.display='none'; return; } c.style.display='';
+  const key=JSON.stringify([n.on,n.log.length,n.log[0]&&n.log[0].at]); if(c.dataset.k===key) return; c.dataset.k=key;
+  $('#alkinds').innerHTML=Object.entries(n.kinds).map(([k,t])=>`<div class="set"><label>${esc(t)}</label><button class="sw${n.on[k]?' on':''}" onclick="act('alerts','set',null,{kind:'${k}',on:${!n.on[k]}})"></button></div>`).join('');
+  $('#allog').innerHTML=n.log.length?'<div class="muted" style="font-size:12px;margin:8px 0 2px">最近的提醒</div>'+n.log.slice(0,8).map(l=>`<div style="font-size:12.5px;padding:4px 0;border-top:1px solid rgba(255,255,255,.06)"><span class="faint">${new Date(l.at).toLocaleString().slice(5,16)}</span> ${esc(l.msg)}</div>`).join(''):'';
+}
 function drawLocalSend(){
   const n=((S.adapters||{}).localsend||{}).note, card=$('#lscard'); if(!card) return;
   if(!n){ card.style.display='none'; return; } card.style.display='';
