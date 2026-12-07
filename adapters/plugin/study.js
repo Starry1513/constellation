@@ -50,6 +50,8 @@ class StudyAdapter extends Adapter {
     this.loadCalendar().catch(() => {});
     setInterval(() => this.loadCalendar().catch(() => {}), 30 * 60e3);
     this.timer = setInterval(() => this.tick(), 5000);
+    this.weekly = new (require('../../lib/weekly').Weekly)(this);   // 每周复盘
+    setTimeout(() => this.weekly.tick(), 60e3); setInterval(() => this.weekly.tick(), 30 * 60e3);
     // 群星学习：每台设备干了啥、看视频是学还是摸鱼、早计划晚复盘
     this.watch = new StudyWatch(hub, this);
     this.log = new StudyLog(hub.root);
@@ -561,6 +563,8 @@ class StudyAdapter extends Adapter {
       // 群星学习
       stats: async ({ date, range }) => Object.assign(this.stats(date, range), { awayAsk: this.db.awayAsk || [] }),
       awayAnswer: async (o) => this.awayAnswer(o),
+      weekly: async ({ date }) => { const mon = require('../../lib/weekly').monOf(date || dateOf()); return { mon, rep: this.weekly.get(mon), list: this.weekly.list() }; },
+      weeklyMake: async ({ date }) => this.weekly.make(date, false),
       awaySkipAll: async () => { const n = (this.db.awayAsk || []).length; this.db.awayAsk = []; this.save(); return n ? `${n} 段都记成不算` : '没有待选的'; },
       journalGet: async ({ date }) => { date = date || dateOf(); return { j: this.journal.get(date), recent: Array.from({ length: 8 }, (_, i) => addDays(dateOf(), 1 - i)).map(d => ({ date: d, p: this.journal.progress(this.journal.get(d)) })), set: this.db.jset, subjects: this.db.subjects.filter(s => !s.hidden).map(s => ({ id: s.id, name: s.name, color: s.color })), timer: this.timerByDay(date), today: dateOf() }; },
       plan: async ({ date, items }) => this.journal.plan(date || dateOf(), items),

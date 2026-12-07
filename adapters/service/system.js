@@ -148,6 +148,17 @@ class SystemAdapter extends Adapter {
         return '群星界面正在重启（几秒后托盘图标会换成新的）';
       },
       // 诊断：现在有哪些群星托盘进程
+      // 找电脑上装的软件：开始菜单快捷方式（名字 + 指向）+ 正在运行的进程
+      findApp: async ({ q }) => {
+        q = String(q || '').replace(/['"`$;|&]/g, ''); if (!q) throw new Error('要搜什么');
+        const ps = `$q='${q}'; $sh=New-Object -ComObject WScript.Shell;
+          $dirs=@("$env:ProgramData\\Microsoft\\Windows\\Start Menu","$env:APPDATA\\Microsoft\\Windows\\Start Menu","$env:USERPROFILE\\Desktop","$env:PUBLIC\\Desktop");
+          foreach($d in $dirs){ if(Test-Path $d){ Get-ChildItem $d -Recurse -Include *.lnk,*.url -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -like "*$q*" } | ForEach-Object { 'LNK ' + $_.FullName + ' -> ' + $sh.CreateShortcut($_.FullName).TargetPath } } };
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -like "*$q*" -or $_.CommandLine -like "*$q*" -or $_.ExecutablePath -like "*$q*" } | ForEach-Object { 'PROC ' + $_.ProcessId + ' ' + $_.ExecutablePath };
+          Get-ItemProperty HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*,HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*,HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\* -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like "*$q*" } | ForEach-Object { 'INST ' + $_.DisplayName + ' | ' + $_.InstallLocation + ' | ' + $_.DisplayIcon }`;
+        const r = await run('powershell.exe', ['-NoProfile', '-Command', ps], { timeoutMs: 40000 });
+        return r.out.trim() || '没找到';
+      },
       appProcs: async () => {
         const r = await run('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe' OR Name='pwsh.exe' OR Name='wscript.exe'\" | ForEach-Object { [string]$_.ProcessId + ' ' + $_.CommandLine }"], { timeoutMs: 20000 });
         return r.out.trim();

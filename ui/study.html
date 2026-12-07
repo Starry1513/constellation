@@ -115,7 +115,7 @@ async function awayAns(id,kind){ try{ toast(await act('awayAnswer',{id,kind,sid:
 async function judge(o,verdict){ try{ toast(await act('judgeSeg',Object.assign(o,{verdict}))+(o.creator?'（这个 UP 主以后都这样算）':'')); draw() }catch(e){ toast(e.message) } }
 function drawWeek(d,head,sub){
   const max=Math.max(30,...d.days.map(x=>x.tot.study+x.tot.slack+x.tot.neutral)), sum=k=>d.days.reduce((a,x)=>a+x.tot[k],0);
-  let h=head+`<div class="card"><div class="tiles"><div class="tile"><span class="mu sm">学习</span><b class="st">${hm(sum('study'))}</b></div><div class="tile"><span class="mu sm">摸鱼</span><b class="sl">${hm(sum('slack'))}</b></div><div class="tile"><span class="mu sm">其他</span><b class="ne">${hm(sum('neutral'))}</b></div><div class="tile"><span class="mu sm">计划完成</span><b>${d.days.filter(x=>x.plan).map(x=>x.plan.done+'/'+x.plan.total).join(' ')||'—'}</b></div></div>
+  let h=head+`<div class="card" id="wkrep"><div class="h">本周复盘<span class="sp"></span><span class="mu sm" id="wkat"></span><button onclick="wkMake('${d.from}')">重新生成</button></div><div id="wkbody" class="mu sm">读取中…</div></div><div class="card"><div class="tiles"><div class="tile"><span class="mu sm">学习</span><b class="st">${hm(sum('study'))}</b></div><div class="tile"><span class="mu sm">摸鱼</span><b class="sl">${hm(sum('slack'))}</b></div><div class="tile"><span class="mu sm">其他</span><b class="ne">${hm(sum('neutral'))}</b></div><div class="tile"><span class="mu sm">计划完成</span><b>${d.days.filter(x=>x.plan).map(x=>x.plan.done+'/'+x.plan.total).join(' ')||'—'}</b></div></div>
    <div class="chart wk" style="margin-top:12px">${d.days.map(x=>`<div class="col" data-t="${x.date.slice(5)} · 学 ${hm(x.tot.study)} 鱼 ${hm(x.tot.slack)}" onclick="S.range='day';S.date='${x.date}';draw()">${['study','slack','neutral'].map(k=>`<i style="height:${x.tot[k]/max*100}%;background:${C[k]}"></i>`).join('')}</div>`).join('')}</div>
    <div class="axis">${d.days.map(x=>`<span>周${wd(x.date)}<br>${x.date.slice(5)}</span>`).join('')}</div><div class="mu sm">点柱子看那一天</div></div>`;
   const sids=[...new Set([...Object.keys(d.subj),...Object.keys(d.timer)])];
@@ -123,7 +123,18 @@ function drawWeek(d,head,sub){
   h+=`<div class="card"><div class="h">每台设备</div>${d.devs.map(v=>{const T=v.study+v.slack+v.neutral;return `<div class="row"><span style="width:130px">${esc(v.name)}</span><span class="g">${bar3(v,T)}</span><span class="sm"><span class="st">${hm(v.study)}</span> / <span class="sl">${hm(v.slack)}</span></span></div>`}).join('')||'<div class="mu">没有</div>'}</div>`;
   h+=`<div class="card"><div class="h">这一周最常用</div>${d.top.map(t=>`<div class="row"><span class="dot" style="background:${C[t.cat]}"></span><span class="g">${esc(t.label)} <span class="mu sm">${esc(t.dev)}</span></span><span class="sm">${hm(t.min)}</span></div>`).join('')}</div>`;
   $('#main').innerHTML=h;
+  wkLoad(d.from);
 }
+// 每周复盘：周日 21 点自动生成（电脑没开就下次开机补），这里也能手动生成
+const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.*)$/gm,'<b>$1</b>').replace(/\n/g,'<br>');
+async function wkLoad(mon){ try{ const r=await act('weekly',{date:mon}), b=$('#wkbody'); if(!b) return;
+  if(!r.rep){ b.innerHTML='这周的复盘还没生成（每周日 21 点自动生成）。<button onclick="wkMake(\''+mon+'\')">现在生成</button>'; return; }
+  const n=r.rep.n; $('#wkat').textContent=new Date(r.rep.at).toLocaleString().slice(0,16)+' 生成';
+  b.className=''; b.innerHTML=`<div class="tiles" style="margin-bottom:10px"><div class="tile"><span class="mu sm">从 ${n.all.from.slice(5)} 起累计学习</span><b class="st">${hm(n.all.tot.study)}</b></div><div class="tile"><span class="mu sm">累计摸鱼</span><b class="sl">${hm(n.all.tot.slack)}</b></div><div class="tile"><span class="mu sm">本周比上周学习</span><b>${n.tot.study>=n.prev.study?'+':'−'}${hm(Math.abs(n.tot.study-n.prev.study))}</b></div><div class="tile"><span class="mu sm">本周比上周摸鱼</span><b>${n.tot.slack>=n.prev.slack?'+':'−'}${hm(Math.abs(n.tot.slack-n.prev.slack))}</b></div></div>
+    <div style="line-height:1.7">${md(r.rep.ai||r.rep.plain)}</div>${r.rep.ai?`<details><summary>数字版</summary><div class="sm" style="line-height:1.7">${md(r.rep.plain)}</div></details>`:'<div class="mu sm" style="margin-top:6px">（填了 DeepSeek key 会多一段 AI 点评和下周建议）</div>'}
+    ${r.list.length>1?`<details><summary>以前的周复盘（${r.list.length}）</summary>${r.list.map(m=>`<div class="row"><a href="#" onclick="S.date='${m}';draw();return false">${m.slice(5)} 那一周</a></div>`).join('')}</details>`:''}`;
+ }catch(e){ const b=$('#wkbody'); if(b) b.textContent='读不到：'+e.message; } }
+async function wkMake(mon){ const b=$('#wkbody'); if(b) b.textContent='正在整理这一周、让 AI 写点评…（十几秒）'; try{ await act('weeklyMake',{date:mon}); wkLoad(mon); }catch(e){ toast(e.message) } }
 
 // ---------- 计划 / 复盘 ----------
 async function drawPlan(){
