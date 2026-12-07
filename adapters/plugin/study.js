@@ -448,7 +448,9 @@ class StudyAdapter extends Adapter {
       const from = this.awayFrom, to = now - f.i * 1000; this.awayFrom = null;
       if (to - from < 5 * 60e3) return;
       const L = this.db.awayAsk = this.db.awayAsk || [];
-      L.push({ id: 'a' + now.toString(36), f: from, t: to }); if (L.length > 10) L.splice(0, L.length - 10);
+      L.push({ id: 'a' + now.toString(36), f: from, t: to });
+      for (let k = L.length - 1; k >= 0; k--) if (now - L[k].t > 24 * 3600e3) L.splice(k, 1);   // 过了一天没选的：按「不算」，不再挂着
+      if (L.length > 10) L.splice(0, L.length - 10);
       this.save();
       const mm = Math.round((to - from) / 60e3), hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
       const v = this.hub.adapter('vocab'), port = ((this.hub.cfg || {}).http || {}).port || 8787;
@@ -559,6 +561,7 @@ class StudyAdapter extends Adapter {
       // 群星学习
       stats: async ({ date, range }) => Object.assign(this.stats(date, range), { awayAsk: this.db.awayAsk || [] }),
       awayAnswer: async (o) => this.awayAnswer(o),
+      awaySkipAll: async () => { const n = (this.db.awayAsk || []).length; this.db.awayAsk = []; this.save(); return n ? `${n} 段都记成不算` : '没有待选的'; },
       journalGet: async ({ date }) => { date = date || dateOf(); return { j: this.journal.get(date), recent: Array.from({ length: 8 }, (_, i) => addDays(dateOf(), 1 - i)).map(d => ({ date: d, p: this.journal.progress(this.journal.get(d)) })), set: this.db.jset, subjects: this.db.subjects.filter(s => !s.hidden).map(s => ({ id: s.id, name: s.name, color: s.color })), timer: this.timerByDay(date), today: dateOf() }; },
       plan: async ({ date, items }) => this.journal.plan(date || dateOf(), items),
       toggle: async ({ date, i, done }) => this.journal.toggle(date || dateOf(), i, done),

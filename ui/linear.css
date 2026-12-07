@@ -104,3 +104,17 @@ dialog{border-radius:12px;background:var(--l-bg2);backdrop-filter:none}
 }
 section{min-width:0}
 section.on{animation:none}
+
+/* 学习：离开电脑的那几段 —— 一行一段，最多摆 3 段 */
+.awh{display:flex;align-items:center;gap:8px;margin:10px 0 4px;font-size:12px}
+.awr{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--l-line);flex-wrap:wrap;font-size:12.5px}
+.awr b{font-variant-numeric:tabular-nums;font-weight:600;min-width:96px}
+.awr select{width:auto;max-width:130px;height:28px}
+.awmore summary{padding:6px 0 2px;font-size:12px}
+@media (max-width:560px){.awr span[style*="flex:1"]{display:none}.awr b{min-width:0}}
+
+/* 平板横屏：设备卡片最少 380px 宽（三列太挤就两列），卡片里一行一项不挤 */
+@media (min-width:760px){ .devs{grid-template-columns:repeat(auto-fill,minmax(380px,1fr))} }
+.dev .acts .btn{flex:0 0 auto}
+.kv{gap:6px 10px}
+main{padding-bottom:28px}
