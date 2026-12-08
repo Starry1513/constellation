@@ -462,7 +462,10 @@ const handler = async (req, res) => {
   if (u.pathname === '/api/state') return json(res, 200, hub.state);
 
   // Mac 一键安装：curl -fsSL http://<电脑 Tailscale IP>:8787/mac/install.sh | bash（只对本机和 tailnet 开放）
-  const mm = u.pathname.match(/^\/mac\/(install\.sh|starry-agent\.sh|starry-send\.sh|uninstall\.sh)$/);
+  // Mac 版群星链接：协议核心直接用中台这份（lib/starlink），保证两边一致
+  const ml = u.pathname.match(/^\/mac\/lib\/(core|cert)\.js$/);
+  if (ml) { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' }); return fs.createReadStream(path.join(ROOT, 'lib', 'starlink', ml[1] + '.js')).pipe(res); }
+  const mm = u.pathname.match(/^\/mac\/(install\.sh|starry-agent\.sh|starry-send\.sh|uninstall\.sh|starlink-mac\.js|starry-link)$/);
   if (mm) {
     const f = path.join(path.dirname(ROOT), 'starry_mac', mm[1]);
     if (!fs.existsSync(f)) { res.writeHead(404); return res.end('找不到 ' + f); }
@@ -474,7 +477,8 @@ const handler = async (req, res) => {
       const lan = require('./lib/probe').lanNets().map(n => n.address);
       const hubs = [ts, ...lan].filter(Boolean).map(ip => ip + ':' + port).join(' ');
       txt = txt.replace('__HUB__', String(req.headers.host || (ts + ':' + port)).replace(/[^\w.:-]/g, ''))
-        .replace('__HUBS__', hubs).replace('__KEY__', String((cfg.beacon || {}).secret || ''));
+        .replace('__HUBS__', hubs).replace('__KEY__', String((cfg.beacon || {}).secret || ''))
+        .replace('__SLID__', ((hub.adapter('starlink') || {}).me || {}).deviceId || '');
     }
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(txt);

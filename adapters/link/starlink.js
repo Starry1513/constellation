@@ -51,7 +51,11 @@ class StarlinkAdapter extends Adapter {
     for (const h of cfg.unicast || []) this.sl.unicast.add(h);
     this.sl.on('log', m => this.log(m));
     this.sl.on('changed', () => this.push());
-    this.sl.on('pairRequest', (d, key) => { this.requests[d.id] = key; this.toast('群星链接 · 配对请求', d.name + ' 想配对，验证码 ' + key + '（在群星「星链」里确认）'); this.push(); });
+    this.sl.on('pairRequest', (d, key, body) => {
+      // 自家设备（Mac 上的群星链接等）带着群星口令来配对 → 直接同意，不用去面板点
+      const secret = String(((this.hub.cfg || {}).beacon || {}).secret || '');
+      if (secret && body && body.starryKey && String(body.starryKey) === secret) { try { this.sl.acceptPair(d.id); this.log(d.name + ' 带口令配对，已自动同意'); return; } catch (e) {} }
+      this.requests[d.id] = key; this.toast('群星链接 · 配对请求', d.name + ' 想配对，验证码 ' + key + '（在群星「星链」里确认）'); this.push(); });
     this.sl.on('paired', d => this.onPaired(d));
     this.sl.on('packet', (d, p) => this.onPacket(d, p).catch(e => this.log('处理 ' + p.type + ' 出错：' + e.message)));
     this.loadChat();
@@ -84,18 +88,26 @@ class StarlinkAdapter extends Adapter {
     if (!clip || clip._starlinkHooked) return;
     clip._starlinkHooked = true;
     const orig = clip.set.bind(clip);
-    clip.set = (text, from) => {
+    clip.set = (text, from, opts) => {
       const ok = orig(text, from);
-      if (ok && from !== 'starlink' && !clip.paused) this.sendClip(text);
+      if (ok && !clip.paused && !(opts && opts.noRelay)) {
+        const skipId = opts && opts.skipStarlinkId ? opts.skipStarlinkId : null;
+        this.sendClip(text, skipId);
+      }
       return ok;
     };
   }
-  sendClip(text) {
-    if (text === this.lastRemoteClip) return;
+  sendClip(text, skipId = null) {
     let n = 0;
-    for (const d of this.sl.devices.values())
-      if (d.pair === 'paired' && this.sl.connected(d) && this.sl.supports(d, 'kdeconnect.clipboard') && this.sl.send(d, packet('kdeconnect.clipboard', { content: text }))) n++;
-    if (n) this.log('剪贴板 → ' + n + ' 台：' + preview(text));
+    const names = [];
+    for (const d of this.sl.devices.values()) {
+      if (skipId && d.id === skipId) continue;
+      if (d.pair === 'paired' && this.sl.connected(d) && this.sl.supports(d, 'kdeconnect.clipboard') && this.sl.send(d, packet('kdeconnect.clipboard', { content: text }))) {
+        n++;
+        names.push(d.name);
+      }
+    }
+    if (n) this.log('剪贴板 → ' + n + ' 台（' + names.join('、') + '）：' + preview(text));
   }
 
   // ---------- 收包 ----------
@@ -120,15 +132,19 @@ class StarlinkAdapter extends Adapter {
       this.log('收到 ' + d.name + ' 的 Ping：' + (b.message || ''));
     } else if (p.type === 'kdeconnect.clipboard') {
       if (!b.content) return;
-      this.lastRemoteClip = b.content;
       const clip = this.hub.adapter('clip');
-      if (clip) clip.set(b.content, 'starlink');
       this.log('剪贴板 ← ' + d.name + '：' + preview(b.content));
+      if (clip) {
+        const from = this.hubIdOf(d.id) || d.name || 'starlink';
+        clip.set(b.content, from, { skipStarlinkId: d.id });
+      } else {
+        this.sendClip(b.content, d.id);
+      }
     } else if (p.type === SHARE) {
       if (p.payloadSize >= 0) return this.receiveFile(d, p);
       if (b.text) {
-        const clip = this.hub.adapter('clip'); this.lastRemoteClip = b.text;
-        if (clip) clip.set(b.text, 'starlink');
+        const clip = this.hub.adapter('clip');
+        if (clip) clip.set(b.text, this.hubIdOf(d.id) || d.name || 'starlink', { noRelay: true });
         this.toast(d.name + ' 发来文字（已复制）', b.text);
         this.log('文字 ← ' + d.name + '：' + preview(b.text));
       } else if (b.url) {
