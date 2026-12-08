@@ -15,6 +15,8 @@ class TailscaleAdapter extends Adapter {
   }
 
   match(node) {
+    // 本机节点直接对应 config 里 self: true 的那台（主机名常常和 Tailscale 里的设备名对不上）
+    if (node._self) { const me = this.hub.devices.find(d => d.self); if (me) return me; }
     const host = norm(node.HostName), dns = norm(node.DNSName).split('.')[0];
     return this.hub.devices.find(d => d.ts && [host, dns].includes(norm(d.ts)));
   }

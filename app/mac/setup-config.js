@@ -10,10 +10,9 @@ const out = path.join(ROOT, 'config.json');
 if (fs.existsSync(out)) { console.log('config.json 已存在，保留原样'); process.exit(0); }
 
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.example.json'), 'utf8'));
-const host = os.hostname().replace(/\.local$/, '');
 cfg.tools = { tailscale: 'tailscale', adb: 'adb', scrcpy: 'scrcpy', kdeconnect: '' };
 // 先只放本机；手机 / 平板会经星链、Tailscale 自动发现，也可以把 Windows 那份 config.json 里的设备条目抄过来
-cfg.devices = [{ id: 'mac', name: '我的 Mac', type: 'pc', self: true, ts: host.toLowerCase() }];
+cfg.devices = [{ id: 'mac', name: '我的 Mac', type: 'pc', self: true }];   // Tailscale 的本机节点会自动对上 self
 const off = ['caption', 'wallpaper', 'heal', 'shine', 'memory', 'modules', 'kde', 'maint', 'location'];
 for (const k of Object.keys(cfg.adapters)) if (off.includes(k)) cfg.adapters[k] = false;
 // 群星音乐是单独的仓库（../starry_music），没有就先关掉音乐页
