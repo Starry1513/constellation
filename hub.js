@@ -178,6 +178,8 @@ class Hub {
 }
 
 const hub = new Hub(cfg);
+// 群星音乐转发：music.master 不是 local 时，/music 和 /api/music/* 转给音乐主机那台中台（见 lib/musicremote.js）
+const musicRemote = new (require('./lib/musicremote').MusicRemote)(hub, (cfg.http && cfg.http.port) || 8787, (...a) => log('[music]', ...a));
 const marks = require('./lib/marks');
 marks.init(ROOT, hub);
 
@@ -413,6 +415,13 @@ const handler = async (req, res) => {
     const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok || keyOk(cookie(req, 'starry_key'));
     const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
     if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    // 这台不是音乐主机：整个请求（页面也一起）转给主机，所有设备共用一份队列 / 歌单 / 曲库；
+    // 别的中台转过来的（x-starry-proxied）一定在本机处理
+    if (u0.pathname === '/api/music/_host') return json(res, 200, Object.assign({ ok: true }, musicRemote.view()));
+    if (!req.headers['x-starry-proxied']) {
+      const base = await musicRemote.target().catch(() => null);
+      if (base) return musicRemote.forward(req, res, base);
+    }
     if (u0.pathname === '/music') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       // 群星音乐已经拆成独立项目 D:\\android\\starry_music；有就用那边的界面
