@@ -91,6 +91,12 @@ class ClipAdapter extends Adapter {
         if (!this.send(device, 'clip ' + Buffer.from(this.cur.text, 'utf8').toString('base64'))) throw new Error('这台设备的群星代理没在线');
         return '已发送';
       },
+      // 只往某一台代理设备的剪贴板里放一段文字（不动电脑和别的设备的剪贴板）
+      sendTo: async ({ device, text }) => {
+        if (!text) throw new Error('要发什么');
+        if (!this.send(device, 'clip ' + Buffer.from(String(text), 'utf8').toString('base64'))) throw new Error('这台设备的群星代理没在线');
+        return '已放进 ' + device + ' 的剪贴板';
+      },
       pause: async ({ on }) => { this.paused = !!on; return on ? '共享剪贴板已暂停' : '共享剪贴板已恢复'; },
       // 从历史里挑一条重新放进剪贴板（会同步到所有设备）
       reuse: async ({ index }) => { const h = this.history[+index]; if (!h) throw new Error('没有这条'); this.cur = null; this.set(h.text, 'hub'); return '已重新放进剪贴板'; }
