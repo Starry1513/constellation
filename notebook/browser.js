@@ -51,7 +51,10 @@ class Browser {
       path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Google\\Chrome\\Application\\chrome.exe'),
       path.join(process.env['LOCALAPPDATA'] || '', 'Google\\Chrome\\Application\\chrome.exe'),
       path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft\\Edge\\Application\\msedge.exe'),
-      path.join(process.env['ProgramFiles'] || 'C:\\Program Files', 'Microsoft\\Edge\\Application\\msedge.exe')].filter(Boolean);
+      path.join(process.env['ProgramFiles'] || 'C:\\Program Files', 'Microsoft\\Edge\\Application\\msedge.exe'),
+      // Mac
+      ...(process.platform === 'darwin' ? ['Google Chrome', 'Microsoft Edge', 'Brave Browser', 'Chromium'].flatMap(n =>
+        ['/Applications', path.join(require('os').homedir(), 'Applications')].map(d => path.join(d, n + '.app', 'Contents', 'MacOS', n))) : [])].filter(Boolean);
     const f = c.find(x => { try { return fs.existsSync(x); } catch (e) { return false; } });
     if (!f) throw new Error('电脑上没找到 Chrome 或 Edge（可以在 config.json 的 notebook.browserPath 里填路径）');
     return f;

@@ -19,7 +19,9 @@ for (const k of Object.keys(cfg.adapters)) if (off.includes(k)) cfg.adapters[k] 
 if (!fs.existsSync(path.join(ROOT, '..', 'starry_music', 'integrations', 'constellation.js'))) cfg.adapters.music = false;
 cfg.beacon = Object.assign({}, cfg.beacon, { secret: crypto.randomBytes(18).toString('base64url') });
 cfg.starlink = { name: '群星·Mac', type: 'laptop' };
-// Mac 不另起一套音乐：自动找开着音乐的那台中台（Windows），切歌、歌单、曲库、文件管理都转过去，所有设备共用一份
-cfg.music = Object.assign({}, cfg.music, { python: '', master: 'auto', masterToken: '' });
+cfg.music = Object.assign({}, cfg.music, { python: '' });
+// Mac 不另起一套：音乐、英语笔记本、单词复习、英语标记都转给开着的那台中台（Windows），所有设备共用一份；
+// 找不到才用本机。走 Tailscale 不用口令；只走局域网时把 Windows 的 data/marks_token.txt 填进 token
+cfg.shared = { master: 'auto', token: '' };
 fs.writeFileSync(out, JSON.stringify(cfg, null, 2));
 console.log('已生成 config.json（口令是新随机的；要和 Windows 版共用口令，把那边的 beacon.secret 抄过来）');

@@ -242,7 +242,7 @@ class NotebookAdapter extends Adapter {
   }
   cfg() { return this.hub.cfg.notebook || {}; }
   br() { if (!this._br) { const { Browser } = require('../../notebook/browser'); this._br = new Browser(this.hub.root, this.cfg()); } return this._br; }
-  useBrowser() { return this.cfg().browser !== false && process.platform === 'win32'; }
+  useBrowser() { return this.cfg().browser !== false && (process.platform === 'win32' || process.platform === 'darwin'); }
   save() { clearTimeout(this.saveT); this.saveT = setTimeout(() => { try { const t = this.file + '.tmp'; fs.writeFileSync(t, JSON.stringify(this.items)); fs.renameSync(t, this.file); } catch (e) {} }, 300); }
   get(id) { const it = this.items.find(x => x.id === id); if (!it) throw new Error('没有这条'); return it; }
   python() {

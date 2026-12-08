@@ -24,6 +24,18 @@ fi
 echo "→ 配置"
 "$NODE" "$HERE/setup-config.js"
 
+# 英语笔记本在本机跑的时候（Windows 不在）要下视频、转写字幕，得往 Python 里装包；
+# Homebrew 的 Python 不让直接 pip install，所以建一个虚拟环境（笔记本默认就用 caption/.venv）
+if [ ! -x "$ROOT/caption/.venv/bin/python" ]; then
+  PY3="$(command -v python3 || true)"
+  for c in /opt/homebrew/bin/python3 /usr/local/bin/python3; do [ -x "$c" ] && { PY3="$c"; break; }; done
+  if [ -n "$PY3" ]; then
+    echo "→ Python 环境（英语笔记本：下视频 / 转写）"
+    "$PY3" -m venv "$ROOT/caption/.venv" && "$ROOT/caption/.venv/bin/pip" install -q -U pip yt-dlp imageio-ffmpeg \
+      || echo "  （没装成功，第一次用到时笔记本会自己再装）"
+  fi
+fi
+
 echo "→ 编译"
 rm -rf "$BUILD"; mkdir -p "$BUILD"
 swiftc -O -swift-version 5 -o "$BUILD/Starry" "$HERE/main.swift" \

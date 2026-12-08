@@ -23,7 +23,8 @@
 - 左键菜单栏星座图标：在图标下方弹出磨砂透明面板（和 Windows 一样的界面）；右键：终端、投屏、重启中台、开机自启、退出
 - App 负责守护 `node hub.js`：改了代码中台自己退出，App 立刻拉起新版
 - Mac 专用的系统调用都在 `lib/mac.js`（剪贴板、通知、前台 App 与空闲时间、响铃、静音、锁屏、终端、磁盘、开机自启）
-- 群星音乐：Mac 默认 `music.master: "auto"`，自动找开着音乐的 Windows 中台，把 `/music` 和 `/api/music/*` 原样转过去，所有设备共用一份队列、歌单、曲库和文件管理；找不到才用本机（`lib/musicremote.js`）。走 Tailscale 不用口令；只走局域网时把 Windows 的 `data/marks_token.txt` 填进 `music.masterToken`
+- 共享主机：Mac 默认 `shared.master: "auto"`，自动找开着的 Windows 中台，把群星音乐（`/music`）、英语笔记本（`/notebook`）、单词复习（`/vocab`）、英语标记（`/marks`）整个转过去——所有设备共用一份队列 / 曲库 / 笔记本 / 生词本，转写也在 Windows 的显卡上跑；找不到才用本机（`lib/shared.js`）。走 Tailscale 不用口令；只走局域网时把 Windows 的 `data/marks_token.txt` 填进 `shared.token`
+- 面板「自律」里多了「英语」页：英语笔记本 · 单词复习 · 标记收件箱
 - Windows 专用的小功能在 Mac 上默认关掉：实时字幕、Wallpaper Engine、平板模块、定位、维护
 
 ## 接口(给 Starry Hub 界面用)

@@ -178,8 +178,8 @@ class Hub {
 }
 
 const hub = new Hub(cfg);
-// 群星音乐转发：music.master 不是 local 时，/music 和 /api/music/* 转给音乐主机那台中台（见 lib/musicremote.js）
-const musicRemote = new (require('./lib/musicremote').MusicRemote)(hub, (cfg.http && cfg.http.port) || 8787, (...a) => log('[music]', ...a));
+// 共享主机：shared.master 不是 local 时，音乐 / 英语笔记本 / 单词复习 / 英语标记整个转给主机那台中台（见 lib/shared.js）
+const shared = new (require('./lib/shared').SharedRemote)(hub, (cfg.http && cfg.http.port) || 8787, (...a) => log('[shared]', ...a));
 const marks = require('./lib/marks');
 marks.init(ROOT, hub);
 
@@ -329,6 +329,18 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 
 const handler = async (req, res) => {
+  // 共享主机：音乐 / 英语笔记本 / 单词复习 / 英语标记 转给主机那台中台，所有设备共用一份数据。
+  // 只替本机和已认证的请求转（局域网里没口令的设备不能借这台的口令去访问主机）；别的中台转过来的一定在本机处理
+  if (req.url.startsWith('/api/shared/_host')) {
+    const v = shared.view(), ip = req.socket.remoteAddress;
+    return json(res, 200, Object.assign({ ok: true }, allowed(ip) ? v : { instance: v.instance, mode: v.mode }));
+  }
+  if (shared.enabled() && !req.headers['x-starry-proxied'] && shared.handles(req.url)) {
+    const u0 = new URL(req.url, 'http://x'), tok = marks.token();
+    const authed = allowed(req.socket.remoteAddress) || keyOk(cookie(req, 'starry_key')) || req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
+    const base = authed ? await shared.target().catch(() => null) : null;
+    if (base) return shared.forward(req, res, base);
+  }
   // 英语标记收件箱（油猴脚本 / 实时字幕）：带口令，局域网和 tailnet 都能交
   if (req.url.startsWith('/api/marks') || req.url.startsWith('/marks/')) {
     const port = (cfg.http && cfg.http.port) || 8787;
@@ -415,13 +427,6 @@ const handler = async (req, res) => {
     const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok || keyOk(cookie(req, 'starry_key'));
     const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
     if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
-    // 这台不是音乐主机：整个请求（页面也一起）转给主机，所有设备共用一份队列 / 歌单 / 曲库；
-    // 别的中台转过来的（x-starry-proxied）一定在本机处理
-    if (u0.pathname === '/api/music/_host') return json(res, 200, Object.assign({ ok: true }, musicRemote.view()));
-    if (!req.headers['x-starry-proxied']) {
-      const base = await musicRemote.target().catch(() => null);
-      if (base) return musicRemote.forward(req, res, base);
-    }
     if (u0.pathname === '/music') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       // 群星音乐已经拆成独立项目 D:\\android\\starry_music；有就用那边的界面
