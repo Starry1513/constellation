@@ -111,10 +111,18 @@ section.on{animation:none}
 .awr b{font-variant-numeric:tabular-nums;font-weight:600;min-width:96px}
 .awr select{width:auto;max-width:130px;height:28px}
 .awmore summary{padding:6px 0 2px;font-size:12px}
-@media (max-width:560px){.awr span[style*="flex:1"]{display:none}.awr b{min-width:0}}
+@media (max-width:560px){.awr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px}.awr span[style*="flex:1"]{display:none}.awr b{min-width:0}.awr .faint{grid-column:2 / 5;justify-self:end}main .awr select{width:100%;max-width:none}.awr .btn{padding:0 9px}}
 
 /* 平板横屏：设备卡片最少 380px 宽（三列太挤就两列），卡片里一行一项不挤 */
 @media (min-width:760px){ .devs{grid-template-columns:repeat(auto-fill,minmax(380px,1fr))} }
 .dev .acts .btn{flex:0 0 auto}
 .kv{gap:6px 10px}
 main{padding-bottom:28px}
+
+/* 二级导航：管理（设备 / 控制 / 连接 / 无线 ADB）、自律（今天 / 统计） */
+#subnav{display:flex;gap:2px;margin:0 12px 8px;padding:3px;border-radius:8px;background:color-mix(in srgb,var(--base) 88%,#fff 3%);border:1px solid var(--l-line);overflow-x:auto;scrollbar-width:none;flex:none}
+#subnav::-webkit-scrollbar{display:none}
+#subnav button{flex:1;min-width:max-content;border:0;background:none;color:var(--dim);font:inherit;font-size:13px;padding:6px 14px;border-radius:6px;cursor:pointer;white-space:nowrap}
+#subnav button:hover{color:var(--text)}
+#subnav button.on{background:rgba(255,255,255,.08);color:var(--text);font-weight:600}
+@media (min-width:760px){ #subnav{align-self:center;width:min(560px,calc(100% - 24px))} }

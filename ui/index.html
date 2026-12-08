@@ -346,11 +346,13 @@ html.is-mobile [data-pc]{display:none!important}
     <button class="btn" id="bigview" title="在浏览器里大窗口打开" style="display:none;padding:4px 7px"></button>
     <span class="live" id="live" title="中台连接"></span>
   </header>
+  <div id="subnav"></div>
   <div id="scrim"></div>
   <nav id="nav">
     <div class="ng">总览</div>
     <button data-tab="overview" class="on">概览</button>
     <div class="ng">连接</div>
+    <button data-tab="control">控制</button>
     <button data-tab="starlink">星链</button>
     <button data-tab="wadb" data-need="adb">无线 ADB</button>
     <div class="ng">服务</div>
@@ -413,6 +415,16 @@ html.is-mobile [data-pc]{display:none!important}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="wdaddr" placeholder="192.168.0.25:37123" style="flex:1;min-width:150px" class="inp"><input id="wdcode" placeholder="配对码" maxlength="6" style="width:90px" class="inp"><button class="btn" onclick="wdPair($('#wdaddr').value,$('#wdcode').value)">配对</button></div></div>
       <div class="glass card"><div class="h">日志</div><pre id="wdlog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
     </section>
+    <section id="control">
+      <div class="glass card" id="ctlcard"><div class="h">星链控制</div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">三条路拼在一起：<b>星链</b>（群星链接，不用 adb）→ <b>无线 ADB</b> → 都不行再用 adb 命令。手机上开着「群星 · 星链控制」无障碍，就能读屏幕文字、按文字点；Claude 经 MCP 用的也是这一套。</div>
+        <div id="ctldevs"></div>
+        <div id="ctlview" style="display:none;margin-top:10px"></div></div>
+      <div class="glass card"><div class="h">电脑命令<span class="grow"></span><button class="btn" onclick="slCmdAdd()">＋ 加一条</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的群星链接里点一下，就让这台电脑执行。starry:mirror = 投屏那台手机，starry:panel = 打开群星面板，starry:mute = 静音；其它的按命令行执行。</div>
+        <div id="slcmds"></div>
+        <div class="acts" style="margin-top:8px"><button class="btn pri" onclick="slCmdSave()">保存并推给手机</button><button class="btn" onclick="act('starlink','cmdReset')">恢复默认</button></div></div>
+    </section>
     <section id="starlink">
       <div class="glass card"><div class="h">群星链接<span class="grow"></span><span id="slme" class="muted"></span>
         <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
@@ -420,17 +432,9 @@ html.is-mobile [data-pc]{display:none!important}
       <div class="glass card"><div class="h">手机通知<span class="grow"></span><span id="slncount" class="muted"></span><button class="btn" onclick="act('starlink','notifClear')">清空</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会出现在这里，能直接回复（微信、短信这类带「回复」的）或者划掉。手机上要给「群星」打开通知使用权。</div>
         <div id="slnotifs"></div></div>
-      <div class="glass card" id="ctlcard"><div class="h">星链控制</div>
-        <div class="muted" style="font-size:12px;margin-bottom:6px">三条路拼在一起：<b>星链</b>（群星链接，不用 adb）→ <b>无线 ADB</b> → 都不行再用 adb 命令。手机上开着「群星 · 星链控制」无障碍，就能读屏幕文字、按文字点；Claude 经 MCP 用的也是这一套。</div>
-        <div id="ctldevs"></div>
-        <div id="ctlview" style="display:none;margin-top:10px"></div></div>
       <div class="glass card" id="lscard"><div class="h">LocalSend<span class="grow"></span><span id="lsme" class="muted"></span><button class="btn" onclick="act('localsend','scan')">找设备</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">装了 LocalSend 的手机、电脑（同一个 Wi-Fi）能直接把文件和文字发给群星，存到 下载\群星；群星也能发过去。第一次发来要在这里点「接收」。</div>
         <div id="lspend"></div><div id="lspeers"></div><div id="lsrecent"></div></div>
-      <div class="glass card"><div class="h">电脑命令<span class="grow"></span><button class="btn" onclick="slCmdAdd()">＋ 加一条</button></div>
-        <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的群星链接里点一下，就让这台电脑执行。starry:mirror = 投屏那台手机，starry:panel = 打开群星面板，starry:mute = 静音；其它的按命令行执行。</div>
-        <div id="slcmds"></div>
-        <div class="acts" style="margin-top:8px"><button class="btn pri" onclick="slCmdSave()">保存并推给手机</button><button class="btn" onclick="act('starlink','cmdReset')">恢复默认</button></div></div>
       <div class="glass card" id="slchatcard"><div class="h"><span class="fold-t" onclick="slFold()">群星聊天</span><span id="slpeek" class="muted"></span><span class="grow"></span><span id="slkoofr" class="muted"></span>
         <button class="btn" onclick="act('starlink','koofrSync')">同步 Koofr</button><button class="btn foldbtn" id="slfoldbtn" title="折叠 / 展开" aria-label="折叠或展开聊天" onclick="slFold()"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
         <div id="slchat" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
@@ -500,11 +504,8 @@ html.is-mobile [data-pc]{display:none!important}
     </section>
   </main>
   <div id="dock">
-    <button data-go="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>概览</button>
-    <button data-go="starlink"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2"/><circle cx="12" cy="7" r="2.4"/><circle cx="18" cy="14" r="2"/><path d="M7.2 15.3l3.6-6.3M13.8 8.6l3 4"/></svg>星链</button>
-    <button data-go="music" data-need="music" data-pc="1"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>音乐</button>
-    <button data-go="study" data-need="study"><svg viewBox="0 0 24 24"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>学习</button>
-    <button data-go="stats" data-need="study"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="6.5" width="3" height="11" rx="1"/><rect x="15.5" y="9" width="3" height="8.5" rx="1"/></svg>统计</button>
+    <button data-grp="manage" class="on"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2"/><circle cx="12" cy="7" r="2.4"/><circle cx="18" cy="14" r="2"/><path d="M7.2 15.3l3.6-6.3M13.8 8.6l3 4"/></svg>管理</button>
+    <button data-grp="self" data-need="study"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>自律</button>
     <button id="dockset"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>设置</button>
   </div>
 </div>
@@ -645,11 +646,18 @@ $$('nav button').forEach(b=>b.onclick=()=>{ $$('nav button').forEach(x=>x.classL
   if($('#musicwin')) $('#musicwin').style.display=(!IS_MOBILE&&b.dataset.tab==='music')?'':'none';
   try{ localStorage.setItem('tab',b.dataset.tab); }catch(e){}
   $('#pagetitle').textContent=b.textContent; $('.app').classList.remove('menu');
-  // 底部那一排跟着亮；不在底部的页（字幕、控制台、设置页…）就让「设置」亮
-  const inDock=[...$$('#dock button[data-go]')].some(x=>x.dataset.go===b.dataset.tab);
-  $$('#dock button[data-go]').forEach(x=>x.classList.toggle('on',x.dataset.go===b.dataset.tab)); $('#dockset').classList.toggle('on',!inDock); });
+  // 两个大界面：管理（设备 / 控制 / 连接 / 无线 ADB）、自律（今天 / 统计）；其它页从「设置」侧边栏进
+  const g=grpOf(b.dataset.tab);
+  $$('#dock button[data-grp]').forEach(x=>x.classList.toggle('on',x.dataset.grp===g)); $('#dockset').classList.toggle('on',!g);
+  drawSubnav(g,b.dataset.tab);
+  $('#pagetitle').textContent=g?GROUPS[g].name:b.textContent; });
 $('#menubtn').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu'); };
-$$('#dock button[data-go]').forEach(b=>b.onclick=()=>{ const n=$(`nav button[data-tab="${b.dataset.go}"]`); if(n) n.click(); });
+const GROUPS={ manage:{name:'管理',tabs:[['overview','设备'],['control','控制'],['starlink','连接'],['wadb','无线 ADB']]}, self:{name:'自律',tabs:[['study','今天'],['stats','统计']]} };
+const grpOf=t=>Object.keys(GROUPS).find(k=>GROUPS[k].tabs.some(x=>x[0]===t))||null;
+const lastIn={manage:'overview',self:'study'};
+function drawSubnav(g,cur){ const sn=$('#subnav'); if(!g){ sn.innerHTML=''; sn.style.display='none'; return; } lastIn[g]=cur; sn.style.display='';
+  sn.innerHTML=GROUPS[g].tabs.filter(([t])=>{ const n=$(`nav button[data-tab="${t}"]`); return n&&n.style.display!=='none'; }).map(([t,l])=>`<button class="${t===cur?'on':''}" onclick="$('nav button[data-tab=&quot;${t}&quot;]').click()">${l}</button>`).join(''); }
+$$('#dock button[data-grp]').forEach(b=>b.onclick=()=>{ const n=$(`nav button[data-tab="${lastIn[b.dataset.grp]}"]`); if(n) n.click(); });
 $('#dockset').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu'); };
 document.addEventListener('click',e=>{ if(!e.target.closest('#nav')&&!e.target.closest('#menubtn')&&!e.target.closest('#dockset')) $('.app').classList.remove('menu'); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') $('.app').classList.remove('menu'); });
@@ -765,7 +773,7 @@ function drawConsole(devs){
     row(ts.ok&&ts.note&&ts.note.backend==='Running'?'ok':'bad','Tailscale',ts.ok?`${esc((ts.note||{}).backend)} · ${esc((ts.note||{}).tailnet||'')}`:esc(ts.error||''))+
     row((A.kde||{}).ok?'ok':'bad','KDE Connect',(A.kde||{}).ok?'守护进程正常':esc((A.kde||{}).error||''),(A.kde||{}).ok?`<button class="btn" onclick="act('kde','refresh')">刷新</button>`:'')+
     adbDev.map(d=>row(d.adb.state==='connected'?'ok':d.adb.state==='unauthorized'?'bad':'', 'ADB · '+esc(d.name),
-      d.adb.state==='connected'?`${d.adb.via==='tailnet'?'经 Tailscale':'局域网'} · ${esc(d.adb.serial)}`:'未连接'+(d.adb.state&&d.adb.state!=='offline'?' ('+d.adb.state+')':''),
+      d.adb.state==='connected'?`${d.adb.via==='tailnet'?'经 Tailscale':'局域网'} · ${esc(d.adb.serial)}`:'未连接'+(d.adb.state==='stale'?'（连接没响应，正在重连）':d.adb.state&&d.adb.state!=='offline'?' ('+d.adb.state+')':''),
       `<button class="btn" onclick="act('adb','connect','${d.id}')">重连</button>`)).join('')+
     row(br.alive?'ok':'','Claude 桥接',br.alive?'运行中（Claude 能操作平板）':'未运行'+(br.age!=null?' · 最后心跳 '+br.age+' 秒前':''),
       br.alive?`<button class="btn" onclick="act('system','bridgeStop')">停止</button>`:`<button class="btn" onclick="act('system','bridgeStart')">启动</button>`);
@@ -1317,7 +1325,7 @@ async function useStarryWall(){ try{ const b=await fetch('/icons/starry_wallpape
 window.addEventListener('message',e=>{ const d=e.data; if(d&&d.starryStatsH&&$('#statsframe')) $('#statsframe').style.height=Math.max(300,Math.ceil(d.starryStatsH))+'px'; });
 
 // 学习页的按钮：切到「统计」格，再翻到统计 / 计划 / UP 主名单
-function goStats(t){ const b=$('#dock button[data-go="stats"]'); if(b) b.click(); const f=$('#statsframe');
+function goStats(t){ const b=$('nav button[data-tab="stats"]'); if(b) b.click(); const f=$('#statsframe');
   const go=()=>{ try{ f.contentWindow.go(t); }catch(e){ setTimeout(go,200); } };
   if(f.contentWindow&&f.contentWindow.go) go(); else f.addEventListener('load',()=>setTimeout(go,50),{once:true}); }
 </script>
