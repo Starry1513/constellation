@@ -12,6 +12,19 @@
 ```
 然后浏览器打开 http://127.0.0.1:8787 看实时状态。
 
+## Mac 版（菜单栏 App）
+同一套中台代码，Mac 上用 `app/mac/` 里的原生菜单栏 App 代替 Windows 的托盘脚本：
+```
+./app/mac/build.sh
+```
+它会：克隆旁边的 `starry_music`（没有的话）→ 生成 Mac 用的 `config.json`（已存在就不动）→ 编译 `app/mac/main.swift` → 装成 `~/Applications/群星.app` 并打开。
+需要 Xcode 命令行工具（`xcode-select --install`）和 Node.js；adb / scrcpy / tailscale 用 Homebrew 装的会自动找到。
+
+- 左键菜单栏星座图标：在图标下方弹出磨砂透明面板（和 Windows 一样的界面）；右键：终端、投屏、重启中台、开机自启、退出
+- App 负责守护 `node hub.js`：改了代码中台自己退出，App 立刻拉起新版
+- Mac 专用的系统调用都在 `lib/mac.js`（剪贴板、通知、前台 App 与空闲时间、响铃、静音、锁屏、终端、磁盘、开机自启）
+- Windows 专用的小功能在 Mac 上默认关掉：实时字幕、Wallpaper Engine、平板模块、定位、维护
+
 ## 接口(给 Starry Hub 界面用)
 - `GET  /api/state`   —— 当前完整状态快照(JSON)
 - `GET  /api/stream`  —— SSE 实时推送,状态一变就推

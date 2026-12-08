@@ -42,7 +42,9 @@ const log = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a);
 // 某个连接（FTP 数据连接、浏览器中途断开…）出错时只记一笔，不让整个中台退出
 process.on('uncaughtException', e => { log('[hub] 拦下一个未处理的错误:', (e && e.stack) || e); try { fs.appendFileSync(path.join(DATA, 'crash.log'), new Date().toISOString() + ' ' + ((e && e.stack) || e) + '\n'); } catch (x) {} });
 
-const DEFAULT_TOOLS = {
+const MAC = process.platform === 'darwin';
+const mac = MAC ? require('./lib/mac') : null;
+const DEFAULT_TOOLS = MAC ? { tailscale: 'tailscale', adb: 'adb', scrcpy: 'scrcpy', kdeconnect: '' } : {
   tailscale: 'C:\\Program Files\\Tailscale\\tailscale.exe',
   adb: 'D:\\coding\\platform-tools\\adb.exe',
   scrcpy: '..\\..\\scrcpy.exe',
@@ -75,6 +77,8 @@ class Hub {
   tool(name) {
     const v = (this.cfg.tools || {})[name] || DEFAULT_TOOLS[name] || '';
     if (!v) return '';
+    // Mac：只写了名字（adb / tailscale / scrcpy）→ 去 Homebrew、Android SDK、PATH 里找
+    if (MAC && !/[\\/]/.test(v)) return mac.which(v) || v;
     return /^[a-zA-Z]:[\\/]/.test(v) || v.startsWith('/') ? v : path.resolve(ROOT, v.replace(/\\/g, path.sep));
   }
   device(id) { return this.devices.find(d => d.id === id); }
@@ -538,8 +542,8 @@ const handler = async (req, res) => {
     let f = null;
     if (st.bg === 'custom') { const c = fs.readdirSync(DATA).find(x => x.startsWith('wallpaper.')); if (c) f = path.join(DATA, c); }
     if (!f && st.bg !== 'stars') {
-      const tw = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Themes', 'TranscodedWallpaper');
-      if (fs.existsSync(tw)) f = tw;
+      if (MAC) f = await mac.wallpaper().catch(() => null);
+      else { const tw = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Themes', 'TranscodedWallpaper'); if (fs.existsSync(tw)) f = tw; }
     }
     if (!f) { res.writeHead(404); return res.end(); }
     const ext = path.extname(f).toLowerCase();

@@ -12,6 +12,8 @@ const path = require('path');
 const zlib = require('zlib');
 
 const WIN = process.platform === 'win32';
+const MAC = process.platform === 'darwin';
+const mac = MAC ? require('../../lib/mac') : null;
 const MIN = 60e3, DAY = 864e5;
 const LEARN_STEPS = [1 * MIN, 10 * MIN];          // 新词 / 忘了的词：1 分钟后、10 分钟后再见一次
 const DEF = { newPerDay: 20, order: 'newest', remind: ['09:30', '20:30'], notifyPc: true, notifyDevices: ['pad', 'phone'], dayStartHour: 4,
@@ -216,6 +218,7 @@ class VocabAdapter extends Adapter {
     return sent.length ? '已提醒：' + sent.join('、') : '没有能提醒的设备';
   }
   toast(title, body, url) {
+    if (MAC) return mac.notify(title, body, url);
     const xe = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
     const xml = `<toast launch="${xe(url)}" activationType="protocol"><visual><binding template="ToastGeneric"><text>${xe(title)}</text><text>${xe(body)}</text></binding></visual><actions><action content="开始复习" activationType="protocol" arguments="${xe(url)}"/></actions></toast>`;
     const ps = "$x=New-Object Windows.Data.Xml.Dom.XmlDocument;[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];" +
@@ -341,7 +344,7 @@ class VocabAdapter extends Adapter {
       pcSync: async () => this.pcSync(true),
       notifyTest: async () => this.notify('这是一条测试提醒（' + this.counts().todo + ' 个词待复习）'),
       settings: async (o) => this.settings(o || {}),
-      open: async () => { const port = ((this.hub.cfg || {}).http || {}).port || 8787; spawn('cmd', ['/c', 'start', '', 'http://127.0.0.1:' + port + '/vocab.html'], { windowsHide: true, detached: true }); return '已打开复习页'; }
+      open: async () => { const port = ((this.hub.cfg || {}).http || {}).port || 8787; if (MAC) mac.open('http://127.0.0.1:' + port + '/vocab.html'); else spawn('cmd', ['/c', 'start', '', 'http://127.0.0.1:' + port + '/vocab.html'], { windowsHide: true, detached: true }); return '已打开复习页'; }
     };
   }
 

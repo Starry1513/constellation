@@ -245,7 +245,12 @@ class NotebookAdapter extends Adapter {
   useBrowser() { return this.cfg().browser !== false && process.platform === 'win32'; }
   save() { clearTimeout(this.saveT); this.saveT = setTimeout(() => { try { const t = this.file + '.tmp'; fs.writeFileSync(t, JSON.stringify(this.items)); fs.renameSync(t, this.file); } catch (e) {} }, 300); }
   get(id) { const it = this.items.find(x => x.id === id); if (!it) throw new Error('没有这条'); return it; }
-  python() { return this.cfg().python || (this.hub.cfg.music || {}).python || path.join(this.hub.root, 'caption', '.venv', 'Scripts', 'python.exe'); }
+  python() {
+    const c = this.cfg().python || (this.hub.cfg.music || {}).python;
+    if (c) return c;
+    const venv = path.join(this.hub.root, 'caption', '.venv', ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python']));
+    return fs.existsSync(venv) ? venv : (process.platform === 'win32' ? 'py' : 'python3');
+  }
 
   // ---------- 新增一条 ----------
   add(o) {
@@ -1109,7 +1114,7 @@ class NotebookAdapter extends Adapter {
     }
     if (p === '/api/notebook/asr/cuda') { this.installCuda(); return { installing: this.installing }; }
     if (p === '/api/notebook/asr/open') {   // 在资源管理器里打开监视文件夹
-      spawn('explorer.exe', [this.asrSet.watchDir], { detached: true, windowsHide: false }).unref(); return {};
+      if (process.platform === 'darwin') require('../../lib/mac').open(this.asrSet.watchDir); else spawn('explorer.exe', [this.asrSet.watchDir], { detached: true, windowsHide: false }).unref(); return {};
     }
     if (p === '/api/notebook/add') return this.add(body);
     if (p === '/api/notebook/lists') {   // 清单：不带 op = 列出；op = add / rename / del / order

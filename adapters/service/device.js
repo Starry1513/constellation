@@ -92,7 +92,9 @@ class DeviceAdapter extends Adapter {
   async pc() {
     const sys = this.hub.adapter('system'), env = (sys && sys._env) || {};
     let disks = [];
-    if (process.platform === 'win32') {
+    if (process.platform === 'darwin') {
+      disks = (await require('../../lib/mac').disks()).map(x => [x.name, `已用 ${gb(x.used)} / ${gb(x.used + x.free)}`]);
+    } else if (process.platform === 'win32') {
       const r = await run('powershell.exe', ['-NoProfile', '-Command', "Get-PSDrive -PSProvider FileSystem | Where-Object {$_.Used -ne $null} | ForEach-Object { '{0}|{1}|{2}' -f $_.Name,$_.Used,$_.Free }"], { timeoutMs: 15000 });
       disks = r.out.trim().split('\n').map(l => l.trim().split('|')).filter(x => x.length === 3).map(([n, u, f]) => [n + ': 盘', `已用 ${gb(+u)} / ${gb(+u + +f)}`]);
     }

@@ -30,3 +30,6 @@ modules/_to_delete/
 **/.venv/
 __pycache__/
 *.pyc
+
+# Mac 菜单栏 App 的编译产物
+app/mac/.build/

@@ -8,9 +8,12 @@ const path = require('path');
 const os = require('os');
 
 const WIN = process.platform === 'win32';
+const MAC = process.platform === 'darwin';
+const mac = MAC ? require('../../lib/mac') : null;
 
 // 用 cmd 的 start 打开一个新窗口（终端、程序、网址、文件都行），不阻塞中台
 function start(title, cmdline, cwd) {
+  if (MAC) { mac.open(String(cmdline).replace(/^"|"$/g, '')); return 'ok'; }
   if (!WIN) return 'skipped (not windows): ' + cmdline;
   const p = spawn('cmd.exe', ['/d', '/s', '/c', `start "${title}" ${cmdline}`],
     { cwd, detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
@@ -41,10 +44,33 @@ class SystemAdapter extends Adapter {
       hubLog:    { name: '中台日志', file: path.join(hub.root, 'hub.log'), run: t => start('', 'notepad.exe ' + q(t.file)) },
       config:    { name: '设备配置', file: path.join(hub.root, 'config.json'), run: t => start('', 'notepad.exe ' + q(t.file)) }
     };
+    if (MAC) {
+      const port = ((hub.cfg || {}).http || {}).port || 8787, web = p => () => mac.open('http://127.0.0.1:' + port + p);
+      this.home = hub.root;
+      this.targets = {
+        folder:    { name: '项目文件夹', run: () => mac.open(hub.root) },
+        downloads: { name: '下载 / 群星', run: () => { const d = path.join(os.homedir(), 'Downloads', '群星'); fs.mkdirSync(d, { recursive: true }); mac.open(d); } },
+        tailscale: { name: 'Tailscale 后台', run: () => mac.open('https://login.tailscale.com/admin/machines') },
+        marks:     { name: '英语标记收件箱', run: web('/marks.html') },
+        music:     { name: '群星音乐', run: web('/music') },
+        findhub:   { name: '谷歌查找设备', run: () => mac.open('https://www.google.com/android/find') },
+        findmy:    { name: 'iCloud 查找', run: () => mac.open('https://www.icloud.com/find') },
+        hubLog:    { name: '中台日志', file: path.join(hub.root, 'hub.log'), run: t => mac.openText(t.file) },
+        config:    { name: '设备配置', file: path.join(hub.root, 'config.json'), run: t => mac.openText(t.file) }
+      };
+    }
   }
 
   // 本机环境（只查一次）：系统版本、显卡、Python —— 给需要本地 AI 模型的功能（实时字幕等）判断用
   async env() {
+    if (MAC && !this._env) {
+      const [si, py] = await Promise.all([mac.sysinfo(), mac.exec('python3', ['--version'])]);
+      const sdk = [process.env.ANDROID_HOME, path.join(os.homedir(), 'Library', 'Android', 'sdk')].filter(Boolean).find(d => { try { return fs.statSync(d).isDirectory(); } catch (e) { return false; } }) || null;
+      const jv = await run('java', ['-version'], { timeoutMs: 8000 });
+      this._env = { os: si.os, nvidia: null, py: null, python: String(py || '').trim(), hw: 'Apple GPU\n' + si.cpu + '\n' + si.memGB,
+        android: { sdk, studio: fs.existsSync('/Applications/Android Studio.app') ? '/Applications/Android Studio.app' : null, sdkDirs: null, javaHome: process.env.JAVA_HOME || null, java: (jv.out || '').split('\n')[0] } };
+      return this._env;
+    }
     if (this._env || !WIN) return this._env;
     this._env = {};
     const q1 = async (f, a, t = 15000) => { const r = await run(f, a, { timeoutMs: t }); return r.code === 0 ? r.out.trim() : null; };
@@ -83,7 +109,7 @@ class SystemAdapter extends Adapter {
     return {
       _note: {
         host: os.hostname(), uptime: Math.round(process.uptime()), node: process.version,
-        bridge: this.bridge(), autostart: exists(this.startup), targets, env: this._env || (this.env().catch(() => {}), null),
+        bridge: this.bridge(), autostart: MAC ? mac.autostartOn() : exists(this.startup), platform: process.platform, targets, env: this._env || (this.env().catch(() => {}), null),
         tools: { tailscale: exists(this.hub.tool('tailscale')), adb: exists(this.hub.tool('adb')), scrcpy: exists(this.hub.tool('scrcpy')) }
       }
     };
@@ -94,6 +120,13 @@ class SystemAdapter extends Adapter {
     return {
       // kind: pc = 本机 PowerShell（已带 adb）；adb / root = 进设备的 shell
       terminal: async ({ kind = 'pc', device }) => {
+        if (MAC) {
+          if (kind === 'pc') { await mac.terminal(`export PATH=${mac.shq(path.dirname(adbExe))}:$PATH; clear; echo '群星 · 本机终端（adb 已在 PATH 里）'`, this.home); return 'ok'; }
+          const serial = this.hub.adapter('adb') && this.hub.adapter('adb').serialFor(device);
+          if (!serial) throw new Error('这台设备的 adb 没连上');
+          await mac.terminal(`${mac.shq(adbExe)} -s ${mac.shq(serial)} shell${kind === 'root' ? ' -t su' : ''}`);
+          return 'ok';
+        }
         if (kind === 'pc') {
           const pre = `$env:Path='${path.dirname(adbExe)};'+$env:Path; Write-Host '群星 · 本机终端（adb 已在 PATH 里）' -ForegroundColor Yellow`;
           return start('群星终端', `powershell.exe -NoExit -Command "${pre}"`, this.home);
@@ -112,6 +145,7 @@ class SystemAdapter extends Adapter {
         return '已打开 ' + t.name;
       },
       bridgeStart: async () => {
+        if (MAC) return 'Mac 不需要 adb 桥接，中台直接调 adb';
         if (this.bridge().alive) return '桥接已经在运行';
         try { fs.unlinkSync(path.join(this.bridgeDir, 'stop.flag')); } catch (e) {}
         if (!WIN) return 'skipped';
@@ -122,6 +156,7 @@ class SystemAdapter extends Adapter {
       },
       bridgeStop: async () => { fs.writeFileSync(path.join(this.bridgeDir, 'stop.flag'), ''); return '已通知桥接停止'; },
       autostart: async ({ on }) => {
+        if (MAC) return mac.autostart(!!on) ? '已开启开机自启（登录后自动打开群星）' : '已关闭开机自启';
         if (!on) { try { fs.unlinkSync(this.startup); } catch (e) {} return '已关闭开机自启'; }
         const vbs = path.join(this.hub.root, '群星.vbs');
         const ps = `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${this.startup}');$s.TargetPath='wscript.exe';` +
@@ -132,6 +167,8 @@ class SystemAdapter extends Adapter {
       },
       // 重启群星的托盘 + 面板（换图标、改了 app\starry.ps1 之后用）。中台不受影响：新托盘看到中台活着就直接连上
       restartApp: async () => {
+        // Mac：让菜单栏 App 自己重开（它每 0.5 秒看一次 data/app.cmd）
+        if (MAC) { fs.writeFileSync(path.join(this.hub.root, 'data', 'app.cmd'), 'restart'); return '群星正在重启'; }
         const root = this.hub.root.replace(/'/g, "''"), vbs = path.join(this.hub.root, '群星.vbs').replace(/'/g, "''");
         const ps = `Start-Sleep -Milliseconds 800; ` +
           `Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object { $_.CommandLine -like '*app\\starry.ps1*' } | ForEach-Object { Write-Output ('kill ' + $_.ProcessId); Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; ` +
@@ -151,6 +188,12 @@ class SystemAdapter extends Adapter {
       // 找电脑上装的软件：开始菜单快捷方式（名字 + 指向）+ 正在运行的进程
       findApp: async ({ q }) => {
         q = String(q || '').replace(/['"`$;|&]/g, ''); if (!q) throw new Error('要搜什么');
+        if (MAC) {
+          const apps = await mac.exec('mdfind', [`kMDItemContentType == 'com.apple.application-bundle' && kMDItemDisplayName == '*${q}*'cd`], { timeoutMs: 20000 });
+          const ps = await mac.exec('ps', ['-axo', 'pid=,comm=']);
+          const procs = String(ps || '').split('\n').filter(l => l.toLowerCase().includes(q.toLowerCase())).map(l => 'PROC ' + l.trim());
+          return [...String(apps || '').split('\n').filter(Boolean).map(a => 'APP ' + a), ...procs].join('\n') || '没找到';
+        }
         const ps = `$q='${q}'; $sh=New-Object -ComObject WScript.Shell;
           $dirs=@("$env:ProgramData\\Microsoft\\Windows\\Start Menu","$env:APPDATA\\Microsoft\\Windows\\Start Menu","$env:USERPROFILE\\Desktop","$env:PUBLIC\\Desktop");
           foreach($d in $dirs){ if(Test-Path $d){ Get-ChildItem $d -Recurse -Include *.lnk,*.url -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -like "*$q*" } | ForEach-Object { 'LNK ' + $_.FullName + ' -> ' + $sh.CreateShortcut($_.FullName).TargetPath } } };
@@ -160,6 +203,7 @@ class SystemAdapter extends Adapter {
         return r.out.trim() || '没找到';
       },
       appProcs: async () => {
+        if (MAC) return String(await mac.exec('ps', ['-axo', 'pid=,command=']) || '').split('\n').filter(l => /群星|hub\.js|Constellation/.test(l)).join('\n');
         const r = await run('powershell.exe', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='powershell.exe' OR Name='pwsh.exe' OR Name='wscript.exe'\" | ForEach-Object { [string]$_.ProcessId + ' ' + $_.CommandLine }"], { timeoutMs: 20000 });
         return r.out.trim();
       }

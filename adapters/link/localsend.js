@@ -149,7 +149,7 @@ class LocalSendAdapter extends Adapter {
       this.L('收到 ' + path.basename(out) + ' ← ' + s.from);
       if (s.done >= Object.keys(s.files).length) {
         const n = s.done; this.session = null;
-        this.toast('LocalSend · 收到 ' + (n === 1 ? path.basename(out) : n + ' 个文件'), '来自 ' + s.from + ' · 在 下载\\群星', 'file:///' + (n === 1 ? out : this.saveDir).replace(/\\/g, '/'));
+        this.toast('LocalSend · 收到 ' + (n === 1 ? path.basename(out) : n + ' 个文件'), '来自 ' + s.from + ' · 在 下载' + path.sep + '群星', 'file:///' + (n === 1 ? out : this.saveDir).replace(/\\/g, '/'));
       }
       this.push(); J(200);
     });
@@ -157,7 +157,7 @@ class LocalSendAdapter extends Adapter {
   }
 
   recent(o) { this.db.recent.unshift(Object.assign({ at: Date.now() }, o)); this.db.recent.length = Math.min(this.db.recent.length, 30); this.save(); }
-  copy(t) { if (process.platform !== 'win32') return; try { const c = require('child_process').spawn('powershell.exe', ['-NoProfile', '-Command', '$input | Set-Clipboard'], { windowsHide: true }); c.stdin.end(t); c.on('error', () => {}); } catch (e) {} }
+  copy(t) { if (process.platform === 'darwin') { require('../../lib/mac').writeClip(t); return; } if (process.platform !== 'win32') return; try { const c = require('child_process').spawn('powershell.exe', ['-NoProfile', '-Command', '$input | Set-Clipboard'], { windowsHide: true }); c.stdin.end(t); c.on('error', () => {}); } catch (e) {} }
 
   // ---------- 发送 ----------
   async send(fp, items) {   // items: [{ file }] 或 [{ text }]

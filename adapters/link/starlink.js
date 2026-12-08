@@ -32,6 +32,17 @@ const DEFAULT_CMDS = [
   { key: 'sleep', name: '电脑睡眠', command: 'rundll32.exe powrprof.dll,SetSuspendState 0,1,0' }
 ];
 const WIN = process.platform === 'win32';
+const MAC = process.platform === 'darwin';
+const mac = MAC ? require('../../lib/mac') : null;
+// Mac 版的默认命令：其它命令交给 /bin/sh 执行
+if (MAC) DEFAULT_CMDS.splice(0, DEFAULT_CMDS.length,
+  { key: 'lock', name: 'Mac 锁屏', command: 'pmset displaysleepnow' },
+  { key: 'mirror', name: '投屏这台手机', command: 'starry:mirror' },
+  { key: 'panel', name: '打开群星面板', command: 'starry:panel' },
+  { key: 'mute', name: 'Mac 静音 / 取消', command: 'starry:mute' },
+  { key: 'shot', name: 'Mac 截图到下载', command: 'mkdir -p ~/Downloads/群星 && screencapture -x ~/Downloads/群星/Mac截图-$(date +%Y%m%d-%H%M%S).png' },
+  { key: 'awake', name: 'Mac 保持唤醒 1 小时', command: 'caffeinate -d -t 3600' },
+  { key: 'sleep', name: 'Mac 睡眠', command: 'pmset sleepnow' });
 const preview = s => { s = String(s).replace(/\s+/g, ' '); return s.length > 30 ? s.slice(0, 30) + '…' : s; };
 
 class StarlinkAdapter extends Adapter {
@@ -221,6 +232,8 @@ class StarlinkAdapter extends Adapter {
         return this.log(await this.hub.action('adb', 'mirror', { device: hid }));
       }
       if (cmd === 'starry:panel') { fs.writeFileSync(path.join(this.hub.root, 'data', 'panel.cmd'), 'show'); return; }
+      if (cmd === 'starry:mute' && MAC) { mac.muteToggle(); return; }
+      if (MAC) { mac.shell(cmd, e => this.log('执行出错：' + e.message)); return; }
       if (cmd === 'starry:mute') { if (WIN) spawn('powershell.exe', ['-NoProfile', '-Command', '(New-Object -ComObject WScript.Shell).SendKeys([char]173)'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {}); return; }
       if (!WIN) throw new Error('只在 Windows 上执行');
       spawn('cmd.exe', ['/d', '/s', '/c', cmd], { windowsHide: true, stdio: 'ignore', detached: true }).on('error', e => this.log('执行出错：' + e.message)).unref();
@@ -313,8 +326,8 @@ class StarlinkAdapter extends Adapter {
     try {
       const n = await this.sl.receivePayload(d, p, fs.createWriteStream(f));
       const s = Math.max(1, Date.now() - t0) / 1000;
-      this.log('收到 ' + path.basename(f) + '（' + (n / 1048576).toFixed(1) + ' MB，' + (n / 1048576 / s).toFixed(1) + ' MB/s）→ 下载\\群星');
-      this.toast('收到 ' + path.basename(f), '来自 ' + d.name + ' · 在 下载\\群星', 'file:///' + f.replace(/\\/g, '/'));
+      this.log('收到 ' + path.basename(f) + '（' + (n / 1048576).toFixed(1) + ' MB，' + (n / 1048576 / s).toFixed(1) + ' MB/s）→ 下载' + path.sep + '群星');
+      this.toast('收到 ' + path.basename(f), '来自 ' + d.name + ' · 在 下载' + path.sep + '群星', 'file://' + (MAC ? '' : '/') + f.replace(/\\/g, '/'));
     } catch (e) {
       this.log('接收 ' + name + ' 失败：' + e.message);
       try { fs.unlinkSync(f); } catch (x) {}
@@ -324,6 +337,7 @@ class StarlinkAdapter extends Adapter {
   // ---------- 找电脑：响 30 秒 ----------
   ring(from) {
     this.toast('✨ ' + from + ' 在找这台电脑', '响铃 30 秒');
+    if (MAC) return mac.ring(30);
     if (!WIN) return;
     const ps = "$p=New-Object System.Media.SoundPlayer 'C:\\Windows\\Media\\Alarm01.wav';$p.PlayLooping();Start-Sleep 30;$p.Stop()";
     const c = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true });
@@ -331,6 +345,7 @@ class StarlinkAdapter extends Adapter {
   }
 
   toast(title, body, url) {
+    if (MAC) return mac.notify(title, body, url);
     if (!WIN) return;
     const xe = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
     const launch = url ? ` launch="${xe(url)}" activationType="protocol"` : '';

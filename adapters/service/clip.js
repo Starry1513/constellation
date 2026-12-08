@@ -9,6 +9,8 @@ const { run } = require('../../lib/run');
 const { spawn } = require('child_process');
 
 const WIN = process.platform === 'win32';
+const MAC = process.platform === 'darwin';
+const mac = MAC ? require('../../lib/mac') : null;
 const MAX = 1024 * 1024; // 单条最多 1MB 文字
 
 class ClipAdapter extends Adapter {
@@ -17,6 +19,7 @@ class ClipAdapter extends Adapter {
   async init(hub) {
     this.hub = hub;
     if (WIN) this.watchPc();
+    else if (MAC) this.watchMac();
   }
 
   // 常驻一个 PowerShell，每 0.7 秒看一眼 Windows 剪贴板，变了就输出一行（base64，避开中文编码问题）
@@ -40,7 +43,13 @@ class ClipAdapter extends Adapter {
     process.on('exit', () => { this.stopped = true; try { p.kill(); } catch (e) {} });
   }
 
+  // Mac：直接轮询 pbpaste（0.7 秒），和 Windows 的 PowerShell 常驻是一样的效果
+  watchMac() {
+    this.pc = mac.watchClip(text => this.set(text, 'pc'), text => { this.cur = this.cur || (text ? { text, from: 'pc', at: Date.now(), id: 0 } : null); });
+  }
+
   async setPc(text) {
+    if (MAC) { if (this.pc && this.pc.mark) this.pc.mark(text); await mac.writeClip(text); return; }
     if (!WIN) return;
     await run('powershell.exe', ['-NoProfile', '-STA', '-Command',
       "$t=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())); Set-Clipboard -Value $t"],

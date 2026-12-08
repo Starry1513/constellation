@@ -21,6 +21,8 @@ const { Journal } = require('../../lib/journal');
 const { run } = require('../../lib/run');
 
 const WIN = process.platform === 'win32';
+const MAC = process.platform === 'darwin';
+const mac = MAC ? require('../../lib/mac') : null;
 // 没碰设备（电脑键鼠 / 安卓屏幕）：3 分钟起摸鱼和其他不算、也不计时；10 分钟起学习也不算
 const IDLE_SLACK = 180, IDLE_STUDY = 600;
 const keep = (c, idle) => idle == null || idle < (c === 'study' ? IDLE_STUDY : IDLE_SLACK);
@@ -47,6 +49,7 @@ class StudyAdapter extends Adapter {
       this.save();
     }
     if (WIN) this.watchPc();
+    else if (MAC) this.pc = mac.watchForeground(fg => { this.fg = Object.assign(fg, { at: Date.now() }); });
     this.loadCalendar().catch(() => {});
     setInterval(() => this.loadCalendar().catch(() => {}), 30 * 60e3);
     this.timer = setInterval(() => this.tick(), 5000);
@@ -456,7 +459,7 @@ class StudyAdapter extends Adapter {
       this.save();
       const mm = Math.round((to - from) / 60e3), hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
       const v = this.hub.adapter('vocab'), port = ((this.hub.cfg || {}).http || {}).port || 8787;
-      if (v && v.toast && WIN) v.toast('群星学习', `刚才离开了 ${hm(from)}–${hm(to)}（${mm} 分钟），这段时间在干啥？点开选一下`, `http://127.0.0.1:${port}/study.html#stats`);
+      if (v && v.toast && (WIN || MAC)) v.toast('群星学习', `刚才离开了 ${hm(from)}–${hm(to)}（${mm} 分钟），这段时间在干啥？点开选一下`, `http://127.0.0.1:${port}/study.html#stats`);
     }
   }
   awayAnswer({ id, kind, sid }) {
@@ -485,7 +488,7 @@ class StudyAdapter extends Adapter {
   jNotify(msg, tab) {
     const port = ((this.hub.cfg || {}).http || {}).port || 8787, url = `http://127.0.0.1:${port}/study.html#${tab}`;
     const v = this.hub.adapter('vocab');
-    if (v && v.toast && WIN) v.toast('群星学习', msg, url);
+    if (v && v.toast && (WIN || MAC)) v.toast('群星学习', msg, url);
     const devs = (v && v.S && v.S().notifyDevices) || ['pad', 'phone'];
     for (const id of devs) this.hub.action('starlink', 'ping', { device: id, msg: '群星学习 · ' + msg }).catch(() => this.hub.action('kde', 'ping', { device: id, msg: '群星学习 · ' + msg }).catch(() => {}));
   }
