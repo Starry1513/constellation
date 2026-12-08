@@ -11,7 +11,7 @@ const { Wadb, serialOfName } = require('../../lib/wadb');
 const { AppSync } = require('../../lib/appsync');
 
 class AdbAdapter extends Adapter {
-  constructor() { super('adb', ['adb', 'mirror']); this.serial = {}; this.via = {}; this.lastConnect = {}; this.info = {}; this.infoAt = {}; }
+  constructor() { super('adb', ['adb', 'mirror']); this.serial = {}; this.via = {}; this.lastConnect = {}; this.info = {}; this.infoAt = {}; this.staleN = {}; }
 
   async init(hub) {
     this.hub = hub;
@@ -97,6 +97,17 @@ class AdbAdapter extends Adapter {
       const ch = serial && routes.find(c => c.via === via);
       const st = { state: serial ? 'connected' : (any || 'offline'), via, viaLabel: ch ? ch.label : null, serial };
       if (serial) Object.assign(st, await this.deviceInfo(d.id, serial));
+      if (serial && st.stale) {
+        // 别再把一条死连接当成「已连接」交给别的功能；连续两次没响应就断开它，让上面的自动重连接手
+        this.staleN[d.id] = (this.staleN[d.id] || 0) + 1;
+        st.state = 'stale';
+        this.serial[d.id] = null;
+        if (this.staleN[d.id] >= 2) {
+          await this.adb(['disconnect', serial], { timeoutMs: 5000 });
+          this.staleN[d.id] = 0;
+        }
+      } else if (serial) this.staleN[d.id] = 0;
+      delete st.stale;
       res[d.id] = st;
     }
     try { await this.w.tick(states); } catch (e) {}
@@ -112,6 +123,8 @@ class AdbAdapter extends Adapter {
       // 正在播的媒体（群星学习用：B站 / YouTube 的视频标题、UP 主）
       'dumpsys media_session | grep -E "^ +package=|state=PlaybackState|description="';
     const r = await this.adb(['-s', serial, 'shell', cmd], { timeoutMs: 10000 });
+    // adb devices 里还显示 device，但连接其实已经断了（半开的 TCP）：命令卡到超时、什么都不回
+    if (r.timeout || (r.code !== 0 && !String(r.out || '').trim())) return { stale: true };
     const [o, ms] = r.out.split('@@MS@@');
     const lv = o.match(/level: (\d+)/), stt = o.match(/status: (\d+)/);
     const fg = o.match(/ ([a-zA-Z][\w.]+)\/[\w.$]+[ }]/);
@@ -143,7 +156,14 @@ class AdbAdapter extends Adapter {
           (e, out) => e ? no(new Error('截屏失败：' + e.message)) : out.length < 100 ? no(new Error('截屏是空的（锁屏或安全界面）')) : ok(out.toString('base64')));
       }),
       // { device, cmd } → 在设备上跑一条 shell
-      shell: async ({ device, cmd }) => (await this.adb(['-s', this.need(device), 'shell', cmd], { timeoutMs: 30000 })).out,
+      shell: async ({ device, cmd }) => {
+        const s = this.need(device);
+        const r = await this.adb(['-s', s, 'shell', cmd], { timeoutMs: 30000 });
+        // 连接已失效时 adb 会卡住直到超时、什么都不输出：明确报错，别让调用方误以为命令跑成功了
+        if (r.timeout) throw new Error('adb 超时没响应（' + s + ' 可能已 offline，需要重连无线调试）');
+        if (r.code !== 0 && !String(r.out || '').trim()) throw new Error('adb 执行失败（退出码 ' + r.code + '），' + s + ' 可能已断开');
+        return r.out;
+      },
       // 手动重连：按通道优先级挨个 adb connect
       connect: async ({ device }) => {
         const d = this.hub.device(device);

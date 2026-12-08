@@ -11,8 +11,22 @@ const https = require('https');
 
 const PROVIDERS = {
   deepseek: { name: 'DeepSeek', models: ['deepseek-chat', 'deepseek-reasoner'], url: 'https://api.deepseek.com/chat/completions',
-    uses: ['群星笔记本：一键总结、第一性讲解', '群星取词：欧路 AI 没反应时的备用语境意'] }
+    uses: ['群星笔记本：一键总结、第一性讲解', '群星取词：欧路 AI 没反应时的备用语境意', 'LSP Store 群星版：模块的通俗解释、是否适合本机、社区反馈总结'] }
 };
+// 把 DeepSeek key 写进 LSP Store 群星版的 starry_ai.xml（ds_key / ds_model / ds_base）
+const LSPSTORE = 'io.github.tophtab.lspstore.starry';
+function lspStoreScript(keyB64, model) {
+  return [
+    'pm path ' + LSPSTORE + ' >/dev/null 2>&1 || { echo NOAPP; exit 0; }',
+    'D=/data/data/' + LSPSTORE + '/shared_prefs; F=$D/starry_ai.xml; mkdir -p $D',
+    'K=$(echo ' + keyB64 + ' | base64 -d)',
+    '[ -f $F ] && grep -q "name=\\"ds_key\\">$K<" $F && grep -q "name=\\"ds_model\\">' + model + '<" $F && { echo SAME; exit 0; }',
+    'am force-stop ' + LSPSTORE,
+    'printf "<?xml version=\'1.0\' encoding=\'utf-8\' standalone=\'yes\' ?>\\n<map>\\n    <string name=\\"ds_key\\">%s</string>\\n    <string name=\\"ds_model\\">%s</string>\\n    <string name=\\"ds_base\\">https://api.deepseek.com</string>\\n</map>\\n" "$K" "' + model + '" > $F',
+    'U=$(stat -c %u /data/data/' + LSPSTORE + '); chown $U:$U $D $F; chmod 660 $F; restorecon -R $D 2>/dev/null',
+    'echo DONE'
+  ].join('\n');
+}
 const mask = k => !k ? '' : k.length <= 10 ? '••••' : k.slice(0, 5) + '••••' + k.slice(-4);
 
 class KeysAdapter extends Adapter {
@@ -106,6 +120,9 @@ class KeysAdapter extends Adapter {
         ].join('\n');
         const out = await this.sh(serial, script, 90000);
         st[d.id].msg = /NOAPP/.test(out) ? '没装群星取词' : /SAME/.test(out) ? '已是最新' : /DONE/.test(out) ? '已推送 ✓' : '失败：' + out.trim().slice(-120);
+        // LSP Store 群星版（模块页的 AI 解释 / 分析）：同样写它的 SharedPreferences，再停一下让它重新读
+        const ls = await this.sh(serial, lspStoreScript(key, model), 60000);
+        if (/DONE|SAME/.test(ls)) st[d.id].msg += ' · LSP Store ' + (/SAME/.test(ls) ? '已是最新' : '✓');
       } catch (e) { st[d.id].msg = '失败：' + e.message; }
       st[d.id].at = Date.now();
     }
