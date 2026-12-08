@@ -1,4 +1,6 @@
-# 群星 MCP 服务器
+# 星枢 · 群星 MCP 服务器
+
+星枢是群星的设备操控：无线 ADB + 安卓原生 root 操控（无障碍服务 + 后台屏）+ 这个 MCP 接口。
 
 让各类支持 MCP 的 AI（Antigravity、Claude 桌面版、Claude Code、Codex CLI、Cursor、Gemini CLI、手机端 Eta 等）直接操作群星：看设备、读屏幕控件、按文字点击/输入、截屏、跑 adb、调任何群星动作、看学习统计和手机通知。
 
@@ -34,8 +36,8 @@
 | devices | 设备列表和在线情况 |
 | device_state | 一台设备的完整状态 |
 | adb_shell | 在安卓设备上跑 shell |
-| screen_read | 星链控制：读屏幕控件文字和坐标（首选，省额度） |
-| tap / type_text / press_key / swipe / open_app | 星链控制：按文字点、输入、按键、滑动、开 App |
+| screen_read | 星枢：读屏幕控件文字和坐标（首选，省额度） |
+| tap / type_text / press_key / swipe / open_app | 星枢：按文字点、输入、按键、滑动、开 App |
 | screenshot | 截屏（读不到控件的界面再用） |
 | notifications | 同步过来的手机通知 |
 | study_stats | 学习统计（日 / 周） |
