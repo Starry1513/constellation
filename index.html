@@ -3542,10 +3542,38 @@ function reloadHubFrame(id) {
 }
 
 // ================= Windows / macOS 桌面窗口与托盘控制 =================
-function showInnerWin(id) { document.getElementById(id).classList.remove('hidden'); }
+let topInnerZ = 32;
+const WIN_INNER_IDS = ['winNoteWin', 'winBrowserWin', 'winMusicWin', 'winScrcpyWin', 'winTermWin'];
+const MAC_INNER_IDS = ['macNoteWin', 'macBrowserWin', 'macScrcpyWin', 'macTermWin'];
+
+function clearDesktopWindows(os = 'all', keepIds = [], closeTray = false) {
+  const keep = new Set(keepIds || []);
+  const ids = os === 'win' ? WIN_INNER_IDS : os === 'mac' ? MAC_INNER_IDS : [...WIN_INNER_IDS, ...MAC_INNER_IDS];
+  ids.forEach(id => {
+    if (keep.has(id)) return;
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
+  if (closeTray) {
+    if (os === 'win' || os === 'all') toggleWinTray(false);
+    if (os === 'mac' || os === 'all') toggleMacPanel(false);
+  }
+}
+
+function showInnerWin(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('hidden');
+  el.style.zIndex = String(++topInnerZ);
+}
 function hideInnerWin(id) { document.getElementById(id).classList.add('hidden'); }
 function openCtx(id) { closeMenus(); document.getElementById(id).classList.add('open'); }
 function closeMenus() { document.querySelectorAll('.ctx-menu.open').forEach(m => m.classList.remove('open')); }
+
+document.addEventListener('pointerdown', e => {
+  const w = e.target.closest && e.target.closest('.os-win');
+  if (w && !w.classList.contains('hidden')) w.style.zIndex = String(++topInnerZ);
+});
 
 function toggleWinTray(force) {
   const p = $('#winTrayPanel'), b = $('#winTrayBtn');
@@ -3559,23 +3587,24 @@ function toggleMacPanel(force) {
 }
 
 function openWinBrowser() {
-  const w = $('#winBrowserWin'), f = $('#winWebFrame');
+  const f = $('#winWebFrame');
   if (!f.srcdoc) f.srcdoc = window.__STARRY_BUILD_DOC('index', 'pc', '');
-  w.classList.remove('hidden');
-  toggleWinTray(false);
+  clearDesktopWindows('win', ['winBrowserWin'], true);
+  showInnerWin('winBrowserWin');
   logEvent('🌐 已在 Windows Edge 大窗口展开完整双栏群星面板');
 }
 function openWinMusic() {
-  const w = $('#winMusicWin'), f = $('#winMusicFrame');
+  const f = $('#winMusicFrame');
   if (!f.srcdoc) f.srcdoc = window.__STARRY_BUILD_DOC('music', 'pc', '');
-  w.classList.remove('hidden');
-  logEvent('🎵 已打开 Windows 群星音乐独立播放器窗口');
+  clearDesktopWindows('win', ['winMusicWin'], true);
+  showInnerWin('winMusicWin');
+  logEvent('🎵 已打开 Windows 群星音乐独立播放器窗口（已自动收起遮挡面板）');
 }
 function openMacBrowser(sub) {
-  const w = $('#macBrowserWin'), f = $('#macWebFrame');
+  const f = $('#macWebFrame');
   f.srcdoc = window.__STARRY_BUILD_DOC(sub === '/music' ? 'music' : 'index', 'mac', '');
-  w.classList.remove('hidden');
-  toggleMacPanel(false);
+  clearDesktopWindows('mac', ['macBrowserWin'], true);
+  showInnerWin('macBrowserWin');
   logEvent('🧭 已在 macOS Safari 大窗口打开群星');
 }
 
@@ -3599,6 +3628,8 @@ function openScrcpy(os = 'win', dev = null) {
   if (dev === 'pad' && !$('#andBezel').classList.contains('pad')) switchAndroidForm();
   if (dev === 'x9' && $('#andBezel').classList.contains('pad')) switchAndroidForm();
   const winId = os === 'mac' ? 'macScrcpyWin' : 'winScrcpyWin';
+  if (os === 'mac') clearDesktopWindows('mac', ['macScrcpyWin'], false);
+  else clearDesktopWindows('win', ['winScrcpyWin'], false);
   showInnerWin(winId);
   refreshScrcpy();
   logEvent(`scrcpy 无线投屏已在 ${os==='mac'?'macOS':'Windows 11'} 上连接 ${$('#andBezel').classList.contains('pad')?'OnePlus Pad':'OPPO Find X9 Ultra'} (120fps · H.265)`);
@@ -4461,6 +4492,13 @@ const EXCEL_DATA = [
   { mod:'近场蓝牙「群星闪耀」与全量主题定制', win:'侧边栏「设置」6 套星云主题、星星密度、流星开关、磨砂浓度实时生效', mac:'独立保存 Mac 面板大小与主题', and:'群星链接 BLE RSSI 信号格探测 + 状态栏随主题自动变色', proto:'Shine.java BLE + StarryNative', fn:()=>{ toggleWinTray(true); $('#winAppFrame').contentWindow.postMessage({type:'goTab',tab:'settings'},'*'); focusDevice('win'); } }
 ];
 
+function runExcelDemo(i) {
+  closeExcel();
+  closeMenus();
+  clearDesktopWindows('all', [], false);
+  setTimeout(() => { if (EXCEL_DATA[i]) EXCEL_DATA[i].fn(); }, 160);
+}
+
 function openExcel() {
   $('#excelTbody').innerHTML = EXCEL_DATA.map((r, i) => `
     <tr>
@@ -4470,7 +4508,7 @@ function openExcel() {
       <td>${esc(r.mac)}</td>
       <td>${esc(r.and)}</td>
       <td><span class="xls-code">${esc(r.proto)}</span></td>
-      <td><button class="xls-go" onclick="closeExcel();setTimeout(()=>EXCEL_DATA[${i}].fn(),160)">▶ 实时演示</button></td>
+      <td><button class="xls-go" onclick="runExcelDemo(${i})">▶ 实时演示</button></td>
     </tr>`).join('');
   $('#excelMask').classList.add('open');
 }
