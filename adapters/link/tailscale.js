@@ -2,6 +2,7 @@
 // 新设备一加入 tailnet 就会自动出现在群星里（"发现的设备"），不用改配置。
 const Adapter = require('../../lib/adapter');
 const { run } = require('../../lib/run');
+const http = require('http');
 
 const norm = (s) => String(s || '').toLowerCase().replace(/\.$/, '');
 
@@ -74,6 +75,57 @@ class TailscaleAdapter extends Adapter {
         if (!ip) throw new Error('这台设备没有 Tailscale 地址');
         const r = await run(this.exe, ['ping', '--c', '3', '--timeout', '4s', ip], { timeoutMs: 20000 });
         return r.out.trim();
+      },
+      toggle: async ({ device, on }) => {
+        const d = this.hub.device(device || '') || this.hub.devices.find(x => x.self);
+        if (!d) throw new Error('找不到设备 ' + device);
+        const curOn = !!this.hub.get(d.id, 'tailscale', 'online');
+        const want = on != null ? !!on : !curOn;
+
+        if (d.self) {
+          const r = await run(this.exe, [want ? 'up' : 'down'], { timeoutMs: 15000 });
+          if (r.missing) throw new Error('找不到 tailscale：' + this.exe);
+          if (r.code && r.code !== 0) throw new Error((r.err || r.out || '执行失败').trim());
+          if (this.hub.poll) this.hub.poll().catch(() => {});
+          return want ? '已开启本机 Tailscale' : '已关闭本机 Tailscale';
+        }
+
+        if (d.type === 'pc' || d.agent) {
+          const host = this.hub.get(d.id, 'reach', 'host') || this.hub.get(d.id, 'tailscale', 'ip');
+          if (!host) throw new Error(d.name + ' 当前离线，无法远程切换 Tailscale');
+          const port = ((this.hub.cfg || {}).http || {}).port || 8787;
+          const secret = ((this.hub.cfg || {}).beacon || {}).secret || '';
+          const payload = JSON.stringify({ adapter: 'tailscale', action: 'toggle', args: { on: want } });
+          const res = await new Promise((resolve, reject) => {
+            const req = http.request({
+              hostname: host, port, path: '/api/action', method: 'POST', timeout: 15000,
+              headers: Object.assign({ 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), 'X-Starry': '1' },
+                secret ? { Authorization: 'Bearer ' + secret } : {})
+            }, r => {
+              let body = ''; r.on('data', c => { body += c; });
+              r.on('end', () => { try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('对端响应异常')); } });
+            });
+            req.on('error', reject);
+            req.on('timeout', () => req.destroy(new Error('请求超时')));
+            req.write(payload); req.end();
+          });
+          if (!res || !res.ok) throw new Error((res && res.error) || '远程切换失败');
+          if (this.hub.poll) this.hub.poll().catch(() => {});
+          return want ? '已让 ' + d.name + ' 开启 Tailscale' : '已让 ' + d.name + ' 关闭 Tailscale';
+        }
+
+        const adb = this.hub.adapter('adb');
+        const serial = adb && adb.serialFor && adb.serialFor(d.id);
+        if (!serial) throw new Error(d.name + ' 的 ADB 未连接，无法控制 Tailscale');
+        const cmd = want
+          ? 'B=$(command -v tailscale || ls /data/adb/tailscale/tailscale /data/adb/bin/tailscale 2>/dev/null | head -n1); ' +
+            'if [ -n "$B" ]; then su -c "$B up" 2>&1; else am broadcast -a com.tailscale.ipn.CONNECT_VPN -p com.tailscale.ipn 2>&1; fi'
+          : 'B=$(command -v tailscale || ls /data/adb/tailscale/tailscale /data/adb/bin/tailscale 2>/dev/null | head -n1); ' +
+            'if [ -n "$B" ]; then su -c "$B down" 2>&1; else am broadcast -a com.tailscale.ipn.DISCONNECT_VPN -p com.tailscale.ipn 2>&1; fi';
+        const r = await adb.adb(['-s', serial, 'shell', cmd], { timeoutMs: 15000 });
+        if (r.code && r.code !== 0) throw new Error((r.err || r.out || '执行失败').trim());
+        if (this.hub.poll) this.hub.poll().catch(() => {});
+        return want ? '已让 ' + d.name + ' 开启 Tailscale' : '已让 ' + d.name + ' 关闭 Tailscale';
       }
     };
   }

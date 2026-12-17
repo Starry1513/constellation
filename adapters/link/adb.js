@@ -305,6 +305,49 @@ class AdbAdapter extends Adapter {
       appUpdateAll: async () => this.apps.updateAll(),
       wadbRefresh: async () => { await this.w.mdns(true); return '已重新扫描广播'; },
       wadbTakeover: async () => { this.w.db.takeover = true; this.w.save(); await this.w.takeover(); return '群星已接管无线 ADB'; },
+      installKeeper: async ({ device }) => {
+        const d = this.hub.device(device);
+        const serial = this.need(device);
+        const su = await this.adb(['-s', serial, 'shell', 'su -c id 2>&1'], { timeoutMs: 8000 });
+        if (!/uid=0/.test(su.out)) throw new Error('需要 Root 权限（Magisk / KernelSU / APatch）才能安装开机自启守护：' + su.out.trim());
+        const fs = require('fs');
+        const modDir = path.join(this.hub.root, 'modules', 'adb_wifi_keeper');
+        if (!fs.existsSync(modDir)) throw new Error('找不到模块目录：modules/adb_wifi_keeper');
+        await this.adb(['-s', serial, 'shell', 'mkdir -p /data/local/tmp/adb_wifi_keeper'], { timeoutMs: 6000 });
+        for (const f of ['module.prop', 'post-fs-data.sh', 'service.sh', 'uninstall.sh']) {
+          const fp = path.join(modDir, f);
+          if (fs.existsSync(fp)) await this.adb(['-s', serial, 'push', fp, '/data/local/tmp/adb_wifi_keeper/' + f], { timeoutMs: 10000 });
+        }
+        const installCmd = 'su -c "mkdir -p /data/adb/modules/adb_wifi_keeper && cp -f /data/local/tmp/adb_wifi_keeper/* /data/adb/modules/adb_wifi_keeper/ && chmod 755 /data/adb/modules/adb_wifi_keeper/*.sh && settings put global adb_allowed_connection_time 0 && settings put global adb_enabled 1 && settings put global adb_wifi_enabled 1 && nohup sh /data/adb/modules/adb_wifi_keeper/service.sh >/dev/null 2>&1 &"';
+        const r = await this.adb(['-s', serial, 'shell', installCmd], { timeoutMs: 12000 });
+        if (r.code && r.code !== 0) throw new Error((r.err || r.out || '安装失败').trim());
+        return '已为 ' + ((d && d.name) || device) + ' 部署无线 ADB 开机自启守护并拉起';
+      },
+      // 非 Root 方案：免 Root 授予 WRITE_SECURE_SETTINGS + 配对永不过期 + 如装了 Shizuku 自动拉起
+      enableNonRootKeeper: async ({ device }) => {
+        const d = this.hub.device(device);
+        const serial = this.need(device);
+        const cmd =
+          'pm grant com.starry.link android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; ' +
+          'settings put global adb_allowed_connection_time 0 2>/dev/null; ' +
+          'settings put global adb_enabled 1 2>/dev/null; ' +
+          'settings put global adb_wifi_enabled 1 2>/dev/null; ' +
+          'SHZ=none; ' +
+          'if pm path moe.shizuku.privileged.api >/dev/null 2>&1; then ' +
+          '  if [ -f /sdcard/Android/data/moe.shizuku.privileged.api/start.sh ]; then ' +
+          '    sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh >/dev/null 2>&1 && SHZ=started || SHZ=failed; ' +
+          '  else ' +
+          '    APK=$(pm path moe.shizuku.privileged.api | head -n1 | cut -d: -f2); ' +
+          '    LIB=$(dirname "$APK")/lib/arm64/libshizuku.so; ' +
+          '    if [ -x "$LIB" ]; then "$LIB" >/dev/null 2>&1 && SHZ=started || SHZ=failed; else SHZ=installed; fi; ' +
+          '  fi; ' +
+          'fi; ' +
+          'echo "SHIZUKU=$SHZ"';
+        const r = await this.adb(['-s', serial, 'shell', cmd], { timeoutMs: 15000 });
+        const shz = ((r.out || '').match(/SHIZUKU=(\w+)/) || [])[1] || 'none';
+        const shzMsg = shz === 'started' ? 'Shizuku 已拉起' : shz === 'installed' ? '检测到 Shizuku（请在手机点一次启动）' : shz === 'failed' ? 'Shizuku 启动脚本未成功（可在手机无线激活）' : '未安装 Shizuku（可按需安装）';
+        return '已为 ' + ((d && d.name) || device) + ' 配置免 Root 无线保活（WRITE_SECURE_SETTINGS 已授、配对永不过期）· ' + shzMsg;
+      },
       disconnect: async ({ device }) => {
         const s = this.wifiSerial[device] || this.need(device);
         if (isUsbSerial(s)) throw new Error('当前是有线 USB 连接，直接拔线即可断开');

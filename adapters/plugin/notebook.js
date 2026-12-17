@@ -253,7 +253,45 @@ class NotebookAdapter extends Adapter {
   }
 
   // ---------- 新增一条 ----------
-  add(o) {
+  deviceName(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '电脑';
+    const lo = s.toLowerCase();
+    if (lo === 'pc' || lo === 'windows' || lo === 'win' || lo === 'msi' || s === 'MSI 电脑') return '电脑';
+    if (lo === 'pad' || lo === 'tablet' || s === 'OnePlus Pad') return '平板';
+    if (lo === 'x9' || lo === 'pma110' || s === 'OPPO Find X9 Ultra') return 'X9';
+    if (lo === 'mac' || lo === 'macos' || s === 'MacBook Pro') return 'Mac';
+    if (lo === 'phone' || lo === 'neo8' || lo === 'rmx8899' || s === 'realme Neo8') return 'Neo8';
+    if (lo === 'gt5' || lo === 'rmx3888' || s === 'realme GT5 Pro') return 'GT5 Pro';
+    return s.slice(0, 40);
+  }
+  detectDevice(raw, req) {
+    const s = String(raw || '').trim();
+    const generic = !s || /^(web-手机|web|browser|unknown|mobile|android)$/i.test(s);
+    if (!generic) return this.deviceName(s);
+    const ip = req && String((req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, '');
+    if (ip && !ip.startsWith('127.') && ip !== '::1') {
+      const devs = (this.hub && this.hub.state && this.hub.state.devices) || {};
+      for (const d of Object.values(devs)) {
+        const tsIp = d.tailscale && d.tailscale.ip;
+        const rHost = d.reach && d.reach.host;
+        const chHit = d.reach && Array.isArray(d.reach.channels) && d.reach.channels.some(c => c.host === ip);
+        if (ip === tsIp || ip === rHost || chHit) return this.deviceName(d.id || d.name);
+      }
+    }
+    const ua = req && req.headers ? String(req.headers['user-agent'] || '') : '';
+    if (/PMA110/i.test(ua)) return 'X9';
+    if (/OPD2413|Pad/i.test(ua)) return '平板';
+    if (/RMX8899/i.test(ua)) return 'Neo8';
+    if (/RMX3888/i.test(ua)) return 'GT5 Pro';
+    if (/Macintosh|Mac OS X/i.test(ua)) return 'Mac';
+    if (/iPad/i.test(ua)) return 'iPad';
+    if (/iPhone/i.test(ua)) return 'iPhone';
+    if (/Android/i.test(ua)) return '手机';
+    if (ip && (ip.startsWith('127.') || ip === '::1')) return '电脑';
+    return s ? this.deviceName(s) : '电脑';
+  }
+  add(o, req) {
     o = o || {};
     const text = String(o.text || '').slice(0, 5000);
     const url = String(o.url || firstUrl(text) || '').slice(0, 1000);
@@ -261,7 +299,7 @@ class NotebookAdapter extends Adapter {
     const guess = parseShare(text, platform);
     const it = {
       id: o.id && /^[\w-]{6,64}$/.test(o.id) ? o.id : Date.now().toString(36) + crypto.randomBytes(3).toString('hex'),
-      at: +o.at || Date.now(), device: String(o.device || 'pc').slice(0, 40), source: String(o.source || 'share').slice(0, 20),
+      at: +o.at || Date.now(), device: this.detectDevice(o.device, req), source: String(o.source || 'share').slice(0, 20),
       platform, pkg: o.pkg ? String(o.pkg).slice(0, 100) : undefined, url,
       title: String(o.title || guess.title || '').slice(0, 300), author: String(o.author || guess.author || '').slice(0, 100),
       text, note: String(o.note || '').slice(0, 5000),
@@ -300,7 +338,7 @@ class NotebookAdapter extends Adapter {
   }
 
   // ---------- 手机悬浮窗「扒字幕」：先做成草稿 + 自动 AI，用户看过再放进笔记本 ----------
-  async grab(o) {
+  async grab(o, req) {
     o = o || {};
     let text = String(o.url || o.text || '');
     if (!firstUrl(text) && o.waitClip !== false) {
@@ -323,7 +361,7 @@ class NotebookAdapter extends Adapter {
       else if (!old.ai) this.aiRun(old).catch(() => {});
       return { id: old.id, reused: true };
     }
-    const r = this.add({ text, title: o.title, author: o.author, pkg: o.pkg, device: o.device, source: 'float', draft: true, autoAi: true });
+    const r = this.add({ text, title: o.title, author: o.author, pkg: o.pkg, device: o.device, source: 'float', draft: true, autoAi: true }, req);
     return { id: r.id };
   }
 
@@ -754,7 +792,7 @@ class NotebookAdapter extends Adapter {
     req.pipe(ws);
     ws.on('finish', () => {
       if (bad) return;
-      try { const it = this.addMedia(file, { title: raw.replace(/\.\w+$/, ''), source: 'upload', device: String(u.searchParams.get('device') || 'pc') }); json(res, 200, { ok: true, id: it.id }); }
+      try { const it = this.addMedia(file, { title: raw.replace(/\.\w+$/, ''), source: 'upload', device: this.detectDevice(u.searchParams.get('device'), req) }); json(res, 200, { ok: true, id: it.id }); }
       catch (e) { json(res, 400, { ok: false, error: e.message }); }
     });
     ws.on('error', e => json(res, 500, { ok: false, error: e.message }));
@@ -1051,39 +1089,46 @@ class NotebookAdapter extends Adapter {
   }
 
   // ---------- 给界面 / 设备的接口 ----------
+  isLocalVideo(x) {
+    return !!((x.media && fs.existsSync(x.media)) || (x.video && x.videoStatus === 'ok' && fs.existsSync(x.video)));
+  }
   summary() {
-    const groups = {};
+    const groups = {}, devCnt = {};
     for (const it of this.items) {
       if (it.draft) continue;
       const g = groups[it.platform] || (groups[it.platform] = { key: it.platform, name: (PLATFORMS[it.platform] || {}).name || it.platform, n: 0, authors: {} });
       g.n++; const a = it.author || '未知作者'; g.authors[a] = (g.authors[a] || 0) + 1;
+      const dn = this.deviceName(it.device); devCnt[dn] = (devCnt[dn] || 0) + 1;
     }
     const v = this.hub.adapter('vocab');
     let marksN = 0; try { marksN = require('../../lib/marks').load().length; } catch (e) {}
-    return { groups: Object.values(groups), platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, { name: p.name, color: p.color, mark: p.mark, icon: fs.existsSync(path.join(this.iconDir, k + '.png')) }])),
+    return { groups: Object.values(groups), devices: Object.entries(devCnt).sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n })),
+      platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, p]) => [k, { name: p.name, color: p.color, mark: p.mark, icon: fs.existsSync(path.join(this.iconDir, k + '.png')) }])),
       vocab: v ? { n: v.live().length, counts: v.counts() } : null, marks: marksN, nScenes: this.allScenes().length, koofr: this.koofr, hasKey: !!this.ds().key,
       labels: this.labels.map(l => Object.assign({}, l, { n: this.items.filter(x => !x.draft && (x.labels || []).includes(l.id)).length })),
       lists: this.lists.map(l => Object.assign({}, l, { n: this.items.filter(x => !x.draft && (x.lists || []).includes(l.id)).length })),
       inbox: this.items.filter(x => !x.draft && !(x.labels || []).length).length, goals: Object.keys(GOALS), reviewDue: this.reviewCards().filter(c => c.isDue).length };
   }
-  async api(u, body) {
+  async api(u, body, req) {
     const p = u.pathname;
     if (p === '/api/notebook') {
       const pf = u.searchParams.get('platform'), au = u.searchParams.get('author'), q = (u.searchParams.get('q') || '').toLowerCase();
       let list = this.items.filter(x => !x.draft);
       if (pf) list = list.filter(x => x.platform === pf);
       if (au) list = list.filter(x => (x.author || '未知作者') === au);
-      if (q) list = list.filter(x => (x.title + ' ' + x.author + ' ' + x.note + ' ' + x.expressions.map(e => e.expr).join(' ')).toLowerCase().includes(q));
-      const lb = u.searchParams.get('label'), ls = u.searchParams.get('list');
+      if (q) list = list.filter(x => (x.title + ' ' + x.author + ' ' + x.note + ' ' + this.deviceName(x.device) + ' ' + x.expressions.map(e => e.expr).join(' ')).toLowerCase().includes(q));
+      const lb = u.searchParams.get('label'), ls = u.searchParams.get('list'), dv = u.searchParams.get('device');
       if (lb) list = list.filter(x => (x.labels || []).includes(lb));
       if (ls) list = list.filter(x => (x.lists || []).includes(ls));
+      if (dv) list = list.filter(x => this.deviceName(x.device) === dv);
       if (u.searchParams.get('inbox') === '1') list = list.filter(x => !(x.labels || []).length);
-      return Object.assign(this.summary(), { items: list.slice(0, 300).map(x => Object.assign({}, x, { transcript: undefined, screen: undefined, focus: undefined, anno: undefined, video: undefined, nAnno: x.anno ? x.anno.items.length : 0, hasVideo: !!((x.video && x.videoStatus === 'ok') || x.media), hasThumb: !!((x.video && x.videoStatus === 'ok') || (x.media && !/\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(x.media)) || x.cover), nSub: x.transcript.length, ai: x.ai ? { summary: x.ai.summary, at: x.ai.at } : null })) });
+      return Object.assign(this.summary(), { items: list.slice(0, 300).map(x => { const local = this.isLocalVideo(x); return Object.assign({}, x, { transcript: undefined, screen: undefined, focus: undefined, anno: undefined, video: undefined, deviceLabel: this.deviceName(x.device), nAnno: x.anno ? x.anno.items.length : 0, hasVideo: local, isLocal: local, hasThumb: !!((x.video && x.videoStatus === 'ok') || (x.media && !/\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(x.media)) || x.cover), nSub: x.transcript.length, ai: x.ai ? { summary: x.ai.summary, at: x.ai.at } : null }); }) });
     }
     if (p === '/api/notebook/item') {
       const it = this.get(u.searchParams.get('id'));
       if (u.searchParams.get('open') === '1' && this.canCache(it) && !(it.video && fs.existsSync(it.video)) && it.videoStatus !== 'err') this.cacheVideo(it, false, true).catch(() => {});
-      return { item: Object.assign({}, it, { video: undefined, hasVideo: !!((it.video && it.videoStatus === 'ok') || it.media) }) };
+      const local = this.isLocalVideo(it);
+      return { item: Object.assign({}, it, { video: undefined, deviceLabel: this.deviceName(it.device), hasVideo: local, isLocal: local }) };
     }
     if (p === '/api/notebook/scenes') return { scenes: this.allScenes() };
     if (p === '/api/notebook/wake') {   // 手机 / 平板上的群星学习：欧路被系统清掉了、自己拉不起来 → 中台用 root 拉
@@ -1116,7 +1161,7 @@ class NotebookAdapter extends Adapter {
     if (p === '/api/notebook/asr/open') {   // 在资源管理器里打开监视文件夹
       if (process.platform === 'darwin') require('../../lib/mac').open(this.asrSet.watchDir); else spawn('explorer.exe', [this.asrSet.watchDir], { detached: true, windowsHide: false }).unref(); return {};
     }
-    if (p === '/api/notebook/add') return this.add(body);
+    if (p === '/api/notebook/add') return this.add(body, req);
     if (p === '/api/notebook/lists') {   // 清单：不带 op = 列出；op = add / rename / del / order
       const o = body || {};
       if (o.op === 'add') return { list: this.listAdd(o.name), lists: this.lists };
@@ -1141,7 +1186,7 @@ class NotebookAdapter extends Adapter {
     if (p === '/api/notebook/translate') { const it = this.get(body.id); const tr = await this.translate(it, !!body.force); return { zh: tr.map(s => s.zh || '') }; }
     if (p === '/api/notebook/focus') { const it = this.get(body.id || u.searchParams.get('id')); return { focus: await this.focus(it, body.goal || u.searchParams.get('goal'), !!body.force) }; }
     if (p === '/api/notebook/video') { const it = this.get(body.id); this.cacheVideo(it, true, true).catch(() => {}); return { videoStatus: it.videoStatus }; }
-    if (p === '/api/notebook/grab') return this.grab(body);
+    if (p === '/api/notebook/grab') return this.grab(body, req);
     if (p === '/api/notebook/line') {   // 看视频时点一句「问 AI」：只讲这一句，几秒出结果；顺手加 ★
       const it = this.get(body.id); const t = +body.t;
       let i = it.transcript.findIndex(x => x.t === t); if (i < 0) i = it.transcript.findIndex(x => x.text === body.text);
@@ -1158,6 +1203,7 @@ class NotebookAdapter extends Adapter {
     if (p === '/api/notebook/update') {
       const it = this.get(body.id);
       for (const k of ['note', 'title', 'author', 'url']) if (typeof body[k] === 'string') it[k] = body[k].slice(0, 5000);
+      if (typeof body.device === 'string' && body.device.trim()) it.device = this.deviceName(body.device);
       if (body.platform && PLATFORMS[body.platform]) it.platform = body.platform;
       if (typeof body.transcriptText === 'string') it.transcript = body.transcriptText.split('\n').map(s => s.trim()).filter(Boolean).map((s, i) => { const m = s.match(/^\[?(\d+):(\d\d)\]?\s*(.*)$/); return m ? { t: +m[1] * 60 + +m[2], text: m[3] } : { t: i, text: s }; });
       if (body.star != null) { const t = +body.star; it.stars = it.stars.includes(t) ? it.stars.filter(x => x !== t) : it.stars.concat(t); }
@@ -1168,7 +1214,7 @@ class NotebookAdapter extends Adapter {
       if (body.toggleLabel) { const k = this.cleanLabels([body.toggleLabel])[0]; if (k) it.labels = it.labels.includes(k) ? it.labels.filter(x => x !== k) : it.labels.concat(k); }
       if (body.toggleList) { const k = this.cleanLists([body.toggleList])[0]; if (k) it.lists = it.lists.includes(k) ? it.lists.filter(x => x !== k) : it.lists.concat(k); }
       if (body.acceptSuggested && it.suggested) { it.labels = [...new Set(it.labels.concat(it.suggested))]; }
-      this.save(); this.koofrSoon(it.id); return { item: it };
+      this.save(); this.koofrSoon(it.id); const local = this.isLocalVideo(it); return { item: Object.assign({}, it, { video: undefined, deviceLabel: this.deviceName(it.device), hasVideo: local, isLocal: local }) };
     }
     if (p === '/api/notebook/delete') {
       const it = this.items.find(x => x.id === body.id);

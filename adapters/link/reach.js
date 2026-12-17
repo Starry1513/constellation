@@ -79,8 +79,12 @@ class ReachAdapter extends Adapter {
     ]);
     for (const x of bl) this.onBeacon(x);
     for (const x of list) {
+      const clean = String(x.name || '').toLowerCase().replace(/^群星[·\s]*/, '').trim();
+      const base = this.hub.devices.filter(d => !d.discovered);
       let d = this.hub.devices.find(d => (this.learned[d.id] || {}).kdeId === x.id)
-        || this.hub.devices.find(d => [].concat(d.kde || []).some(k => String(x.name).toLowerCase().includes(String(k).toLowerCase())));
+        || base.find(d => [].concat(d.kde || []).some(k => String(x.name).toLowerCase().includes(String(k).toLowerCase())))
+        || base.find(d => { const dn = String(d.name || '').toLowerCase().trim(); return clean && dn && (dn === clean || dn.includes(clean) || clean.includes(dn)); })
+        || base.find(d => (this.res[d.id] && this.res[d.id].host === x.ip) || (this.learned[d.id] && this.learned[d.id].lan === x.ip));
       if (d && d.self) continue;
       if (!d) d = this.hub.discover('kde:' + x.id, { name: x.name, type: x.type === 'tablet' ? 'pad' : x.type === 'desktop' || x.type === 'laptop' ? 'pc' : 'phone', kde: [x.name], reach: [{ via: 'lan', host: 'auto' }] });
       this.hint(d.id, x.ip);

@@ -56,6 +56,8 @@ class StarlinkAdapter extends Adapter {
     try { this.savedHubMap = JSON.parse(fs.readFileSync(this.hubMapFile, 'utf8')); } catch (e) { this.savedHubMap = {}; }
     this.cmdFile = path.join(this.dir, 'commands.json');
     try { this.cmds = JSON.parse(fs.readFileSync(this.cmdFile, 'utf8')); } catch (e) { this.cmds = DEFAULT_CMDS.slice(); }
+    this.notifSyncFile = path.join(this.dir, 'notif_sync.json');
+    try { this.notifSync = JSON.parse(fs.readFileSync(this.notifSyncFile, 'utf8')); } catch (e) { this.notifSync = {}; }
     const cfg = hub.cfg.starlink || {};
     const name = cfg.name || ('群星·' + os.hostname().toUpperCase());
     this.me = loadOrCreate(path.join(this.dir, 'id'), name, cfg.type || 'laptop');
@@ -234,7 +236,16 @@ class StarlinkAdapter extends Adapter {
   }
 
   // ---------- 通知同步 ----------
+  notifSyncEnabled(hid) {
+    if (!this.notifSync) return true;
+    return this.notifSync[hid] !== false;
+  }
+  saveNotifSync() {
+    try { if (this.notifSyncFile) fs.writeFileSync(this.notifSyncFile, JSON.stringify(this.notifSync, null, 1)); } catch (e) {}
+  }
   onNotif(d, b) {
+    const hid = this.hubIdOf(d.id) || d.id;
+    if (!this.notifSyncEnabled(hid)) return;
     const m = this.notifs[d.id] = this.notifs[d.id] || new Map();
     const id = String(b.id || '');
     if (!id) return;
@@ -243,8 +254,20 @@ class StarlinkAdapter extends Adapter {
     m.set(id, { id, app: String(b.appName || ''), pkg: String(b.package || ''), title: String(b.title || ''), text: String(b.text || b.ticker || ''),
       time: t, rid: b.requestReplyId || null, clearable: b.isClearable !== false, sl: d.id, dev: d.name });
     while (m.size > 150) m.delete(m.keys().next().value);
-    // 新来的、两分钟内的才弹电脑通知（刚连上时一次性发来的一堆旧通知不弹）
-    if (isNew && Date.now() - t < 120e3 && !b.silent) this.toast(d.name + ' · ' + (b.appName || ''), (b.title ? b.title + '：' : '') + (b.text || ''));
+    // 新来的、两分钟内的才弹电脑通知并同步到其它已配对设备（刚连上时一次性发来的一堆旧通知不弹）
+    if (isNew && Date.now() - t < 120e3 && !b.silent) {
+      const head = (d.name || hid) + ' · ' + (b.appName || '');
+      const msg = (b.title ? b.title + '：' : '') + (b.text || '');
+      this.toast(head, msg);
+      if (this.sl && this.sl.devices) {
+        const line = head + (msg ? ' — ' + msg : '');
+        for (const o of this.sl.devices.values()) {
+          if (o.id !== d.id && o.pair === 'paired' && this.sl.connected(o) && this.sl.supports(o, 'kdeconnect.ping')) {
+            this.sl.send(o, packet('kdeconnect.ping', { message: line }));
+          }
+        }
+      }
+    }
     this.push();
   }
   notifList() {
@@ -505,7 +528,7 @@ class StarlinkAdapter extends Adapter {
     const hubPort = ((this.hub.cfg || {}).http || {}).port || 8787;
     const now = Date.now();
     for (const hd of this.hub.devices) {
-      if (hd.self) continue;
+      if (hd.self) { res[hd.id] = { notifSync: this.notifSyncEnabled(hd.id) }; continue; }
       // 在线 Tailscale 节点加入单播列表（跨网段自动发现）
       const tsIp = this.hub.get(hd.id, 'tailscale', 'ip');
       if (tsIp && this.hub.get(hd.id, 'tailscale', 'online')) this.sl.unicast.add(tsIp);
@@ -814,7 +837,7 @@ class StarlinkAdapter extends Adapter {
     let mapChanged = false;
     const adb = this.hub.adapter('adb');
     for (const hd of this.hub.devices) {
-      if (hd.self) continue;
+      if (hd.self) { res[hd.id] = { notifSync: this.notifSyncEnabled(hd.id) }; continue; }
       const rh = this.hub.get(hd.id, 'reach', 'host');
       if (rh) uni.add(rh);
       const wifiHost = adb && adb.wifiFor && adb.wifiFor(hd.id) ? adb.wifiFor(hd.id).replace(/:\d+$/, '') : null;
@@ -831,9 +854,9 @@ class StarlinkAdapter extends Adapter {
         const d0 = m[0], online = this.sl.connected(d0);
         this.hubMap[hd.id] = d0.id;
         if (this.savedHubMap[hd.id] !== d0.id) { this.savedHubMap[hd.id] = d0.id; mapChanged = true; }
-        res[hd.id] = { id: d0.id, name: d0.name, online, pair: d0.pair, via: online ? d0.via : null, viaLabel: online && d0.via ? (VIA_LABEL[d0.via] || d0.via) : null, supportsClip: this.sl.supports(d0, 'kdeconnect.clipboard'), lastClipSend: this.lastClipSend[d0.id] || null, lastClipRecv: this.lastClipRecv[d0.id] || null, routes: this.routesOf(hd, d0) };
-      } else if (hd.adb || this.hub.get(hd.id, 'tailscale', 'ip')) {
-        res[hd.id] = { id: null, name: hd.name, online: false, pair: 'none', via: null, viaLabel: null, routes: this.routesOf(hd, null) };
+        res[hd.id] = { id: d0.id, name: d0.name, online, pair: d0.pair, via: online ? d0.via : null, viaLabel: online && d0.via ? (VIA_LABEL[d0.via] || d0.via) : null, supportsClip: this.sl.supports(d0, 'kdeconnect.clipboard'), lastClipSend: this.lastClipSend[d0.id] || null, lastClipRecv: this.lastClipRecv[d0.id] || null, notifSync: this.notifSyncEnabled(hd.id), routes: this.routesOf(hd, d0) };
+      } else {
+        res[hd.id] = { id: null, name: hd.name, online: false, pair: 'none', via: null, viaLabel: null, notifSync: this.notifSyncEnabled(hd.id), routes: this.routesOf(hd, null) };
       }
     }
     this.sl.unicast = uni;
@@ -989,6 +1012,18 @@ class StarlinkAdapter extends Adapter {
         this.push(); return '已划掉';
       },
       notifClear: () => { this.notifs = {}; this.push(); return '已清空（手机上的通知没动）'; },
+      setNotifSync: ({ device, on }) => {
+        if (!device) throw new Error('缺少设备 id');
+        this.notifSync = this.notifSync || {};
+        this.notifSync[device] = !!on;
+        this.saveNotifSync();
+        if (!on && this.hubMap && this.hubMap[device]) delete this.notifs[this.hubMap[device]];
+        this.push();
+        if (this.hub && this.hub.poll) this.hub.poll().catch(() => {});
+        const d = this.hub && this.hub.device && this.hub.device(device);
+        const nm = (d && d.name) || device;
+        return (on ? '已开启 ' : '已关闭 ') + nm + ' 的全设备通知同步';
+      },
       // 电脑命令：保存列表（[{key,name,command}]）并推给所有在线的手机
       cmdSave: ({ list }) => {
         if (!Array.isArray(list)) throw new Error('格式不对');

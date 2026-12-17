@@ -148,6 +148,13 @@ input[type=range]{width:140px;accent-color:var(--acc)}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#dfe4ee;transition:.2s}
 .sw.on{background:color-mix(in srgb,var(--acc) 70%,transparent)}
 .sw.on::after{left:19px;background:#fff}
+.sw.sm{width:34px;height:19px;background:rgba(155,145,178,.16);border-color:rgba(201,167,255,.22)}
+.sw.sm::after{top:2px;left:2px;width:13px;height:13px;background:#cfc8dc}
+.sw.sm.on{background:color-mix(in srgb,var(--acc) 55%,#766e88)}
+.sw.sm.on::after{left:17px;background:#fff}
+.sw.dis{opacity:.38;cursor:not-allowed}
+.dev-sws{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.06)}
+.dev-sw{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
 .colors{display:flex;gap:8px}
 .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-bottom:6px}
 .themes button{height:62px;border-radius:14px;border:2px solid transparent;cursor:pointer;position:relative;overflow:hidden;box-shadow:inset 0 0 20px rgba(0,0,0,.5)}
@@ -353,8 +360,6 @@ html.is-mobile [data-pc]{display:none!important}
     <button data-tab="overview" class="on">概览</button>
     <div class="ng">连接</div>
     <button data-tab="control">星枢</button>
-    <button data-tab="starlink">星链</button>
-    <button data-tab="wadb" data-need="adb">无线 ADB</button>
     <div class="ng">服务</div>
     <button data-tab="music" data-need="music" data-pc="1">音乐</button>
     <div class="ng">小功能</div>
@@ -376,6 +381,20 @@ html.is-mobile [data-pc]{display:none!important}
         <div class="glass card" id="usage"><div class="h">今日使用</div><div class="muted">等待数据…</div></div>
       </div>
       <div class="devs" id="devs"></div>
+      <div class="glass card"><div class="h">群星链接 · 发现与配对<span class="grow"></span><span id="slme" class="muted"></span>
+        <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" title="实测电脑到手机的剪贴板同步（校验手机是否真正写入）" onclick="act('clip','testSync')">测剪贴板</button><button class="btn" title="修复已连 ADB 的手机自动剪贴板同步（拔线后也有效）" onclick="act('clip','fixPhoneClip')">修剪贴板</button><button class="btn" title="同步所有设备最新地址并唤醒设备间直连（离电脑也能互相连）" onclick="act('starlink','meshSync')">设备互连</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
+        <div id="sldevs"><div class="muted">等待数据…</div></div></div>
+      <div class="glass card"><div class="h">手机通知<span class="grow"></span><span id="slncount" class="muted"></span><button class="btn" onclick="act('starlink','notifClear')">清空</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会出现在这里，能直接回复（微信、短信这类带「回复」的）或者划掉。手机上要给「群星」打开通知使用权。</div>
+        <div id="slnotifs"></div></div>
+      <div class="glass card" id="lscard"><div class="h">LocalSend<span class="grow"></span><span id="lsme" class="muted"></span><button class="btn" onclick="act('localsend','scan')">找设备</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">装了 LocalSend 的手机、电脑（同一个 Wi-Fi）能直接把文件和文字发给群星，存到 下载\群星；群星也能发过去。第一次发来要在这里点「接收」。</div>
+        <div id="lspend"></div><div id="lspeers"></div><div id="lsrecent"></div></div>
+      <div class="glass card" id="slchatcard"><div class="h"><span class="fold-t" onclick="slFold()">群星聊天</span><span id="slpeek" class="muted"></span><span class="grow"></span><span id="slkoofr" class="muted"></span>
+        <button class="btn" onclick="act('starlink','koofrSync')">同步 Koofr</button><button class="btn foldbtn" id="slfoldbtn" title="折叠 / 展开" aria-label="折叠或展开聊天" onclick="slFold()"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <div id="slchat" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+        <form id="slform" style="display:flex;gap:8px;margin-top:10px"><input id="slmsg" autocomplete="off" placeholder="发给所有已配对的星…" style="flex:1;font:inherit;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--edge);border-radius:10px;padding:7px 10px"><button class="btn">发送</button></form></div>
+      <div class="glass card"><div class="h">星链日志</div><pre id="sllog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
     </section>
 
 
@@ -410,48 +429,81 @@ html.is-mobile [data-pc]{display:none!important}
     </section>
 
     <section id="wadb">
-      <div class="glass card"><div class="h">无线 ADB<span class="grow"></span><span id="wdtake" class="muted"></span><button class="btn" onclick="act('adb','wadbRefresh')">重新扫描</button></div>
-        <div class="muted" style="font-size:12px;margin-bottom:8px">设备开着「无线调试」就会被自动发现、自动连上；IP 变了、端口变了也认得。广播被挡住时会扫上次的 IP。内网穿透开着时，出门在外经 Tailscale 连（设备上 adbd 在 5555 端口监听）。</div>
-        <div id="wddevs"><div class="muted">等待数据…</div></div></div>
+      <div class="glass card">
+        <div class="h"><button class="btn" style="padding:3px 10px;margin-right:6px" onclick="goTab(wadbPrev||'overview')">← 返回</button>一、手动配对与连接（验证码 / QR Code）<span class="grow"></span><span id="wdtake" class="muted"></span><button class="btn" onclick="act('adb','wadbRefresh')">重新扫描</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:10px">设备上打开：开发者选项 → 无线调试。支持 <b>QR Code 扫码</b> 或 <b>6 位验证码</b> 两种手动配对方式；配对过的设备会在下面直接点「连接」。</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px">
+          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--edge)">
+            <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">方式 1 · QR Code 扫码配对</div>
+            <div id="wdqrbox" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="wdqrbtn" onclick="wdQr()">扫码配对</button><span class="muted" style="font-size:12px">手机点「使用二维码配对设备」扫它</span></div>
+            <div id="wdqr" style="display:none;margin-top:8px"></div>
+          </div>
+          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--edge)">
+            <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">方式 2 · 6 位验证码配对</div>
+            <div id="wdpair"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="wdaddr" placeholder="192.168.0.25:37123" style="flex:1;min-width:140px" class="inp"><input id="wdcode" placeholder="配对码" maxlength="6" style="width:86px" class="inp"><button class="btn" onclick="wdPair($('#wdaddr').value,$('#wdcode').value)">配对</button></div>
+          </div>
+        </div>
+        <div id="wddevs"><div class="muted">等待数据…</div></div>
+      </div>
+
+      <div class="glass card">
+        <div class="h">二、无线 ADB 自动启动与保活<span class="grow"></span><span class="muted" style="font-size:12px">支持 非 Root（Shizuku） 与 Root 两种方案</span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:10px">
+          <div style="padding:10px;border-radius:10px;background:rgba(143,211,255,.07);border:1px solid rgba(143,211,255,.22)">
+            <div style="font-weight:600;font-size:12.5px;color:#8fd3ff;margin-bottom:4px">方案 A · 非 Root（Shizuku + 免 Root 保活）</div>
+            <div class="muted" style="font-size:11.5px;line-height:1.55">
+              <b>所需权限：</b>① 首次连一次 ADB（或手机用 Shizuku 授权）；② 授予群星链接 <code>WRITE_SECURE_SETTINGS</code>（重启后仍永久有效）；③ 写入 <code>adb_allowed_connection_time=0</code>（配对永不 7 天过期）。<br>
+              <b>效果：</b>连上 Wi-Fi / 切网自动保持无线调试开启，并自动拉起 Shizuku（重启后在 Shizuku 点一下无线激活即可，无需重新配对）。
+            </div>
+          </div>
+          <div style="padding:10px;border-radius:10px;background:rgba(201,167,255,.07);border:1px solid rgba(201,167,255,.22)">
+            <div style="font-weight:600;font-size:12.5px;color:var(--acc);margin-bottom:4px">方案 B · Root（Magisk / KernelSU / APatch）</div>
+            <div class="muted" style="font-size:11.5px;line-height:1.55">
+              <b>所需权限：</b>① Root 权限（部署开机模块到 <code>/data/adb/modules/adb_wifi_keeper</code>）；② 系统全局设置写入与配对密钥 <code>adb_temp_keys.xml</code> 备份。<br>
+              <b>效果：</b>重启手机后完全自动恢复无线调试、切网自动拉起，零人工干预；电脑端配合开启「自动重连」与「内网穿透（Tailscale :5555）」。
+            </div>
+          </div>
+        </div>
+        <div id="wdauto"><div class="muted">等待设备…</div></div>
+      </div>
+
+      <div class="glass card" id="wdfreshcard" style="display:none"><div class="h">新发现的设备</div><div id="wdfresh"></div></div>
       <div class="glass card"><div class="h">各设备的群星 App<span class="grow"></span><button class="btn" onclick="act('adb','appsRefresh')">刷新</button><button class="btn pri" onclick="act('adb','appUpdateAll')">全部更新</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:8px">对比每台设备上装的群星系 App 和电脑 D:\android 里最新的 APK，旧了一键装新的（覆盖安装，数据不丢）。</div>
         <div id="wdapps"><div class="muted">读取中…</div></div></div>
-      <div class="glass card" id="wdfreshcard" style="display:none"><div class="h">新发现的设备</div><div id="wdfresh"></div></div>
-      <div class="glass card"><div class="h">配对新设备</div>
-        <div class="muted" style="font-size:12px;margin-bottom:8px">设备上：开发者选项 → 无线调试 → 使用配对码配对设备。下面会自动出现它，输入 6 位配对码就行；没出现的话手动填地址。</div>
-        <div id="wdqrbox" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><button class="btn pri" id="wdqrbtn" onclick="wdQr()">扫码配对</button><span class="muted" style="font-size:12px">设备上选「使用二维码配对设备」扫它，群星自动完成配对</span></div>
-        <div id="wdqr" style="display:none;margin-bottom:10px"></div>
-        <div id="wdpair"></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="wdaddr" placeholder="192.168.0.25:37123" style="flex:1;min-width:150px" class="inp"><input id="wdcode" placeholder="配对码" maxlength="6" style="width:90px" class="inp"><button class="btn" onclick="wdPair($('#wdaddr').value,$('#wdcode').value)">配对</button></div></div>
       <div class="glass card"><div class="h">日志</div><pre id="wdlog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
     </section>
     <section id="control">
-      <div class="glass card" id="ctlcard"><div class="h">星枢 · 设备操控</div>
-        <div class="muted" style="font-size:12px;margin-bottom:6px">星枢把三条路拼在一起：<b>星链</b>（群星链接，不用 adb）→ <b>无线 ADB</b> → 都不行再用 adb 命令。手机上开着群星的无障碍服务，就能读屏幕文字、按文字点、在后台屏上干活；Claude 经 MCP 用的也是这一套。</div>
+      <div class="glass card" id="ctlcard">
+        <div class="h">星枢 · 三级操控权限与选路<span class="grow"></span><button class="btn" onclick="act('adb','wadbRefresh')">重扫无线 ADB</button><button class="btn" onclick="goTab('wadb')">无线 ADB 详情</button></div>
+        <div class="muted" style="font-size:12px;margin-bottom:10px">自动按优先级挑路、失败自动降级；手机端授权 <code>WRITE_SECURE_SETTINGS</code> 后支持无障碍被杀自愈。</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-bottom:12px">
+          <div style="padding:10px;border-radius:10px;background:rgba(126,240,192,.07);border:1px solid rgba(126,240,192,.22)">
+            <div style="font-weight:600;font-size:12.5px;color:#7ef0c0">L1 · 星链控制（优先 · 免 ADB）</div>
+            <div class="muted" style="font-size:11.5px;margin-top:4px;line-height:1.5">需：星链已配对在线 + 手机无障碍开启<br>权限：完整控件树 · 按字点击 · 中文/Emoji 输入 · 截屏 · 后台屏（局域网 / Tailscale 通用）</div>
+          </div>
+          <div style="padding:10px;border-radius:10px;background:rgba(143,211,255,.07);border:1px solid rgba(143,211,255,.22)">
+            <div style="font-weight:600;font-size:12.5px;color:#8fd3ff">L2 · ADB 抽象套接字</div>
+            <div class="muted" style="font-size:11.5px;margin-top:4px;line-height:1.5">需：有线/无线 ADB 在线 + 手机无障碍开启<br>权限：与 L1 相同，通过 <code>starry_ctl</code> 仅放行 root / shell / 群星链接 UID</div>
+          </div>
+          <div style="padding:10px;border-radius:10px;background:rgba(255,217,138,.07);border:1px solid rgba(255,217,138,.22)">
+            <div style="font-weight:600;font-size:12.5px;color:#ffd98a">L3 · 原生 ADB Shell 兜底</div>
+            <div class="muted" style="font-size:11.5px;margin-top:4px;line-height:1.5">需：仅 ADB 在线（无障碍未开时自动退回）<br>权限受限：无法读控件树 · 仅坐标点击 · 仅 ASCII 英文输入 · 支持截屏/按键</div>
+          </div>
+        </div>
         <div id="ctldevs"></div>
-        <div id="ctlview" style="display:none;margin-top:10px"></div></div>
+        <div id="ctlview" style="display:none;margin-top:10px"></div>
+      </div>
+      <div class="glass card" id="ctlmcpcard">
+        <div class="h">MCP（AI 操控接口）与无线 ADB 联动<span class="grow"></span><span id="ctlmcpst" class="muted"></span></div>
+        <div id="ctlmcpbody"></div>
+      </div>
       <div class="glass card"><div class="h">电脑命令<span class="grow"></span><button class="btn" onclick="slCmdAdd()">＋ 加一条</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的群星链接里点一下，就让这台电脑执行。starry:mirror = 投屏那台手机，starry:panel = 打开群星面板，starry:mute = 静音；其它的按命令行执行。</div>
         <div id="slcmds"></div>
         <div class="acts" style="margin-top:8px"><button class="btn pri" onclick="slCmdSave()">保存并推给手机</button><button class="btn" onclick="act('starlink','cmdReset')">恢复默认</button></div></div>
     </section>
-    <section id="starlink">
-      <div class="glass card"><div class="h">群星链接<span class="grow"></span><span id="slme" class="muted"></span>
-        <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" title="实测电脑到手机的剪贴板同步（校验手机是否真正写入）" onclick="act('clip','testSync')">测剪贴板</button><button class="btn" title="修复已连 ADB 的手机自动剪贴板同步（拔线后也有效）" onclick="act('clip','fixPhoneClip')">修剪贴板</button><button class="btn" title="同步所有设备最新地址并唤醒设备间直连（离电脑也能互相连）" onclick="act('starlink','meshSync')">设备互连</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
-        <div id="sldevs"><div class="muted">等待数据…</div></div></div>
-      <div class="glass card"><div class="h">手机通知<span class="grow"></span><span id="slncount" class="muted"></span><button class="btn" onclick="act('starlink','notifClear')">清空</button></div>
-        <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会出现在这里，能直接回复（微信、短信这类带「回复」的）或者划掉。手机上要给「群星」打开通知使用权。</div>
-        <div id="slnotifs"></div></div>
-      <div class="glass card" id="lscard"><div class="h">LocalSend<span class="grow"></span><span id="lsme" class="muted"></span><button class="btn" onclick="act('localsend','scan')">找设备</button></div>
-        <div class="muted" style="font-size:12px;margin-bottom:6px">装了 LocalSend 的手机、电脑（同一个 Wi-Fi）能直接把文件和文字发给群星，存到 下载\群星；群星也能发过去。第一次发来要在这里点「接收」。</div>
-        <div id="lspend"></div><div id="lspeers"></div><div id="lsrecent"></div></div>
-      <div class="glass card" id="slchatcard"><div class="h"><span class="fold-t" onclick="slFold()">群星聊天</span><span id="slpeek" class="muted"></span><span class="grow"></span><span id="slkoofr" class="muted"></span>
-        <button class="btn" onclick="act('starlink','koofrSync')">同步 Koofr</button><button class="btn foldbtn" id="slfoldbtn" title="折叠 / 展开" aria-label="折叠或展开聊天" onclick="slFold()"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-        <div id="slchat" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
-        <form id="slform" style="display:flex;gap:8px;margin-top:10px"><input id="slmsg" autocomplete="off" placeholder="发给所有已配对的星…" style="flex:1;font:inherit;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--edge);border-radius:10px;padding:7px 10px"><button class="btn">发送</button></form></div>
-      <div class="glass card"><div class="h">日志</div><pre id="sllog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
-    </section>
-
     <section id="feat">
       <div class="glass card"><div class="h">功能管理<span class="grow"></span><span id="featst" class="muted"></span><button class="btn" onclick="featLoad()">刷新</button></div>
         <div class="muted" style="margin:2px 0 6px">群星分三层：<b>连接</b>让设备互相连通（必需）· <b>服务</b>跑在连接上的跨设备能力 · <b>小功能</b>个人向、可随时关。开关后中台会自动重启几秒。</div>
@@ -670,7 +722,7 @@ $('#menubtn').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu
 function engOpen(src){ $('#engframe').src=src; $$('#engseg button').forEach(x=>x.classList.toggle('on',x.dataset.src===src));
   setTimeout(()=>fetch('/api/shared/_host').then(r=>r.json()).then(h=>{ $('#enghost').textContent=h.host?('数据在 '+h.host.replace(/^https?:\/\//,'').replace(/:\d+$/,'')):(h.mode&&h.mode!=='local'?'主机没连上 · 用本机':''); }).catch(()=>{}),1500); }
 $$('#engseg button').forEach(b=>b.onclick=()=>engOpen(b.dataset.src));
-const GROUPS={ manage:{name:'管理',tabs:[['overview','设备'],['control','星枢'],['starlink','连接'],['wadb','无线 ADB']]}, self:{name:'自律',tabs:[['study','今天'],['stats','统计'],['english','英语']]} };
+const GROUPS={ manage:{name:'管理',tabs:[['overview','设备'],['control','星枢']]}, self:{name:'自律',tabs:[['study','今天'],['stats','统计'],['english','英语']]} };
 const grpOf=t=>Object.keys(GROUPS).find(k=>GROUPS[k].tabs.some(x=>x[0]===t))||null;
 const lastIn={manage:'overview',self:'study'};
 function drawSubnav(g,cur){ const sn=$('#subnav'); if(!g){ sn.innerHTML=''; sn.style.display='none'; return; } lastIn[g]=cur; sn.style.display='';
@@ -697,6 +749,21 @@ function link(d){ if(d.self) return {st:'self'}; const r=d.reach;
   const t=d.tailscale||{}; if(!t.online) return {st:'off'};
   const relay=t.path==='relay'||(t.pingPath||'').startsWith('relay'); return {st:relay?'relay':'ok',ms:t.latencyMs,label:relay?'中继 '+(t.relay||''):'直连',host:t.ip}; }
 const seen=d=>d.self||(d.reach&&d.reach.online)||(d.tailscale||{}).online;
+const cleanName=s=>String(s||'').toLowerCase().replace(/^群星[·\s]*/,'').replace(/\s+/g,' ').trim();
+function visibleDevs(devs){
+  const base=devs.filter(d=>!d.discovered);
+  const ips=new Set(base.flatMap(d=>[d.reach&&d.reach.host,d.tailscale&&d.tailscale.ip,d.starlink&&d.starlink.address].filter(Boolean)));
+  const names=base.map(d=>cleanName(d.name)).filter(Boolean);
+  return devs.filter(d=>{
+    if(!d.discovered) return true;
+    if(!seen(d)) return false;
+    const dip=[d.reach&&d.reach.host,d.tailscale&&d.tailscale.ip,d.starlink&&d.starlink.address].filter(Boolean);
+    if(dip.some(ip=>ips.has(ip))) return false;
+    const dn=cleanName(d.name);
+    if(dn&&names.some(bn=>bn===dn||bn.includes(dn)||dn.includes(bn))) return false;
+    return true;
+  });
+}
 
 function drawMap(devs){
   // 轨道星图：本机在正中当太阳；内圈 = 直连（内网 / Tailscale 直连），中圈 = 经中转，外圈 = 离线。各圈慢慢转，名字始终朝上
@@ -763,11 +830,20 @@ function devCard(d){
   }
   const why=sl.id&&sl.pair==='paired'?'群星链接现在不在线（设备上的群星链接后台可能被冻结了）':!k.id?'KDE Connect 里没有这台设备（设备上的 KDE Connect 开着吗？）':!k.paired?'KDE Connect 还没配对':'KDE Connect 现在连不上（设备上的 KDE 后台可能被杀了）';
   const B=(ic,txt,cl,dis,tip)=>`<button class="btn" ${dis?'':`disabled title="${esc(tip||why)}"`} onclick="${cl}">${I(ic,15)}${txt}</button>`;
+  const tsCan=d.self||(d.type==='pc'||d.agent?(l.st!=='off'):ca);
+  const tsTip=d.self?'切换本机 Tailscale':(d.type==='pc'||d.agent?(tsCan?'远程切换 Tailscale':'设备离线，无法远程切换 Tailscale'):(tsCan?'通过 ADB 切换 Tailscale':'需要连接 ADB 才能开关该设备的 Tailscale'));
+  const hasTs=d.self||t.ip||a.state||d.type==='pc'||d.agent;
+  const notifOn=sl.notifSync!==false;
+  const swRow=`<div class="dev-sws">
+    ${hasTs?`<span class="dev-sw" title="${esc(tsTip)}"><span>Tailscale</span><div class="sw sm${t.online?' on':''}${tsCan?'':' dis'}" onclick="${tsCan?`act('tailscale','toggle','${d.id}',{on:${!t.online}})`:`toast('${esc(tsTip)}',true)`}"></div></span>`:''}
+    ${!d.self?`<span class="dev-sw" title="开启后，这台设备收到通知会同步到全部在线设备；关闭则不同步"><span>通知同步</span><div class="sw sm${notifOn?' on':''}" onclick="act('starlink','setNotifSync','${d.id}',{on:${!notifOn}})"></div></span>`:''}
+  </div>`;
   return `<div class="glass card dev ${on?'':'off'}">
     <div class="top" title="点开看这台设备的详细信息和设置" onclick="dtOpen('${d.id}')"><div class="ico">${I(d.type)}</div><div style="flex:1;min-width:0"><div class="ttl">${esc(d.name)}${d.discovered?' <span class="muted">· 新发现</span>':''}</div>
       <div class="sub">${esc([t.os,t.ip].filter(Boolean).join(' · '))}</div></div>${batt}${chip}</div>
     ${rows?`<div class="kv">${rows}</div>`:''}
-    ${show?`<div class="acts">${cp.role==='agent'?'':B('cast','投屏',`act('adb','mirror','${d.id}')`,ca,'adb 没连上')}${cp.role==='agent'?'':B('text','文字',`ask('${d.id}')`,ck)}${cp.role==='agent'?B('clip','剪贴板',`act('clip','push','${d.id}')`,ag,'群星代理没在线'):B('clip','剪贴板',`act(kOf('${d.id}'),'sendClipboard','${d.id}')`,ck)}${cp.role==='phone'?B('clip','测剪贴板',`act('clip','testSync','${d.id}')`,1,'实测电脑到手机剪贴板同步'):''}${B('file','文件',`pick('${d.id}')`,ck||ca||ag)}${cp.role==='agent'?'':B('bell','响铃',`act(kOf('${d.id}'),'ring','${d.id}')`,ck)}${cp.role==='agent'?'':B('ping','Ping',`act(kOf('${d.id}'),'ping','${d.id}',{msg:'来自群星的问候 ✦'})`,ck)}${a.state&&!ca?B('retry','连 ADB',`act('adb','connect','${d.id}')`,1):''}${k.id&&!k.paired&&k.reachable?B('link','配对 KDE',`act('kde','pair','${d.id}')`,1):''}</div>`:''}
+    ${swRow}
+    ${show?`<div class="acts">${d.self?'':(cp.role==='agent'?'':B('cast','投屏',`act('adb','mirror','${d.id}')`,ca,'adb 没连上'))}${d.self?'':(cp.role==='agent'?'':B('text','文字',`ask('${d.id}')`,ck))}${d.self?'':(cp.role==='agent'?B('clip','剪贴板',`act('clip','push','${d.id}')`,ag,'群星代理没在线'):B('clip','剪贴板',`act(kOf('${d.id}'),'sendClipboard','${d.id}')`,ck))}${!d.self&&cp.role==='phone'?B('clip','测剪贴板',`act('clip','testSync','${d.id}')`,1,'实测电脑到手机剪贴板同步'):''}${d.self?'':B('file','文件',`pick('${d.id}')`,ck||ca||ag)}${d.self?'':(cp.role==='agent'?'':B('bell','响铃',`act(kOf('${d.id}'),'ring','${d.id}')`,ck))}${d.self?'':(cp.role==='agent'?'':B('ping','Ping',`act(kOf('${d.id}'),'ping','${d.id}',{msg:'来自群星的问候 ✦'})`,ck))}${!d.self&&a.state&&!ca?B('retry','连 ADB',`act('adb','connect','${d.id}')`,1):''}${!d.self&&(d.type==='phone'||d.type==='pad'||a.state)?B('link','无线 ADB',`goTab('wadb')`,1,'打开无线 ADB 配对与 App 更新'):''}${!d.self&&k.id&&!k.paired&&k.reachable?B('link','配对 KDE',`act('kde','pair','${d.id}')`,1):''}</div>`:''}
     ${(k.notifications||[]).length?`<ul class="notes">${k.notifications.slice(0,6).map(x=>`<li title="${esc(x)}">${esc(x)}</li>`).join('')}</ul>`:''}
   </div>`;
 }
@@ -807,7 +883,7 @@ function drawConsole(devs){
   const adbDev=devs.filter(d=>d.adb);
   $('#svc').innerHTML=
     row('ok','群星中台',`v${esc(S.version||'')} · 已运行 ${Math.round((sys.uptime||0)/60)} 分钟 · ${esc(sys.host||'')}`)+
-    row(ts.ok&&ts.note&&ts.note.backend==='Running'?'ok':'bad','Tailscale',ts.ok?`${esc((ts.note||{}).backend)} · ${esc((ts.note||{}).tailnet||'')}`:esc(ts.error||''))+
+    row(ts.ok&&ts.note&&ts.note.backend==='Running'?'ok':'bad','Tailscale',ts.ok?`${esc((ts.note||{}).backend)} · ${esc((ts.note||{}).tailnet||'')}`:esc(ts.error||''),ts.ok?`<button class="btn" onclick="act('tailscale','toggle',null,{on:${!(ts.note&&ts.note.backend==='Running')}})">${ts.note&&ts.note.backend==='Running'?'关闭':'开启'}</button>`:'')+
     row((A.kde||{}).ok?'ok':'bad','KDE Connect',(A.kde||{}).ok?'守护进程正常':esc((A.kde||{}).error||''),(A.kde||{}).ok?`<button class="btn" onclick="act('kde','refresh')">刷新</button>`:'')+
     adbDev.map(d=>row(d.adb.state==='connected'?'ok':d.adb.state==='unauthorized'?'bad':'', 'ADB · '+esc(d.name),
       d.adb.state==='connected'?`${d.adb.via==='usb'?'有线 ADB':d.adb.via==='tailscale'||d.adb.via==='tailnet'?'经 Tailscale':'同局域网'} · ${esc(d.adb.serial)}`:'未连接'+(d.adb.state==='stale'?'（连接没响应，正在重连）':d.adb.state&&d.adb.state!=='offline'?' ('+d.adb.state+')':''),
@@ -837,10 +913,10 @@ function drawConsole(devs){
 function render(){
   try{ navNeeds(); }catch(e){}
   if(!S) return;
-  const devs=Object.values(S.devices||{}), ord={pc:0,pad:1,phone:2};
+  const devs=visibleDevs(Object.values(S.devices||{})), ord={pc:0,pad:1,phone:2};
   devs.sort((a,b)=>(b.self-a.self)||((ord[a.type]??9)-(ord[b.type]??9))||(a.discovered-b.discovered));
   drawMap(devs);
-  $('#devs').innerHTML=devs.filter(d=>!(d.discovered&&!seen(d)&&!d.kde)).map(devCard).join('');
+  $('#devs').innerHTML=devs.map(devCard).join('');
   drawUsage(devs); drawConsole(devs); drawCaption(); drawStudy(); try{drawWadb();}catch(e){} drawSum(); drawVocab(); drawMemory(); try{drawStarlink();}catch(e){} try{drawLocalSend();}catch(e){} try{drawCtl();}catch(e){} try{drawAlerts();}catch(e){}
   const ts=(S.adapters.tailscale||{});
   $('#netname').textContent=ts.note&&ts.note.tailnet?ts.note.tailnet:'';
@@ -1162,12 +1238,35 @@ function drawCtl(){
   if(!((S.adapters||{}).ctl)){ card.style.display='none'; return; } card.style.display='';
   const devs=Object.values(S.devices||{}).filter(d=>d.ctl);
   const chip=(on,t)=>`<span class="wdbadge" style="${on?'border-color:var(--acc);color:var(--acc)':'opacity:.45'}">${on?'✓':'✗'} ${t}</span>`;
-  const key=JSON.stringify(devs.map(d=>[d.id,d.ctl.sl,d.ctl.usb,d.ctl.wifi,d.ctl.adb,d.ctl.svc,d.ctl.via,d.ctl.pkg]));
+  const lvlInfo=c=>{
+    if(c.sl&&c.svc) return {t:'L1 · 星链控制（完整操控）',col:'#7ef0c0'};
+    if(c.adb&&c.svc) return {t:'L2 · ADB 套接字（完整操控）',col:'#8fd3ff'};
+    if(c.adb) return {t:'L3 · 原生 ADB 兜底（无控件树 / 仅英文）',col:'#ffd98a'};
+    if(c.sl) return {t:'星链在线 · 未开无障碍服务',col:'#ffd98a'};
+    return {t:'离线（未连接）',col:'#ff7b7b'};
+  };
+  const sys=((S.adapters||{}).system||{}).note||{}, br=sys.bridge||{}, ts=sys.port||8787;
+  const mcpBox=$('#ctlmcpbody'), mcpSt=$('#ctlmcpst');
+  if(mcpBox){
+    const wd=devs.map(d=>{ const a=d.adb||{}; return `<span class="wdbadge" style="${a.state==='connected'?'border-color:#8fd3ff;color:#8fd3ff':'opacity:.55'}">${esc(d.name)}：${a.state==='connected'?(a.via==='usb'?'有线':a.via==='tailscale'?'Tailscale':'局域网'):'离线'}</span>`; }).join('');
+    const tools=['devices','device_state','screen_read','tap','type_text','press_key','swipe','open_app','screenshot','background_screen','adb_shell','notifications','study_stats','list_actions','hub_action'];
+    if(mcpSt) mcpSt.textContent=br.alive?`Bridge 运行中${br.age!=null?' · '+br.age+'s 前心跳':''}`:'HTTP MCP 就绪';
+    mcpBox.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px">
+      <span class="wdbadge" style="border-color:var(--acc);color:var(--acc)">Streamable HTTP: http://127.0.0.1:${ts}/mcp</span>
+      <span class="wdbadge" style="${br.alive?'border-color:#7ef0c0;color:#7ef0c0':'opacity:.6'}">${br.alive?'✓ 桥接在线':'○ 桥接未运行'}</span>
+      ${br.alive?`<button class="btn" onclick="act('system','bridgeStop')">停止桥接</button>`:`<button class="btn" onclick="act('system','bridgeStart')">启动桥接</button>`}
+      <button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('http://127.0.0.1:${ts}/mcp').then(()=>toast('已复制 MCP 地址'))">复制 MCP 地址</button>
+    </div>
+    <div style="margin-bottom:8px"><span class="muted" style="font-size:11.5px;margin-right:6px">无线 ADB 状态：</span>${wd||'<span class="muted" style="font-size:11.5px">暂无安卓设备</span>'}</div>
+    <div class="muted" style="font-size:11.5px;margin-bottom:4px">已暴露 MCP 工具（${tools.length} 个，参数统一使用 target）：</div>
+    <div style="display:flex;flex-wrap:wrap;gap:5px">${tools.map(t=>`<code style="font-size:11px;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)">${t}</code>`).join('')}</div>`;
+  }
+  const key=JSON.stringify(devs.map(d=>[d.id,d.ctl.sl,d.ctl.usb,d.ctl.wifi,d.ctl.adb,d.ctl.svc,d.ctl.via,d.ctl.pkg,(d.adb||{}).state]));
   if(box.dataset.k===key) return; box.dataset.k=key;
-  box.innerHTML=devs.length?devs.map(d=>{ const c=d.ctl, id=esc(d.id), can=c.sl||c.adb;
-    return `<div class="wdd"><div class="w1"><b>${esc(d.name)}</b>${chip(c.sl,'星链')}${chip(c.usb,'有线 ADB')}${chip(c.wifi,'无线 ADB')}${chip(c.svc,'控制服务')}</div>
-      <div class="w2">${can?('现在走 '+({starlink:'星链','adb-usb':'有线 ADB',adb:'无线 ADB','adb-raw':'adb 命令'}[c.via]||'—')+(c.pkg?' · 前台 '+esc(c.pkg):'')+(c.size?' · '+c.size:'')):'星链、有线 ADB 和无线 ADB 都没连上'}${c.err?' · <span style="color:#ff7b7b">'+esc(c.err)+'</span>':''}</div>
-      <div class="w3">${can?`<button class="btn pri" onclick="ctlRead('${id}')">读屏幕</button><button class="btn" onclick="ctlDo('${id}','key',{key:'back'})">返回</button><button class="btn" onclick="ctlDo('${id}','key',{key:'home'})">主屏</button><button class="btn" onclick="ctlDo('${id}','key',{key:'recents'})">多任务</button><button class="btn" onclick="ctlShot('${id}')">截屏</button><button class="btn" onclick="bgOpen('${id}')">后台屏</button>`:''}${c.adb&&c.svc===false?`<button class="btn" onclick="act('ctl','enable',null,{device:'${id}'})">一键开启控制服务</button>`:''}</div></div>`; }).join(''):'<div class="muted">没有能控制的设备</div>';
+  box.innerHTML=devs.length?devs.map(d=>{ const c=d.ctl, id=esc(d.id), can=c.sl||c.adb, lv=lvlInfo(c), a=d.adb||{};
+    return `<div class="wdd"><div class="w1"><b>${esc(d.name)}</b>${chip(c.sl,'星链')}${chip(c.usb,'有线 ADB')}${chip(c.wifi,'无线 ADB')}${chip(c.svc,'无障碍服务')}<span class="wdbadge" style="border-color:${lv.col};color:${lv.col};margin-left:auto">${lv.t}</span></div>
+      <div class="w2">${can?('当前通道 '+({starlink:'星链','adb-usb':'有线 ADB',adb:'无线 ADB','adb-raw':'原生 ADB 兜底'}[c.via]||'—')+(c.pkg?' · 前台 '+esc(c.pkg):'')+(c.size?' · '+c.size:'')):'星链、有线 ADB 和无线 ADB 都没连上'}${c.err?' · <span style="color:#ff7b7b">'+esc(c.err)+'</span>':''}</div>
+      <div class="w3">${can?`<button class="btn pri" onclick="ctlRead('${id}')">读屏幕</button><button class="btn" onclick="ctlDo('${id}','key',{key:'back'})">返回</button><button class="btn" onclick="ctlDo('${id}','key',{key:'home'})">主屏</button><button class="btn" onclick="ctlDo('${id}','key',{key:'recents'})">多任务</button><button class="btn" onclick="ctlShot('${id}')">截屏</button><button class="btn" onclick="bgOpen('${id}')">后台屏</button>`:''}${c.adb?`<button class="btn" onclick="act('ctl','enable',null,{device:'${id}'})">${c.svc?'重拉无障碍':'一键开启控制服务'}</button>`:`<button class="btn" onclick="act('adb','connect','${id}')">连 ADB</button>`}<button class="btn" onclick="dtOpen('${id}')">权限与详情</button></div></div>`; }).join(''):'<div class="muted">没有能控制的设备</div>';
 }
 async function ctlCall(dev,action,args){ const r=await fetch('/api/action',{method:'POST',headers:{'X-Starry':'1','Content-Type':'application/json'},body:JSON.stringify({adapter:'ctl',action,args:Object.assign({device:dev},args||{})})}).then(r=>r.json()).catch(e=>({ok:false,error:e.message})); if(!r.ok) toast(r.error,true); return r.ok?r.result:null; }
 async function ctlDo(dev,action,args){ const r=await ctlCall(dev,action,args); if(r){ toast(String(r.result)); if(ctlDev===dev&&$('#ctlview').style.display!=='none') setTimeout(()=>ctlRead(dev),700); } }
@@ -1262,7 +1361,19 @@ function handleNotifyOpen(url){
   if(!url) return;
   try{
     const u=new URL(url,location.origin), p=u.pathname, h=u.hash.slice(1);
-    const goTab=t=>{ const b=$(`nav button[data-tab="${t}"]`); if(b) b.click(); const m=$('main'); if(m) m.scrollTop=0; window.scrollTo(0,0); };
+    let wadbPrev='overview';
+    const goTab=t=>{
+      const b=$(`nav button[data-tab="${t}"]`);
+      if(b){ b.click(); }
+      else if($('#'+t)){
+        const cur=$$('section').find(s=>s.classList.contains('on'));
+        if(cur&&cur.id!==t) wadbPrev=cur.id;
+        $$('nav button').forEach(x=>x.classList.remove('on'));
+        $$('section').forEach(s=>s.classList.toggle('on',s.id===t));
+        $('#pagetitle').textContent=t==='wadb'?'无线 ADB':t;
+      }
+      const m=$('main'); if(m) m.scrollTop=0; window.scrollTo(0,0);
+    };
     if(p==='/study.html'||p==='/study'){
       if(h==='away'){
         goTab('study');
@@ -1336,8 +1447,14 @@ function drawWadb(){
     const tunCall=d.tunnel?`act('adb','wadbSet',null,{device:'${id}',tunnel:false})`:`act('adb','wadbSet',null,{device:'${id}',tunnel:true,tsName:(document.getElementById('wdts_${id}')||{}).value||undefined})`;
     return `<div class="wdd"><div class="w1"><span class="dot" style="background:${d.connected?'var(--ok)':'rgba(255,255,255,.2)'}"></span><b>${esc(d.name)}</b>${st}${usbTag}${wifiTag}</div>
       <div class="w2">${info}</div>
-      <div class="w3">${sw(d.auto,'自动重连',`act('adb','wadbSet',null,{device:'${id}',auto:${!d.auto}})`)}${sw(d.tunnel,'内网穿透',tunCall)}${tsSel}
-        <span style="flex:1"></span>${d.usb&&!d.wifi?`<button class="btn pri" onclick="act('adb','enableWifi','${id}')">开无线 ADB</button>`:''}${d.connected?`<button class="btn" onclick="act('adb','mirror','${id}')">投屏</button>${d.wifi?`<button class="btn" onclick="act('adb','disconnect','${id}')">断无线</button>`:''}`:`<button class="btn" onclick="act('adb','connect','${id}')">连接</button>${d.ip?`<button class="btn" onclick="act('adb','wadbScan',null,{device:'${id}'})">扫端口</button>`:''}`}</div></div>`;
+      <div class="w3"><span style="flex:1"></span>${d.usb&&!d.wifi?`<button class="btn pri" onclick="act('adb','enableWifi','${id}')">有线开无线</button>`:''}${d.connected?`<button class="btn" onclick="act('adb','mirror','${id}')">投屏</button>${d.wifi?`<button class="btn" onclick="act('adb','disconnect','${id}')">断无线</button>`:''}`:`<button class="btn pri" onclick="act('adb','connect','${id}')">手动连接</button>${d.ip?`<button class="btn" onclick="act('adb','wadbScan',null,{device:'${id}'})">扫端口</button>`:''}`}</div></div>`;
+  }).join(''):'<div class="muted">config.json 里还没有带 adb 的设备</div>';
+  if($('#wdauto')) $('#wdauto').innerHTML=n.devices.length?n.devices.map(d=>{
+    const id=esc(d.id).replace(/'/g,'');
+    const tsSel=!d.tsName?`<select class="inp" id="wdts_${id}" style="padding:3px 6px"><option value="">选它在 Tailscale 里的名字…</option>${(n.tsPeers||[]).map(p=>`<option value="${esc(p.name)}">${esc(p.name)}${p.ip?' · '+p.ip):''}${p.os?' · '+p.os:''}</option>`).join('')}</select>`:'';
+    const tunCall=d.tunnel?`act('adb','wadbSet',null,{device:'${id}',tunnel:false})`:`act('adb','wadbSet',null,{device:'${id}',tunnel:true,tsName:(document.getElementById('wdts_${id}')||{}).value||undefined})`;
+    return `<div class="wdd"><div class="w1"><span class="dot" style="background:${d.connected?'var(--ok)':'rgba(255,255,255,.2)'}"></span><b>${esc(d.name)}</b><span class="wdbadge">${d.connected?'ADB 已连接':'ADB 离线'}</span></div>
+      <div class="w3">${sw(d.auto,'自动重连',`act('adb','wadbSet',null,{device:'${id}',auto:${!d.auto}})`)}${sw(d.tunnel,'内网穿透',tunCall)}${tsSel}<span style="flex:1"></span>${d.usb?`<button class="btn" onclick="act('adb','enableWifi','${id}')">开启 5555 端口</button>`:''}<button class="btn" ${d.connected?'':'disabled title="需要先连上一次 ADB（有线或无线）"'} onclick="act('adb','enableNonRootKeeper',null,{device:'${id}'})">免 Root 保活 / 拉起 Shizuku</button><button class="btn pri" ${d.connected?'':'disabled title="需要先连上 ADB（有线或无线）"'} onclick="act('adb','installKeeper',null,{device:'${id}'})">部署 Root 开机守护</button></div></div>`;
   }).join(''):'<div class="muted">config.json 里还没有带 adb 的设备</div>';
   $('#wdfreshcard').style.display=n.fresh.length?'':'none';
   $('#wdfresh').innerHTML=n.fresh.map(f=>`<div class="wdd"><div class="w1"><b>${esc(f.serial)}</b><span class="wdbadge">${f.usb?('有线 USB'+(f.model?' · '+esc(f.model):'')):(esc(f.ip)+':'+f.port)}</span></div><div class="w2">${f.usb?'已通过 USB 数据线连上，但还不在群星里':'开着无线调试，但还不在群星里'}</div>

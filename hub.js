@@ -382,7 +382,7 @@ const handler = async (req, res) => {
     let body = '';
     req.on('data', c => { body += c; if (body.length > 1e5) req.destroy(); });
     req.on('end', async () => {
-      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}))); }
+      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}, req))); }
       catch (e) { json(res, 400, { ok: false, error: e.message }); }
     });
     return;
@@ -404,7 +404,7 @@ const handler = async (req, res) => {
     let body = '';
     req.on('data', c => { body += c; if (body.length > 1e5) req.destroy(); });
     req.on('end', async () => {
-      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}))); }
+      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}, req))); }
       catch (e) { json(res, 400, { ok: false, error: e.message }); }
     });
     return;
@@ -428,7 +428,7 @@ const handler = async (req, res) => {
     let body = '';
     req.on('data', c => { body += c; if (body.length > 4e6) req.destroy(); });
     req.on('end', async () => {
-      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}))); }
+      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}, req))); }
       catch (e) { json(res, 400, { ok: false, error: e.message }); }
     });
     return;
@@ -456,7 +456,7 @@ const handler = async (req, res) => {
     let body = '';
     req.on('data', c => { body += c; if (body.length > 2e6) req.destroy(); });
     req.on('end', async () => {
-      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}))); }
+      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}, req))); }
       catch (e) { json(res, 400, { ok: false, error: e.message }); }
     });
     return;

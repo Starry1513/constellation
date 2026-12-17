@@ -27,6 +27,13 @@ class ClipAdapter extends Adapter {
     else if (MAC) this.watchMac();
   }
   saveCfg() { try { if (this.file) fs.writeFileSync(this.file, JSON.stringify({ notify: this.notify })); } catch (e) {} }
+  pcToast(title, body) {
+    if (WIN && this.hub && this.hub.root) {
+      try { fs.writeFileSync(path.join(this.hub.root, 'data', 'toast.cmd'), JSON.stringify({ title, body }), 'utf8'); } catch (e) {}
+    }
+    const sl = this.hub && this.hub.adapter('starlink');
+    if (sl && sl.toast) sl.toast(title, body);
+  }
 
   // 常驻一个 PowerShell，每 0.7 秒看一眼 Windows 剪贴板，变了就输出一行（base64，避开中文编码问题）
   watchPc() {
@@ -73,11 +80,12 @@ class ClipAdapter extends Adapter {
     if (from !== 'pc') {
       this.setPc(text).catch(() => {});
       if (this.notify && this.hub) {
-        const sl = this.hub.adapter('starlink');
         const dev = this.hub.device && this.hub.device(from);
         const label = (dev && dev.name) || (from === 'hub' ? '群星历史' : from);
-        if (sl && sl.toast) sl.toast('剪贴板 ← ' + label, text.slice(0, 120));
+        this.pcToast('剪贴板 ← ' + label, text.slice(0, 120));
       }
+    } else if (this.notify && this.hub) {
+      this.pcToast('剪贴板已同步', text.slice(0, 120));
     }
     for (const [id, a] of this.agents) if (id !== from) this.send(id, 'clip ' + Buffer.from(text, 'utf8').toString('base64'));
     setTimeout(() => this.hub.poll().catch(() => {}), 200);

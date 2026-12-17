@@ -13,10 +13,18 @@ class KdeAdapter extends Adapter {
     if (!exists(this.exe)) this.exe = await locate();
   }
 
-  // 用配置里的 kde 名字片段（如 ["一加平板","OnePlus"]）认出是哪台设备
-  match(name) {
-    const n = String(name).toLowerCase();
-    return this.hub.devices.find(d => [].concat(d.kde || []).some(k => n.includes(String(k).toLowerCase())));
+  // 用配置里的 kde 名字片段、设备名或当前 IP 认出是哪台设备，避免重复建卡片
+  match(name, ip) {
+    const n = String(name || '').toLowerCase();
+    const clean = n.replace(/^群星[·\s]*/, '').trim();
+    const base = this.hub.devices.filter(d => !d.discovered);
+    return base.find(d => [].concat(d.kde || []).some(k => n.includes(String(k).toLowerCase())))
+      || base.find(d => {
+        const dn = String(d.name || '').toLowerCase().trim();
+        return clean && dn && (dn === clean || dn.includes(clean) || clean.includes(dn));
+      })
+      || (ip ? base.find(d => [this.hub.get(d.id, 'reach', 'host'), this.hub.get(d.id, 'tailscale', 'ip')].includes(ip)) : null)
+      || this.hub.devices.find(d => [].concat(d.kde || []).some(k => n.includes(String(k).toLowerCase())));
   }
 
   async probe() {
@@ -36,8 +44,9 @@ class KdeAdapter extends Adapter {
       if (!m) continue;
       n++;
       const [, name, id, ip, link, flags] = m;
-      let d = this.match(name);
+      let d = this.match(name, ip);
       if (!d) d = this.hub.discover('kde:' + id, { name, type: 'phone', kde: [name] });
+      if (d.self) continue;
       const paired = /paired|配对|配對/i.test(flags) && !/unpaired|not paired|未配对|未配對/i.test(flags);
       const reachable = avail.has(id) || (/reachable|可访问|可達|可达|可连|在线/i.test(flags) && !/unreachable|not reachable|不可/i.test(flags));
       this.ids[d.id] = id;

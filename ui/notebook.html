@@ -106,6 +106,13 @@ video{width:100%;max-height:58vh;border-radius:12px;background:#000;margin-top:1
 .lb{font-size:12px;border-radius:20px;padding:1px 9px;border:1px solid var(--line);background:var(--card2);cursor:pointer;user-select:none;white-space:nowrap}
 .lb.on{color:#111;font-weight:500}.lb.sug{border-style:dashed}
 .lb.ls.on{background:var(--b);border-color:var(--b)}
+.card-tags{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;flex:none;align-self:flex-start}
+.loc-tag{font-size:11px;line-height:1.4;border-radius:999px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap;flex:none;align-self:flex-start}
+.loc-tag.yes{color:var(--g);border-color:color-mix(in srgb,var(--g) 45%,transparent);background:color-mix(in srgb,var(--g) 12%,transparent)}
+.loc-tag.no{color:var(--mu);border-color:var(--line);background:rgba(255,255,255,.04)}
+.loc-tag.ing{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,transparent);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.dev-tag{font-size:11px;line-height:1.4;border-radius:999px;padding:1px 8px;border:1px solid color-mix(in srgb,var(--b) 40%,transparent);color:var(--b);background:color-mix(in srgb,var(--b) 10%,transparent);white-space:nowrap;flex:none;align-self:flex-start}
+.dev-tag.edit{cursor:pointer}.dev-tag.edit:hover{border-color:var(--b);background:color-mix(in srgb,var(--b) 20%,transparent)}
 .dot{width:10px;height:10px;border-radius:50%;flex:none;margin:0 8px 0 8px}
 .tagrow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .tagrow .k{font-size:12px;color:var(--mu);width:34px}
@@ -146,7 +153,19 @@ const fmtT = t => { t = Math.max(0, Math.round(+t || 0)); return Math.floor(t / 
 const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? '刚刚' : s < 3600 ? Math.floor(s / 60) + ' 分钟前' : s < 86400 ? Math.floor(s / 3600) + ' 小时前' : new Date(t).toLocaleDateString('zh-CN'); };
 async function copy(text) { try { await navigator.clipboard.writeText(text); toast('已复制，贴给 Claude 就行'); } catch (e) { const a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); toast('已复制'); } }
 
-let S = { platform: '', author: '', label: '', list: '', inbox: false }, D = null, timer;
+let S = { platform: '', author: '', label: '', list: '', device: '', inbox: false }, D = null, timer;
+function clientDevice() {
+  const ua = navigator.userAgent || '';
+  if (/PMA110/i.test(ua)) return 'X9';
+  if (/OPD2413|Pad/i.test(ua)) return '平板';
+  if (/RMX8899/i.test(ua)) return 'Neo8';
+  if (/RMX3888/i.test(ua)) return 'GT5 Pro';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'Mac';
+  if (/iPad/i.test(ua)) return 'iPad';
+  if (/iPhone/i.test(ua)) return 'iPhone';
+  if (/Android/i.test(ua)) return 'web-手机';
+  return 'pc';
+}
 function icon(k, size) {
   const p = (D && D.platforms[k]) || { mark: '?', color: '#555' };
   const st = size ? `width:${size}px;height:${size}px` : '';
@@ -154,7 +173,7 @@ function icon(k, size) {
 }
 async function load() {
   const q = new URLSearchParams(); if (S.platform) q.set('platform', S.platform); if (S.author) q.set('author', S.author);
-  if (S.label) q.set('label', S.label); if (S.list) q.set('list', S.list); if (S.inbox) q.set('inbox', '1');
+  if (S.label) q.set('label', S.label); if (S.list) q.set('list', S.list); if (S.device) q.set('device', S.device); if (S.inbox) q.set('inbox', '1');
   const qs = document.getElementById('q').value.trim(); if (qs) q.set('q', qs);
   D = await api('/api/notebook?' + q);
   side(); if (S.view === 'scenes') showScenes(); else if (S.view === 'review') showReview(); else list();
@@ -163,15 +182,18 @@ async function load() {
 }
 function side() {
   const g = D.groups.sort((a, b) => b.n - a.n);
-  const none = !S.platform && !S.label && !S.list && !S.inbox && !S.view;
+  const none = !S.platform && !S.label && !S.list && !S.device && !S.inbox && !S.view;
   let h = `<div class="grp ${none ? 'on' : ''}" onclick="pick('','')"><span class="ic" style="background:#3a4270">✦</span>全部<span class="n">${g.reduce((a, b) => a + b.n, 0)}</span></div>`;
   h += `<div class="grp ${S.inbox ? 'on' : ''}" onclick="pickF({inbox:true})"><span class="ic" style="background:#5a3b6b">待</span>待整理（没选类型）<span class="n">${D.inbox || ''}</span></div>`;
   h += `<div class="grp ${S.view === 'review' ? 'on' : ''}" onclick="showReview()"><span class="ic" style="background:#2f6b54">复</span>今日复习<span class="n">${D.reviewDue || ''}</span></div>`;
   h += `<div class="sec">按类型</div>` + (D.labels || []).map(l => `<div class="grp ${S.label === l.id ? 'on' : ''}" onclick="pickF({label:'${l.id}'})"><span class="dot" style="background:${l.color}"></span>${esc(l.name)}<span class="n">${l.n || ''}</span></div>`).join('');
   h += `<div class="sec" style="display:flex">清单<span class="sp"></span><span style="cursor:pointer;color:var(--acc)" onclick="newList()">＋ 新建</span></div>` + ((D.lists || []).map(l => `<div class="grp ${S.list === l.id ? 'on' : ''}" onclick="pickF({list:'${l.id}'})" oncontextmenu="listMenu('${l.id}');return false"><span class="ic" style="background:#2a4a6b">☰</span>${esc(l.name)}<span class="n">${l.n || ''}</span></div>`).join('') || '<div class="small" style="padding:2px 10px">还没有清单</div>');
+  if ((D.devices || []).length) {
+    h += `<div class="sec">按来源设备</div>` + D.devices.map(d => `<div class="grp ${S.device === d.name ? 'on' : ''}" onclick="pickF({device:${esc(JSON.stringify(d.name))}})"><span class="ic" style="background:#274463">${devIcon(d.name)}</span>${esc(d.name)}<span class="n">${d.n}</span></div>`).join('');
+  }
   h += `<div class="sec">按平台 · 博主</div>`;
   for (const x of g) {
-    h += `<div class="grp ${S.platform === x.key && !S.author && !S.label && !S.list ? 'on' : ''}" onclick="pick('${x.key}','')">${icon(x.key)}${esc(x.name)}<span class="n">${x.n}</span></div>`;
+    h += `<div class="grp ${S.platform === x.key && !S.author && !S.label && !S.list && !S.device ? 'on' : ''}" onclick="pick('${x.key}','')">${icon(x.key)}${esc(x.name)}<span class="n">${x.n}</span></div>`;
     if (S.platform === x.key) for (const [a, n] of Object.entries(x.authors).sort((a, b) => b[1] - a[1])) h += `<div class="au ${S.author === a ? 'on' : ''}" onclick="pick('${x.key}',${esc(JSON.stringify(a))})">${esc(a)}<span class="n">${n}</span></div>`;
   }
   h += `<div class="sec">其他记录</div>`;
@@ -191,8 +213,8 @@ async function showScenes() {
   document.getElementById('empty').style.display = xs.length ? 'none' : 'block';
   document.getElementById('list').innerHTML = Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([k, v]) => `<div style="grid-column:1/-1;color:var(--mu);margin-top:6px">${esc(k)}（${v.length}）</div>` + v.map(x => scHtml(x, true)).join('')).join('');
 }
-function pick(p, a) { S.view = ''; S.platform = p; S.author = a; S.label = ''; S.list = ''; S.inbox = false; document.querySelector('aside').classList.remove('show'); load(); }
-function pickF(o) { S.view = ''; S.platform = ''; S.author = ''; S.label = o.label || ''; S.list = o.list || ''; S.inbox = !!o.inbox; document.querySelector('aside').classList.remove('show'); load(); }
+function pick(p, a) { S.view = ''; S.platform = p; S.author = a; S.label = ''; S.list = ''; S.device = ''; S.inbox = false; document.querySelector('aside').classList.remove('show'); load(); }
+function pickF(o) { S.view = ''; S.platform = ''; S.author = ''; S.label = o.label || ''; S.list = o.list || ''; S.device = o.device || ''; S.inbox = !!o.inbox; document.querySelector('aside').classList.remove('show'); load(); }
 async function newList(fromDet) {
   const name = prompt('新清单的名字（比如：面试、职场对话、拒绝别人）'); if (!name || !name.trim()) return null;
   const j = await api('/api/notebook/lists', { op: 'add', name: name.trim() }); D.lists = j.lists.map(l => Object.assign({ n: 0 }, (D.lists || []).find(x => x.id === l.id), l));
@@ -207,14 +229,35 @@ async function listMenu(id) {
 const labelOf = k => (D.labels || []).find(x => x.id === k) || { name: k, color: '#888' };
 const listOf = k => (D.lists || []).find(x => x.id === k) || { name: k };
 const ST = { new: '排队中', fetching: '取字幕中', ok: '', nosub: '', err: '' };
+function localBadge(it) {
+  if (!it || (!it.isLocal && !it.hasVideo && !it.url && !it.media && !it.videoStatus && it.platform !== 'local')) return '';
+  if (it.isLocal || it.hasVideo) return '<span class="loc-tag yes" title="视频文件已保存在电脑本地">本地</span>';
+  if (it.videoStatus === 'fetching') return '<span class="loc-tag ing" title="视频正在下载到电脑本地">下载中</span>';
+  return '<span class="loc-tag no" title="未下载到本地，仅在线链接">非本地</span>';
+}
+function devIcon(name) {
+  const s = String(name || '');
+  if (/电脑|pc|mac|win/i.test(s)) return '💻';
+  if (/平板|pad/i.test(s)) return '📲';
+  return '📱';
+}
+function deviceBadge(it, editable) {
+  const d = (it && (it.deviceLabel || it.device)) || '电脑';
+  return `<span class="dev-tag${editable ? ' edit' : ''}" ${editable ? 'onclick="editDev()" title="点击修改来源设备"' : `title="来源设备：${esc(d)}"`}>${devIcon(d)} ${esc(d)}</span>`;
+}
+function editDev() {
+  if (!CUR) return;
+  const v = prompt('来源设备（如：电脑 / X9 / 平板 / Mac / Neo8）', CUR.deviceLabel || CUR.device || '电脑');
+  if (v && v.trim()) keepVid(() => upd({ device: v.trim() }));
+}
 function list() {
   const L = D.items;
   document.getElementById('empty').style.display = L.length ? 'none' : 'block';
   document.getElementById('list').innerHTML = L.map(it => `<div class="card" onclick="open1('${it.id}')">
     ${it.hasThumb ? `<div class="cov"><img loading="lazy" src="/api/notebook/thumb/${it.id}?v=${it.thumbAt || 0}${K ? '&k=' + encodeURIComponent(K) : ''}" onerror="this.parentNode.remove()">${it.duration ? `<span class="dur">${fmtT(it.duration)}</span>` : ''}${it.hasVideo ? '<span class="play">▶</span>' : ''}</div>` : ''}
     <div class="body">
-    <div class="ch">${icon(it.platform, 34)}<div style="min-width:0"><div class="t">${esc(it.title || it.url || '（无标题）')}</div>
-    <div class="meta">${esc(it.author || '未知作者')} · ${ago(it.at)} · ${esc(it.device)}</div></div></div>
+    <div class="ch">${icon(it.platform, 34)}<div style="min-width:0;flex:1"><div class="t">${esc(it.title || it.url || '（无标题）')}</div>
+    <div class="meta">${esc(it.author || '未知作者')} · ${ago(it.at)}</div></div><div class="card-tags">${deviceBadge(it, false)}${localBadge(it)}</div></div>
     ${(it.labels || []).length || (it.lists || []).length ? `<div class="chips">${(it.labels || []).map(k => `<span class="lb on" style="background:${labelOf(k).color};border-color:${labelOf(k).color}">${esc(labelOf(k).name)}</span>`).join('')}${(it.lists || []).map(k => `<span class="lb">☰ ${esc(listOf(k).name)}</span>`).join('')}</div>` : (it.suggested || []).length ? `<div class="chips small">AI 建议：${it.suggested.map(k => esc(labelOf(k).name)).join('、')}</div>` : ''}
     ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
     ${it.ai && it.ai.summary ? `<div class="aisum">AI：${esc(it.ai.summary)}</div>` : ''}
@@ -247,8 +290,8 @@ function det() {
   document.getElementById('pane').innerHTML = `
   <div class="row"><button onclick="document.getElementById('det').classList.remove('show');load()">← 返回</button><div class="sp"></div>
     <button onclick="refetch()">重新取字幕</button><button onclick="del1()">删除</button></div>
-  <div class="row" style="margin-top:10px">${icon(it.platform, 40)}<div style="flex:1;min-width:0"><h2>${esc(it.title || '（无标题）')}</h2>
-  <div class="meta">${esc(P.name || '')} · <span contenteditable onblur="upd({author:this.textContent})">${esc(it.author || '未知作者')}</span> · ${new Date(it.at).toLocaleString('zh-CN', { hour12: false })} · ${esc(it.device)}
+  <div class="row" style="margin-top:10px">${icon(it.platform, 40)}<div style="flex:1;min-width:0"><div class="row" style="gap:6px"><h2 style="margin:0">${esc(it.title || '（无标题）')}</h2>${deviceBadge(it, true)}${localBadge(it)}</div>
+  <div class="meta">${esc(P.name || '')} · <span contenteditable onblur="upd({author:this.textContent})">${esc(it.author || '未知作者')}</span> · ${new Date(it.at).toLocaleString('zh-CN', { hour12: false })}
   ${it.url ? ` · <a href="${esc(it.url)}" target="_blank" style="color:var(--b)">打开原视频</a>` : ''}</div></div></div>
   <div class="st ${it.status}" style="margin-top:6px">${esc(it.statusMsg)}</div>
   ${it.progress != null ? `<div class="bar"><i style="width:${it.progress}%"></i></div>` : ''}
@@ -471,7 +514,7 @@ async function doAdd() {
   const text = document.getElementById('aText').value.trim(), note = document.getElementById('aNote').value.trim(), platform = document.getElementById('aPf').value;
   if (!text && !note) return;
   const labels = [...document.querySelectorAll('#mbox .lb.on[data-l]')].map(x => x.dataset.l), lists = [...document.querySelectorAll('#mbox .lb.on[data-s]')].map(x => x.dataset.s);
-  await api('/api/notebook/add', { text, note, labels, lists, platform: platform || undefined, device: /Android/.test(navigator.userAgent) ? 'web-手机' : 'pc', source: 'panel' });
+  await api('/api/notebook/add', { text, note, labels, lists, platform: platform || undefined, device: clientDevice(), source: 'panel' });
   closeM(); toast('已收进笔记本'); load();
 }
 // ---------- 转写视频：拖进来 / 选文件 / 监视文件夹；选显卡、模型 ----------
@@ -522,7 +565,7 @@ function upFiles(files) {
   const next = () => {
     const f = files[i++]; if (!f) { toast('上传完了，开始转写'); load(); if (document.getElementById('dropBox')) openAsr(); return; }
     const x = new XMLHttpRequest();
-    x.open('POST', '/api/notebook/upload?name=' + encodeURIComponent(f.name) + (K ? '&k=' + encodeURIComponent(K) : ''));
+    x.open('POST', '/api/notebook/upload?name=' + encodeURIComponent(f.name) + '&device=' + encodeURIComponent(clientDevice()) + (K ? '&k=' + encodeURIComponent(K) : ''));
     for (const [k, v] of Object.entries(H)) if (k !== 'Content-Type') x.setRequestHeader(k, v);
     x.setRequestHeader('Content-Type', 'application/octet-stream');
     x.upload.onprogress = e => { if (e.lengthComputable) toast('上传 ' + (files.length > 1 ? i + '/' + files.length + ' ' : '') + Math.round(e.loaded / e.total * 100) + '%：' + f.name); };

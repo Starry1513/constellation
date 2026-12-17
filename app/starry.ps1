@@ -14,6 +14,7 @@ New-Item -ItemType Directory -Force -Path $Data | Out-Null
 $LogFile = Join-Path $Data 'app.log'
 function Log([string]$m) { try { Add-Content -LiteralPath $LogFile -Value ((Get-Date -Format 'MM-dd HH:mm:ss') + ' ' + $m) -Encoding UTF8 } catch { } }
 $PanelCmd = Join-Path $Data 'panel.cmd'
+$ToastCmd = Join-Path $Data 'toast.cmd'
 
 # ---------- 单实例：已经在跑就只叫出面板 ----------
 $mutex = New-Object System.Threading.Mutex($false, 'Local\StarryConstellationApp')
@@ -306,6 +307,11 @@ $timer.add_Tick({
     $c = ''; try { $c = (Get-Content $PanelCmd -Raw).Trim() } catch { }
     Remove-Item $PanelCmd -Force -ErrorAction SilentlyContinue
     if ($c -eq 'show') { if ($script:fallback) { Open-InBrowser } else { Show-Panel } } elseif ($c -eq 'hide') { Hide-Panel }
+  }
+  if (Test-Path $ToastCmd) {
+    $tj = $null; try { $tj = Get-Content $ToastCmd -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+    Remove-Item $ToastCmd -Force -ErrorAction SilentlyContinue
+    if ($tj -and $tj.body) { $tt = if ($tj.title) { [string]$tj.title } else { '群星' }; $tray.ShowBalloonTip(2500, $tt, [string]$tj.body, 'Info') }
   }
   # 设置变了 → 重新摆位置、置顶、背景
   $st = $null; try { $st = (Get-Item $SetFile -ErrorAction Stop).LastWriteTimeUtc.Ticks } catch { }
