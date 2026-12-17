@@ -841,6 +841,15 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
       { key: 'cmd_music', name: '播放 / 暂停音乐', command: 'starry:music' }
     ],
 
+    // 星链配对状态（含一台可交互「接受 / 拒绝」的新发现设备）
+    slPeersExtra: [
+      { id: 'sl-gt5', name: 'realme GT5 Pro', online: true, pair: 'peer', key: '4829', starry: true, v: '0.6.2', address: '192.168.0.42', viaLabel: '局域网直连', canRing: true, battery: { level: 76, charging: false } }
+    ],
+    slPairState: { 'sl-x9': 'paired', 'sl-pad': 'paired', 'sl-mac': 'paired' },
+    adbConn: { x9: true, pad: true },
+    adbAuto: { x9: true, pad: true },
+    adbTunnel: { x9: true, pad: true },
+
     // 星链日志
     slLog: [
       '[12:30:02] starlink TCP :1716 已就绪 (TLSv1.3 双向证书校验)',
@@ -1232,20 +1241,21 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
         me: { name: clientId === 'mac' ? '群星 · MacBook Pro' : '群星 · Windows 主力机', port: 1716 },
         koofr: { msg: '已同步 · 刚刚' },
         devices: [
-          { id: 'sl-x9', hubId: 'x9', name: 'OPPO Find X9 Ultra', online: true, pair: 'paired', starry: true, v: '0.6.2', address: x9Ip, viaLabel: isLan ? '局域网直连' : 'Tailscale', canRing: true, battery: { level: 84, charging: false },
+          { id: 'sl-x9', hubId: 'x9', name: 'OPPO Find X9 Ultra', online: true, pair: DB.slPairState['sl-x9'] || 'paired', starry: true, v: '0.6.2', address: x9Ip, viaLabel: isLan ? '局域网直连' : 'Tailscale', canRing: true, battery: { level: 84, charging: false },
             routes: [
               { via: 'lan', label: '局域网', ok: isLan, active: isLan, detail: '192.168.0.25:1716 (2ms)' },
               { via: 'tailscale', label: 'Tailscale', ok: true, active: !isLan, detail: '100.64.0.25:1716 (26ms)' },
-              { via: 'adb', label: 'ADB 隧道', ok: true, active: false, detail: 'adb forward tcp:1716' }
+              { via: 'adb', label: 'ADB 隧道', ok: DB.adbConn.x9, active: false, detail: 'adb forward tcp:1716' }
             ]
           },
-          { id: 'sl-pad', hubId: 'pad', name: 'OnePlus Pad', online: true, pair: 'paired', starry: true, v: '0.6.2', address: padIp, viaLabel: isLan ? '局域网直连' : 'Tailscale', canRing: true, battery: { level: 91, charging: true },
+          { id: 'sl-pad', hubId: 'pad', name: 'OnePlus Pad', online: true, pair: DB.slPairState['sl-pad'] || 'paired', starry: true, v: '0.6.2', address: padIp, viaLabel: isLan ? '局域网直连' : 'Tailscale', canRing: true, battery: { level: 91, charging: true },
             routes: [
               { via: 'lan', label: '局域网', ok: isLan, active: isLan, detail: '192.168.0.31:1716 (3ms)' },
               { via: 'tailscale', label: 'Tailscale', ok: true, active: !isLan, detail: '100.64.0.31:1716 (28ms)' }
             ]
           },
-          { id: 'sl-mac', hubId: 'mac', name: 'MacBook Pro', online: true, pair: 'paired', starry: true, v: '0.6.2', address: macIp, viaLabel: isLan ? '局域网直连' : 'Tailscale', canRing: false, battery: { level: 92, charging: false } }
+          { id: 'sl-mac', hubId: 'mac', name: 'MacBook Pro', online: true, pair: DB.slPairState['sl-mac'] || 'paired', starry: true, v: '0.6.2', address: macIp, viaLabel: isLan ? '局域网直连' : 'Tailscale', canRing: false, battery: { level: 92, charging: false } },
+          ...DB.slPeersExtra
         ],
         notifs: DB.notifs,
         chat: DB.chat,
@@ -1536,6 +1546,30 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
       if (action === 'setNotifSync') {
         return { ok: true, result: args.on ? '已开启该设备通知镜像' : '已关闭该设备通知镜像' };
       }
+      if (action === 'accept' || action === 'pair') {
+        const ex = DB.slPeersExtra.find(x => x.id === args.id);
+        if (ex) ex.pair = 'paired';
+        else if (args.id) DB.slPairState[args.id] = 'paired';
+        DB.slLog.push(`[${new Date().toTimeString().slice(0,8)}] starlink: 已与 ${args.id || dev} 完成 TLS 证书配对`);
+        broadcastState();
+        return { ok: true, result: '配对成功，剪贴板与星链通道已打通' };
+      }
+      if (action === 'reject' || action === 'unpair') {
+        const ex = DB.slPeersExtra.find(x => x.id === args.id);
+        if (ex) ex.pair = 'none';
+        else if (args.id) DB.slPairState[args.id] = 'none';
+        DB.slLog.push(`[${new Date().toTimeString().slice(0,8)}] starlink: 已取消与 ${args.id || dev} 的配对`);
+        broadcastState();
+        return { ok: true, result: action === 'reject' ? '已拒绝配对请求' : '已取消配对（可随时重新配对）' };
+      }
+      if (action === 'openApp') {
+        hooks.onOpenWindow && hooks.onOpenWindow('kde', clientId);
+        return { ok: true, result: '已拉起 KDE Connect / 群星链接管理视图' };
+      }
+      if (action === 'refresh') {
+        broadcastState();
+        return { ok: true, result: '已刷新互联设备列表' };
+      }
     }
 
     if (adapter === 'localsend') {
@@ -1553,6 +1587,12 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
         hooks.onClipboard && hooks.onClipboard('LocalSend', args.text);
         return { ok: true, result: '已通过 LocalSend 发送文字' };
       }
+      if (action === 'untrust') {
+        const peer = DB.localsend.peers.find(p => p.fp === args.fp);
+        if (peer) peer.trusted = false;
+        broadcastState();
+        return { ok: true, result: '已取消该设备的自动接收信任' };
+      }
       if (action === 'scan') return { ok: true, result: '已扫描局域网 LocalSend 节点（3 台在线）' };
     }
 
@@ -1560,6 +1600,34 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
       if (action === 'mirror') {
         hooks.onMirror && hooks.onMirror(dev, clientId);
         return { ok: true, result: '已在桌面拉起 scrcpy 实时投屏窗口' };
+      }
+      if (action === 'disconnect') {
+        DB.adbConn[dev] = false;
+        DB.wadb.log.push(`[${new Date().toTimeString().slice(0,8)}] adb disconnect ${dev}`);
+        broadcastState();
+        return { ok: true, result: '已断开无线 ADB 连接（星链 L1 仍可免 ADB 直控）' };
+      }
+      if (action === 'connect') {
+        DB.adbConn[dev] = true;
+        DB.wadb.log.push(`[${new Date().toTimeString().slice(0,8)}] adb connect ${dev} → 已连接`);
+        broadcastState();
+        return { ok: true, result: '无线 ADB 重连成功' };
+      }
+      if (action === 'wadbPair') {
+        DB.wadb.log.push(`[${new Date().toTimeString().slice(0,8)}] adb pair ${args.addr || '192.168.0.42:37123'} (${args.code || '******'}) → 配对成功`);
+        broadcastState();
+        return { ok: true, result: '无线调试配对成功！' };
+      }
+      if (action === 'wadbScan') {
+        DB.wadb.log.push(`[${new Date().toTimeString().slice(0,8)}] 扫描局域网无线调试端口完成（2 台设备在线）`);
+        broadcastState();
+        return { ok: true, result: '端口扫描完成：已定位无线调试端口' };
+      }
+      if (action === 'wadbSet') {
+        if (typeof args.auto === 'boolean') DB.adbAuto[dev] = args.auto;
+        if (typeof args.tunnel === 'boolean') DB.adbTunnel[dev] = args.tunnel;
+        broadcastState();
+        return { ok: true, result: '无线 ADB 策略已保存' };
       }
       if (action === 'wadbQr') {
         const code = String(Math.floor(100000 + Math.random()*900000));
@@ -1672,6 +1740,43 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
         broadcastState();
         return { ok: true, result: '已添加科目：' + args.name };
       }
+      if (action === 'editSubject') {
+        const sb = DB.study.subjects.find(x => x.id === args.sid);
+        if (sb) {
+          if (args.hidden) sb.hidden = true;
+          else {
+            if (args.name) sb.name = args.name;
+            if (args.keywords != null) sb.keywords = String(args.keywords).split(',').map(s=>s.trim()).filter(Boolean);
+            if (args.apps != null) sb.apps = String(args.apps).split(',').map(s=>s.trim()).filter(Boolean);
+            if (args.goalH != null) sb.goalH = +args.goalH || 0;
+            if (typeof args.classAuto === 'boolean') sb.classAuto = args.classAuto;
+          }
+          broadcastState();
+        }
+        return { ok: true, result: args.hidden ? '已隐藏该科目' : '科目设置已保存' };
+      }
+      if (action === 'reassign') {
+        const sb = DB.study.subjects.find(x => x.id === args.sid);
+        if (sb && DB.study.running) { DB.study.running.sid = sb.id; DB.study.running.name = sb.name; DB.study.running.color = sb.color; broadcastState(); }
+        return { ok: true, result: sb ? '已改计入「' + sb.name + '」' : '已重新归类' };
+      }
+      if (action === 'setIcs' || action === 'refreshCal' || action === 'classAuto') {
+        broadcastState();
+        return { ok: true, result: action === 'classAuto' ? (args.on ? '已开启上课时间自动算学习' : '已关闭上课自动计学') : '课程表日历已同步刷新' };
+      }
+      if (action === 'judgeSeg' || action === 'setTitle') {
+        const t = DB.study.titles.find(x => x.key === args.key);
+        if (t) { t.verdict = args.verdict; t.by = 'me'; }
+        else if (args.title) DB.study.titles.unshift({ key: 't'+Date.now(), title: args.title, creator: args.creator||'', verdict: args.verdict, by: 'me', reason: '' });
+        return { ok: true, result: '已标记为' + (args.verdict === 'study' ? '学习' : '摸鱼') };
+      }
+      if (action === 'journalSet') {
+        Object.assign(DB.study.journalSet, args);
+        return { ok: true, result: '早计划 / 晚复盘提醒时间已保存' };
+      }
+      if (action === 'watchSet') return { ok: true, result: '视频判定规则已更新' };
+      if (action === 'koofrSync' || action === 'koofrPull') return { ok: true, result: action === 'koofrPull' ? { changed: false } : '学习数据已双向同步至 Koofr 云端' };
+      if (action === 'usageRefresh') return { ok: true, result: '已通过 ADB 刷新 OPPO Find X9 Ultra 与 OnePlus Pad 最近 24h 前台使用记录' };
       if (action === 'awayAnswer' || action === 'awaySkipAll') {
         DB.study.awayAsk = action === 'awaySkipAll' ? [] : DB.study.awayAsk.filter(x => x.id !== args.id);
         broadcastState();
@@ -2070,6 +2175,36 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
     }
     if (path === '/api/notebook/browser') {
       return { ok: true, sites: { xhs: { name: '小红书', login: true }, douyin: { name: '抖音', login: true }, bili: { name: 'B站', login: true } } };
+    }
+    if (path === '/api/notebook/expr') {
+      const it = DB.notebook.items.find(x => x.id === body.id) || DB.notebook.items[0];
+      if (body.remove) it.expressions = it.expressions.filter(e => e.expr !== body.remove);
+      else if (body.review) { const ex = it.expressions.find(e => e.expr === body.expr); if (ex) ex.review = true; }
+      else if (body.expr) it.expressions.push({ expr: body.expr, zh: body.zh||'', sent: body.sent||'', why: '已收录至英语笔记本', review: false });
+      return { ok: true, item: it, review: { phrase: /\s/.test(body.expr||'') } };
+    }
+    if (path === '/api/notebook/delete') {
+      DB.notebook.items = DB.notebook.items.filter(x => x.id !== body.id);
+      return { ok: true };
+    }
+    if (path === '/api/notebook/translate') {
+      const it = DB.notebook.items.find(x => x.id === body.id) || DB.notebook.items[0];
+      return { ok: true, zh: it.transcript.map(s => s.zh || '（已自动生成中文对照）') };
+    }
+    if (path === '/api/notebook/ai') {
+      const it = DB.notebook.items.find(x => x.id === body.id) || DB.notebook.items[0];
+      if (body.expr) {
+        const ex = it.expressions.find(e => e.expr === body.expr);
+        if (ex) ex.fp = `【第一性拆解 · ${body.expr}】\n核心意象：先抓动作/画面本质，再放进日常技术或生活语境里复述一遍，就会立刻内化。`;
+      } else {
+        it.ai = { summary: 'DeepSeek 已提炼核心观点与 3 条地道表达', text: '【AI 总结】这段内容重点介绍了多设备无缝协同的底层思路，推荐重点掌握 under the hood 与 fall back gracefully。' };
+      }
+      return { ok: true, item: it };
+    }
+    if (path === '/api/notebook/video') {
+      const it = DB.notebook.items.find(x => x.id === body.id) || DB.notebook.items[0];
+      it.isLocal = true; it.videoStatus = 'ok';
+      return { ok: true, item: it };
     }
     if (path.startsWith('/api/notebook/')) {
       const it = DB.notebook.items[0];
@@ -2683,10 +2818,18 @@ function onMacKey(el) {
   flashKey(el);
   const ta = $('#macNotes');
   if (act === 'touchid') { toggleMacPanel(); return; }
+  if (act === 'esc') { toggleMacPanel(false); closeMenus(); return; }
   if (act === 'mute') { remoteWinCmd('MacBook Pro 键盘 F10', 'starry:mute'); return; }
   if (act === 'play') { const m = StarryMockHub.DB.music; StarryMockHub.handleRequest('POST','/api/music/'+(m.state==='PLAYING'?'pause':'resume'),{},'mac'); return; }
   if (act === 'next') { StarryMockHub.handleRequest('POST','/api/music/next',{},'mac'); return; }
   if (act === 'prev') { StarryMockHub.handleRequest('POST','/api/music/prev',{},'mac'); return; }
+  if (el.textContent.includes('F11') || el.textContent.includes('F12')) {
+    const m = StarryMockHub.DB.music;
+    const nv = Math.max(0, Math.min(100, m.vol + (el.textContent.includes('F12') ? 6 : -6)));
+    StarryMockHub.handleRequest('POST','/api/music/volume',{v:nv},'mac');
+    pushMacBanner('音量调节', 'CA1000T / macOS', '当前音量：' + nv + '%');
+    return;
+  }
   if (act === 'c' && macCmdHeld) { macCmdHeld=false; $('#macCmdL').classList.remove('pressed'); $('#macCmdR').classList.remove('pressed'); hostCopy('MacBook Pro 键盘 ⌘C', ta.value); return; }
   if (act === 'v' && macCmdHeld) { macCmdHeld=false; $('#macCmdL').classList.remove('pressed'); $('#macCmdR').classList.remove('pressed'); hostPaste('macNotes','MacBook Pro'); return; }
   showInnerWin('macNoteWin');
@@ -3276,8 +3419,44 @@ window.HostHooks = {
   },
   onOpenWindow(target, cid) {
     if (target === 'music') { if (cid === 'mac') openMacBrowser('/music'); else openWinMusic(); }
-    else if (target === 'marks') openWinBrowser();
-    else triggerWinOsd('📂 已在桌面打开：' + target);
+    else if (target === 'marks') {
+      const f = cid === 'mac' ? $('#macAppFrame') : $('#winAppFrame');
+      f.contentWindow.postMessage({ type: 'goTab', tab: 'english' }, '*');
+      logEvent('已打开英语标记收件箱');
+    } else if (target === 'usage') {
+      const f = cid === 'mac' ? $('#macAppFrame') : $('#winAppFrame');
+      f.contentWindow.postMessage({ type: 'goTab', tab: 'stats' }, '*');
+      logEvent('已打开跨设备使用统计看板');
+    } else if (target === 'hubLog') {
+      $('#winTermTitle').textContent = 'hub.log — 群星中台实时日志';
+      $('#winTermOut').textContent = '[12:30:01] [hub] Starry Hub v0.62 listening on http://127.0.0.1:8787\n[12:30:02] [starlink] TLS :1716 online · 3 peers paired\n[12:30:04] [ctl] OPPO Find X9 Ultra L1 starlink ready\n[12:30:05] [mcp] 15 tools mounted on /mcp (Streamable HTTP)';
+      showInnerWin('winTermWin');
+    } else if (target === 'config') {
+      $('#winNotepad').value = '{\n  "http": { "port": 8787 },\n  "devices": ["pc", "mac", "x9", "pad"],\n  "starlink": { "port": 1716, "ctl": true },\n  "note": "敏感密钥已脱敏，演示模式使用安全模拟数据"\n}';
+      showInnerWin('winNoteWin');
+    } else {
+      const labels = { folder:'已打开项目工作区 D:\\android', tailscale:'Tailscale 管理后台：4 台设备在线 (starry-constellation.ts.net)', glass:'已唤起随手磨砂面板', oconnect:'已拉起 O+Connect 多开互联', kde:'KDE Connect / 群星链接守护进程运行正常', findhub:'谷歌查找设备：OPPO Find X9 Ultra / OnePlus Pad 定位正常', findmy:'iCloud 查找：MacBook Pro 在线' };
+      triggerWinOsd(labels[target] || ('已打开：' + target));
+      logEvent(labels[target] || ('已打开：' + target));
+    }
+  },
+  onOpenSub(cid, tab) {
+    const f = cid === 'mac' ? $('#macAppFrame') : $('#winAppFrame');
+    if (f && f.contentWindow) f.contentWindow.postMessage({ type: 'goTab', tab }, '*');
+  },
+  onOpenPage(cid, url) {
+    if (/keys/.test(url)) {
+      triggerWinOsd('API 密钥管理：DeepSeek / Whisper 本地加速已配置（演示模式已脱敏）');
+      logEvent('🔑 API 设置：DeepSeek 与本地 Whisper 均已就绪（演示模式已脱敏）');
+    } else if (/youtube\.user\.js/.test(url)) {
+      triggerWinOsd('YouTube 嵌入式工作台油猴脚本 (starry-youtube.user.js) 已就绪');
+      logEvent('▶ YouTube 油猴插件：支持双语字幕 / 问 AI / 收表达 / 计时 / 刷词卡');
+    } else if (/notebook|vocab|marks/.test(url)) {
+      openWinBrowser();
+      setTimeout(() => $('#winWebFrame').contentWindow.postMessage({ type: 'goTab', tab: 'english' }, '*'), 250);
+    } else {
+      triggerWinOsd('已打开页面：' + url);
+    }
   },
   onMcpHighlight(dev, nodeId, label) {
     switchPhoneApp('bili');
