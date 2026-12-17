@@ -17,6 +17,7 @@ class CtlAdapter extends Adapter {
   L(m) { this.logs.push(new Date().toTimeString().slice(0, 8) + ' ' + m); if (this.logs.length > 60) this.logs.splice(0, 20); }
   sl() { const a = this.hub.adapter('starlink'); return a && a.ctl ? a : null; }
   serial(dev) { const a = this.hub.adapter('adb'); return a && a.serialFor ? a.serialFor(dev) : null; }
+  adbVia(dev) { const a = this.hub.adapter('adb'); return a && a.via ? a.via[dev] || null : null; }
   adb(args, t) { return run(this.hub.tool('adb'), args, { timeoutMs: t || 15000 }); }
 
   // adb 那条路：forward 一个本地端口到手机的 starry_ctl，一行 JSON 进一行出
@@ -94,23 +95,27 @@ class CtlAdapter extends Adapter {
     }
     const serial = this.serial(dev);
     if (serial) {
+      const tag = this.adbVia(dev) === 'usb' ? 'adb-usb' : 'adb';
       try {
         const r = await this.sock(serial, op, args);
-        if (r.ok) return this.done(dev, 'adb', op, r.result);
+        if (r.ok) return this.done(dev, tag, op, r.result);
         if (!/^off/.test(r.error || '')) throw new Error(r.error);
       } catch (e) { if (!/ECONNREFUSED|empty|ECONNRESET|超时|forward/.test(e.message)) throw e; }
       return this.done(dev, 'adb-raw', op, await this.raw(serial, op, Object.assign({ _dev: dev }, args)));
     }
-    throw new Error(d.name + ' 现在控制不了：' + (errs.join('；') || '星链和无线 ADB 都没连上'));
+    throw new Error(d.name + ' 现在控制不了：' + (errs.join('；') || '星链、有线 ADB 和无线 ADB 都没连上'));
   }
   done(dev, via, op, result) { this.st[dev] = Object.assign(this.st[dev] || {}, { via, at: Date.now(), svc: via !== 'adb-raw' }); return { via, result }; }
 
   async probe() {
-    const sl = this.sl(), out = {};
+    const sl = this.sl(), adbA = this.hub.adapter('adb'), out = {};
     for (const d of this.hub.devices) {
       if (d.self || d.type === 'pc' || /:/.test(d.id)) continue;
       const s = this.st[d.id] = this.st[d.id] || {};
-      s.sl = !!(sl && sl.ctlReady(d.id)); s.adb = !!this.serial(d.id);
+      s.sl = !!(sl && sl.ctlReady(d.id));
+      s.usb = !!(adbA && adbA.usbFor && adbA.usbFor(d.id));
+      s.wifi = !!(adbA && adbA.wifiFor && adbA.wifiFor(d.id));
+      s.adb = !!(s.usb || s.wifi || this.serial(d.id));
       // 每 30 秒问一次无障碍开没开（顺便拿当前 App）
       if ((s.sl || s.adb) && !s.busy && Date.now() - (s.chk || 0) > 30e3) {
         s.busy = true; s.chk = Date.now();
@@ -121,7 +126,7 @@ class CtlAdapter extends Adapter {
       if (s.svc === false && s.adb && Date.now() - (s.fixAt || 0) > 10 * 60e3) { s.fixAt = Date.now(); this.actions().enable({ device: d.id }).then(() => this.L(d.name + '：控制服务掉了，已自动重开')).catch(() => {}); }
       const slOn = !!(sl && sl.linkOnline && sl.linkOnline(d.id));
       if (slOn && !s.sl && !s.adb) { s.svc = false; s.err = '星链连着，但这台的群星链接太旧，更新到 0.6.0'; }
-      out[d.id] = { sl: slOn, old: slOn && !s.sl, adb: s.adb, svc: s.svc == null ? null : !!s.svc, via: s.via || null, pkg: s.pkg || null, size: s.size || null, err: s.err || null };
+      out[d.id] = { sl: slOn, old: slOn && !s.sl, adb: s.adb, usb: s.usb, wifi: s.wifi, svc: s.svc == null ? null : !!s.svc, via: s.via || null, pkg: s.pkg || null, size: s.size || null, err: s.err || null };
     }
     out._note = { log: this.logs.slice(-20) };
     return out;

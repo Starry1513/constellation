@@ -397,7 +397,7 @@ html.is-mobile [data-pc]{display:none!important}
     </section>
     <section id="study">
       <div class="glass card"><div class="h">群星学习<span class="grow"></span><span id="splan" class="muted"></span></div>
-        <div class="acts" style="margin:0"><button class="btn pri" onclick="goStats('stats')">📊 统计（每台设备干了啥）</button><button class="btn" onclick="goStats('plan')">📝 今日计划 / 复盘</button><button class="btn" onclick="goStats('list')">UP 主名单</button></div><div id="saway"></div></div>
+        <div class="acts" style="margin:0"><button class="btn pri" onclick="goStats('stats')">📊 统计（每台设备干了啥）</button><button class="btn" onclick="goStats('plan')">📝 今日计划 / 复盘</button><button class="btn" onclick="goStats('list')">UP 主名单</button><button class="btn" title="安装油猴脚本：把群星学习（双语字幕/问 AI/收表达/计时/单词卡）直接嵌进 YouTube" onclick="window.open('/marks/starry-youtube.user.js')">▶ YouTube 油猴插件</button></div><div id="saway"></div></div>
       <div class="glass card" id="vocabcard"><div class="h">单词复习<span class="grow"></span><span id="vst" class="muted"></span></div><div id="vnow"></div><div id="vset"></div></div>
       <div class="glass card"><div class="h">现在<span class="grow"></span><span class="seg" id="smode"><button data-m="manual">手动</button><button data-m="auto">自动</button></span></div><div id="snow"></div></div>
       <div class="glass card"><div class="h">科目<span class="grow"></span><button class="btn" style="padding:3px 9px" onclick="sAddForm()">＋ 新科目</button></div><div id="sadd"></div><div id="ssubs"></div></div>
@@ -437,7 +437,7 @@ html.is-mobile [data-pc]{display:none!important}
     </section>
     <section id="starlink">
       <div class="glass card"><div class="h">群星链接<span class="grow"></span><span id="slme" class="muted"></span>
-        <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
+        <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" title="实测电脑到手机的剪贴板同步（校验手机是否真正写入）" onclick="act('clip','testSync')">测剪贴板</button><button class="btn" title="修复已连 ADB 的手机自动剪贴板同步（拔线后也有效）" onclick="act('clip','fixPhoneClip')">修剪贴板</button><button class="btn" title="同步所有设备最新地址并唤醒设备间直连（离电脑也能互相连）" onclick="act('starlink','meshSync')">设备互连</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
         <div id="sldevs"><div class="muted">等待数据…</div></div></div>
       <div class="glass card"><div class="h">手机通知<span class="grow"></span><span id="slncount" class="muted"></span><button class="btn" onclick="act('starlink','notifClear')">清空</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会出现在这里，能直接回复（微信、短信这类带「回复」的）或者划掉。手机上要给「群星」打开通知使用权。</div>
@@ -735,20 +735,39 @@ function devCard(d){
   const chip=d.self?`<span class="chip"><span class="dot ok"></span>本机</span>`:(R||t.ip)?`<span class="chip"><span class="dot ${l.st==='ok'?'ok':l.st==='relay'?'relay':''}"></span>${l.st!=='off'?esc(l.label)+(l.ms!=null?' · '+l.ms+'ms':''):'离线'}</span>`:'';
   const batt=a.battery!=null?`<span class="chip">${a.charging?'⚡':''}${a.battery}%</span>`:'';
   let rows='';
-  if(R&&(R.channels||[]).length) rows+=`<b>通道</b><span class="chans">${R.channels.map(c=>`<span title="${esc(c.err||'')}" style="opacity:${c.ok?1:.45};margin-right:8px;white-space:nowrap"><span class="dot ${c.ok?(c.relay?'relay':'ok'):''}"></span> ${esc(c.label)}${c.ok&&c.host?' <span class="muted">'+esc(c.host)+'</span>':''}</span>`).join('')}</span>`;
+  if(R&&(R.channels||[]).length) rows+=`<b>通道</b><span class="chans">${R.channels.map(c=>`<span title="${esc(c.err||c.serial||c.host||'')}" style="opacity:${c.ok?1:.45};margin-right:8px;white-space:nowrap"><span class="dot ${c.ok?(c.relay?'relay':'ok'):''}"></span> ${esc(c.label)}${c.ok&&(c.host||c.serial)?' <span class="muted">'+esc(c.host||c.serial)+'</span>':''}</span>`).join('')}</span>`;
   if(!d.self&&t.ip&&!t.online&&t.lastSeen) rows+=`<b>组网</b><span>Tailscale 最后在线 ${ago(t.lastSeen)}</span>`;
-  if(a.state) rows+=`<b>ADB</b><span><span class="dot ${a.state==='connected'?'ok':a.state==='unauthorized'?'bad':''}"></span> ${a.state==='connected'?(a.via==='lan'?'内网':'经 '+esc(a.viaLabel||a.via))+(a.screen?' · '+(a.screen==='on'?'亮屏':'息屏'):'')+(a.app&&a.screen==='on'?' · 在用 '+esc(appName(a.app)):''):a.state==='unauthorized'?'等设备上点允许':'未连接'}</span>`;
+  if(a.state){
+    const adbRoute=a.via==='usb'?'有线 ADB':(a.via==='lan'?'无线 ADB（同局域网）':a.via==='tailscale'?'无线 ADB（Tailscale 穿透）':'经 '+esc(a.viaLabel||a.via));
+    const adbExtra=(a.usb&&a.wifi)?' · 双路就绪（有线+无线）':'';
+    rows+=`<b>ADB</b><span><span class="dot ${a.state==='connected'?'ok':a.state==='unauthorized'?'bad':''}"></span> ${a.state==='connected'?adbRoute+adbExtra+(a.screen?' · '+(a.screen==='on'?'亮屏':'息屏'):'')+(a.app&&a.screen==='on'?' · 在用 '+esc(appName(a.app)):''):a.state==='unauthorized'?'等设备上点允许':'未连接'}</span>`;
+  }
   const sl=d.starlink||{}, slk=sl.online&&sl.pair==='paired', cp=d.clip||{}, ag=cp.role==='agent'&&cp.online, ck=slk||(k.reachable&&k.paired), ca=a.state==='connected', show=!d.self&&(sl.id||k.id||a.state||cp.role==='agent');
-  if(sl.id) rows+=`<b>星链</b><span><span class="dot ${slk?'ok':sl.pair==='paired'?'':'relay'}"></span> ${sl.pair==='paired'?(sl.online?'群星链接已连接':'群星链接已配对 · 不在线'):'群星链接未配对（到「星链」里配对）'}</span>`;
+  if(d.self&&cp.role==='pc'){
+    const cn=((S.adapters||{}).clip||{}).note||{};
+    const pcOk=cp.watching&&!cp.paused&&cp.hooked!==false&&!cn.portConflict;
+    const pcDot=cp.paused?'relay':(!cp.watching||cp.hooked===false)?'bad':cn.portConflict?'relay':'ok';
+    const pcTxt=cp.paused?'共享剪贴板已暂停':!cp.watching?'剪贴板监听未启动':cp.hooked===false?'星链转发未挂载':cn.portConflict?`监听中 · ⚠ 星链端口 ${cn.starlinkPort}（1716 被占用）`:'监听中 · 星链自动转发就绪';
+    rows+=`<b>剪贴板</b><span><span class="dot ${pcDot}"></span> ${esc(pcTxt)}${cn.last?' · 最近 '+ago(cn.last.at):''}</span>`;
+  }
+  if(sl.id) rows+=`<b>星链</b><span><span class="dot ${slk?'ok':sl.pair==='paired'?'':'relay'}"></span> ${sl.pair==='paired'?(sl.online?'群星链接已连接'+(sl.viaLabel?' · '+esc(sl.viaLabel):''):'群星链接已配对 · 不在线'):'群星链接未配对（到「星链」里配对）'}</span>`;
   if(k.id&&!slk) rows+=`<b>互联</b><span><span class="dot ${k.paired&&k.reachable?'ok':k.paired?'':'relay'}"></span> ${k.paired?(k.reachable?'KDE 已连接':'KDE 已配对 · 不在线'):'KDE 未配对'}</span>`;
   if(cp.role==='agent') rows+=`<b>代理</b><span><span class="dot ${ag?'ok':''}"></span> ${ag?'群星代理在线 · 剪贴板自动同步':'群星代理离线'}</span>`;
+  if(!d.self&&cp.sync){
+    const cs=cp.sync, cDot=cs.state==='ok'?'ok':cs.state==='warn'?'relay':'bad';
+    const extra=[];
+    if(cs.lastTest) extra.push((cs.lastTest.ok?`实测通过 ${cs.lastTest.ms}ms`:`实测失败`)+' · '+ago(cs.lastTest.at));
+    else if(cs.lastSend) extra.push('上次下发 '+ago(cs.lastSend.at));
+    const tip=(cs.issues&&cs.issues.length)?cs.issues.join('\n'):(cs.lastTest&&cs.lastTest.detail?cs.lastTest.detail:cs.summary);
+    rows+=`<b>剪贴板</b><span title="${esc(tip)}"><span class="dot ${cDot}"></span> ${esc(cs.summary)}${extra.length?' <span class="muted">· '+esc(extra.join(' · '))+'</span>':''}</span>`;
+  }
   const why=sl.id&&sl.pair==='paired'?'群星链接现在不在线（设备上的群星链接后台可能被冻结了）':!k.id?'KDE Connect 里没有这台设备（设备上的 KDE Connect 开着吗？）':!k.paired?'KDE Connect 还没配对':'KDE Connect 现在连不上（设备上的 KDE 后台可能被杀了）';
   const B=(ic,txt,cl,dis,tip)=>`<button class="btn" ${dis?'':`disabled title="${esc(tip||why)}"`} onclick="${cl}">${I(ic,15)}${txt}</button>`;
   return `<div class="glass card dev ${on?'':'off'}">
     <div class="top" title="点开看这台设备的详细信息和设置" onclick="dtOpen('${d.id}')"><div class="ico">${I(d.type)}</div><div style="flex:1;min-width:0"><div class="ttl">${esc(d.name)}${d.discovered?' <span class="muted">· 新发现</span>':''}</div>
       <div class="sub">${esc([t.os,t.ip].filter(Boolean).join(' · '))}</div></div>${batt}${chip}</div>
     ${rows?`<div class="kv">${rows}</div>`:''}
-    ${show?`<div class="acts">${cp.role==='agent'?'':B('cast','投屏',`act('adb','mirror','${d.id}')`,ca,'adb 没连上')}${cp.role==='agent'?'':B('text','文字',`ask('${d.id}')`,ck)}${cp.role==='agent'?B('clip','剪贴板',`act('clip','push','${d.id}')`,ag,'群星代理没在线'):B('clip','剪贴板',`act(kOf('${d.id}'),'sendClipboard','${d.id}')`,ck)}${B('file','文件',`pick('${d.id}')`,ck||ca||ag)}${cp.role==='agent'?'':B('bell','响铃',`act(kOf('${d.id}'),'ring','${d.id}')`,ck)}${cp.role==='agent'?'':B('ping','Ping',`act(kOf('${d.id}'),'ping','${d.id}',{msg:'来自群星的问候 ✦'})`,ck)}${a.state&&!ca?B('retry','连 ADB',`act('adb','connect','${d.id}')`,1):''}${k.id&&!k.paired&&k.reachable?B('link','配对 KDE',`act('kde','pair','${d.id}')`,1):''}</div>`:''}
+    ${show?`<div class="acts">${cp.role==='agent'?'':B('cast','投屏',`act('adb','mirror','${d.id}')`,ca,'adb 没连上')}${cp.role==='agent'?'':B('text','文字',`ask('${d.id}')`,ck)}${cp.role==='agent'?B('clip','剪贴板',`act('clip','push','${d.id}')`,ag,'群星代理没在线'):B('clip','剪贴板',`act(kOf('${d.id}'),'sendClipboard','${d.id}')`,ck)}${cp.role==='phone'?B('clip','测剪贴板',`act('clip','testSync','${d.id}')`,1,'实测电脑到手机剪贴板同步'):''}${B('file','文件',`pick('${d.id}')`,ck||ca||ag)}${cp.role==='agent'?'':B('bell','响铃',`act(kOf('${d.id}'),'ring','${d.id}')`,ck)}${cp.role==='agent'?'':B('ping','Ping',`act(kOf('${d.id}'),'ping','${d.id}',{msg:'来自群星的问候 ✦'})`,ck)}${a.state&&!ca?B('retry','连 ADB',`act('adb','connect','${d.id}')`,1):''}${k.id&&!k.paired&&k.reachable?B('link','配对 KDE',`act('kde','pair','${d.id}')`,1):''}</div>`:''}
     ${(k.notifications||[]).length?`<ul class="notes">${k.notifications.slice(0,6).map(x=>`<li title="${esc(x)}">${esc(x)}</li>`).join('')}</ul>`:''}
   </div>`;
 }
@@ -769,7 +788,7 @@ function drawConsole(devs){
   const sys=(S.adapters.system||{}).note||{}, pad=devs.find(d=>d.adb&&d.adb.state==='connected'), padAny=devs.find(d=>d.adb);
   const tile=(ic,name,sub,cl,ok=true)=>`<button class="tile" ${ok?'':'disabled'} onclick="${cl}">${I(ic)}<span>${esc(name)}</span>${sub?`<small>${esc(sub)}</small>`:''}</button>`;
   $('#terms').innerHTML=tile('term','本机终端','PowerShell + adb',"act('system','terminal',null,{kind:'pc'})")+
-    tile('shell',(padAny?padAny.name:'平板')+' shell',pad?(pad.adb.via==='tailnet'?'经 Tailscale':'局域网'):'adb 未连接',`act('system','terminal','${padAny?padAny.id:''}',{kind:'adb'})`,!!pad)+
+    tile('shell',(padAny?padAny.name:'平板')+' shell',pad?(pad.adb.via==='usb'?'有线 ADB':pad.adb.via==='tailscale'||pad.adb.via==='tailnet'?'经 Tailscale':'同局域网'):'adb 未连接',`act('system','terminal','${padAny?padAny.id:''}',{kind:'adb'})`,!!pad)+
     tile('root',(padAny?padAny.name:'平板')+' root','su 提权',`act('system','terminal','${padAny?padAny.id:''}',{kind:'root'})`,!!pad);
   const tg=sys.targets||{}, kdeOk=(S.adapters.kde||{}).ok;
   $('#wins').innerHTML=
@@ -791,7 +810,7 @@ function drawConsole(devs){
     row(ts.ok&&ts.note&&ts.note.backend==='Running'?'ok':'bad','Tailscale',ts.ok?`${esc((ts.note||{}).backend)} · ${esc((ts.note||{}).tailnet||'')}`:esc(ts.error||''))+
     row((A.kde||{}).ok?'ok':'bad','KDE Connect',(A.kde||{}).ok?'守护进程正常':esc((A.kde||{}).error||''),(A.kde||{}).ok?`<button class="btn" onclick="act('kde','refresh')">刷新</button>`:'')+
     adbDev.map(d=>row(d.adb.state==='connected'?'ok':d.adb.state==='unauthorized'?'bad':'', 'ADB · '+esc(d.name),
-      d.adb.state==='connected'?`${d.adb.via==='tailnet'?'经 Tailscale':'局域网'} · ${esc(d.adb.serial)}`:'未连接'+(d.adb.state==='stale'?'（连接没响应，正在重连）':d.adb.state&&d.adb.state!=='offline'?' ('+d.adb.state+')':''),
+      d.adb.state==='connected'?`${d.adb.via==='usb'?'有线 ADB':d.adb.via==='tailscale'||d.adb.via==='tailnet'?'经 Tailscale':'同局域网'} · ${esc(d.adb.serial)}`:'未连接'+(d.adb.state==='stale'?'（连接没响应，正在重连）':d.adb.state&&d.adb.state!=='offline'?' ('+d.adb.state+')':''),
       `<button class="btn" onclick="act('adb','connect','${d.id}')">重连</button>`)).join('')+
     row(br.alive?'ok':'','Claude 桥接',br.alive?'运行中（Claude 能操作平板）':'未运行'+(br.age!=null?' · 最后心跳 '+br.age+' 秒前':''),
       br.alive?`<button class="btn" onclick="act('system','bridgeStop')">停止</button>`:`<button class="btn" onclick="act('system','bridgeStart')">启动</button>`);
@@ -1089,9 +1108,16 @@ function drawStarlink(){
     else if(d.pair==='paired') btns=(d.online?`<button class="btn" onclick="act('starlink','ping',null,{id:'${id}'})">Ping</button>`+(d.canRing?`<button class="btn" onclick="act('starlink','ring',null,{id:'${id}'})">响铃</button>`:'')+`<button class="btn" onclick="slPick('${id}')">发文件</button>`:'')+`<button class="btn" onclick="confirm('取消和 ${esc(d.name)} 的配对？')&&act('starlink','unpair',null,{id:'${id}'})">取消配对</button>`;
     else if(d.online) btns=`<button class="btn" onclick="act('starlink','pair',null,{id:'${id}'})">配对</button>`;
     const bat=d.battery?` · 🔋${d.battery.level}%${d.battery.charging?'⚡':''}`:'';
-    // 一台设备一块，分三行：名字 / 信息 / 按钮
-    return `<div class="sldev${d.online?'':' off'}"><div class="sl1">${dot(d.online)}<b>${esc(d.name)}</b><span class="chip">${d.online?'在线':'离线'}</span></div>
-      <div class="sl2 muted">${d.starry?'群星':'KDE'} v${d.v||'?'} · ${pairTxt[d.pair]||d.pair}${d.address?' · '+esc(d.address):''}${bat}</div>
+    const hid=d.hubId?esc(d.hubId).replace(/'/g,''):'';
+    const cSync=hid&&S.devices&&S.devices[d.hubId]&&S.devices[d.hubId].clip&&S.devices[d.hubId].clip.sync;
+    const cDot=cSync?(cSync.state==='ok'?'ok':cSync.state==='warn'?'relay':'bad'):'';
+    const cLine=cSync?`<div class="sl2" style="margin-top:3px"><span class="dot ${cDot}"></span> 剪贴板：${esc(cSync.summary)}${cSync.lastTest?` <span class="muted">· ${cSync.lastTest.ok?'实测 '+cSync.lastTest.ms+'ms':'实测失败'}</span>`:''}</div>`:'';
+    const rBtns=hid&&Array.isArray(d.routes)?`<div class="sl3" style="margin-top:4px">${d.routes.map(r=>`<button class="btn${r.active?' pri':''}" style="padding:2px 8px;font-size:11.5px;${r.ok||r.active?'':'opacity:.45'}" title="${esc(r.detail||'')}" ${r.ok?'':`disabled`} onclick="act('starlink','connectVia','${hid}',{via:'${r.via}'})">${r.active?'● ':r.ok?'✓ ':'✗ '}${esc(r.label)}</button>`).join('')}<button class="btn" style="padding:2px 8px;font-size:11.5px" onclick="act('starlink','testRoutes','${hid}')">测试四路</button><button class="btn" style="padding:2px 8px;font-size:11.5px" onclick="act('clip','testSync','${hid}')">测剪贴板</button></div>`:'';
+    // 一台设备一块，分三行：名字 / 信息 / 途径与按钮
+    return `<div class="sldev${d.online?'':' off'}"><div class="sl1">${dot(d.online)}<b>${esc(d.name)}</b><span class="chip">${d.online?('在线'+(d.viaLabel?' · '+esc(d.viaLabel):'')):'离线'}</span></div>
+      <div class="sl2 muted">${d.starry?'群星':'KDE'} v${d.v||'?'} · ${pairTxt[d.pair]||d.pair}${d.viaSerial?' · '+esc(d.viaSerial):(d.address?' · '+esc(d.address):'')}${bat}</div>
+      ${cLine}
+      ${rBtns}
       ${btns?`<div class="sl3">${btns}</div>`:''}</div>`;
   }).join(''):'<div class="muted">还没发现设备（手机上打开群星链接 / KDE Connect）</div>';
   $('#slkoofr').textContent='Koofr：'+(n.koofr.msg||'');
@@ -1136,11 +1162,11 @@ function drawCtl(){
   if(!((S.adapters||{}).ctl)){ card.style.display='none'; return; } card.style.display='';
   const devs=Object.values(S.devices||{}).filter(d=>d.ctl);
   const chip=(on,t)=>`<span class="wdbadge" style="${on?'border-color:var(--acc);color:var(--acc)':'opacity:.45'}">${on?'✓':'✗'} ${t}</span>`;
-  const key=JSON.stringify(devs.map(d=>[d.id,d.ctl.sl,d.ctl.adb,d.ctl.svc,d.ctl.via,d.ctl.pkg]));
+  const key=JSON.stringify(devs.map(d=>[d.id,d.ctl.sl,d.ctl.usb,d.ctl.wifi,d.ctl.adb,d.ctl.svc,d.ctl.via,d.ctl.pkg]));
   if(box.dataset.k===key) return; box.dataset.k=key;
   box.innerHTML=devs.length?devs.map(d=>{ const c=d.ctl, id=esc(d.id), can=c.sl||c.adb;
-    return `<div class="wdd"><div class="w1"><b>${esc(d.name)}</b>${chip(c.sl,'星链')}${chip(c.adb,'无线 ADB')}${chip(c.svc,'控制服务')}</div>
-      <div class="w2">${can?('现在走 '+({starlink:'星链',adb:'无线 ADB','adb-raw':'adb 命令'}[c.via]||'—')+(c.pkg?' · 前台 '+esc(c.pkg):'')+(c.size?' · '+c.size:'')):'星链和无线 ADB 都没连上'}${c.err?' · <span style="color:#ff7b7b">'+esc(c.err)+'</span>':''}</div>
+    return `<div class="wdd"><div class="w1"><b>${esc(d.name)}</b>${chip(c.sl,'星链')}${chip(c.usb,'有线 ADB')}${chip(c.wifi,'无线 ADB')}${chip(c.svc,'控制服务')}</div>
+      <div class="w2">${can?('现在走 '+({starlink:'星链','adb-usb':'有线 ADB',adb:'无线 ADB','adb-raw':'adb 命令'}[c.via]||'—')+(c.pkg?' · 前台 '+esc(c.pkg):'')+(c.size?' · '+c.size:'')):'星链、有线 ADB 和无线 ADB 都没连上'}${c.err?' · <span style="color:#ff7b7b">'+esc(c.err)+'</span>':''}</div>
       <div class="w3">${can?`<button class="btn pri" onclick="ctlRead('${id}')">读屏幕</button><button class="btn" onclick="ctlDo('${id}','key',{key:'back'})">返回</button><button class="btn" onclick="ctlDo('${id}','key',{key:'home'})">主屏</button><button class="btn" onclick="ctlDo('${id}','key',{key:'recents'})">多任务</button><button class="btn" onclick="ctlShot('${id}')">截屏</button><button class="btn" onclick="bgOpen('${id}')">后台屏</button>`:''}${c.adb&&c.svc===false?`<button class="btn" onclick="act('ctl','enable',null,{device:'${id}'})">一键开启控制服务</button>`:''}</div></div>`; }).join(''):'<div class="muted">没有能控制的设备</div>';
 }
 async function ctlCall(dev,action,args){ const r=await fetch('/api/action',{method:'POST',headers:{'X-Starry':'1','Content-Type':'application/json'},body:JSON.stringify({adapter:'ctl',action,args:Object.assign({device:dev},args||{})})}).then(r=>r.json()).catch(e=>({ok:false,error:e.message})); if(!r.ok) toast(r.error,true); return r.ok?r.result:null; }
@@ -1231,8 +1257,28 @@ $('#file').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; toast('
   r.ok?toast(`已发送（${r.via==='kde'?'KDE Connect':'adb → Download'}）`):toast(r.error,true); };
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#dlg').open) tell('hide'); });
 if(APP){ const b=$('#bigview'); b.style.display=''; b.innerHTML=I('web',15); b.onclick=()=>tell('browser'); }
-// 面板每次弹出时刷新一下状态显示
-if(WV) WV.addEventListener('message',e=>{ if(e.data==='shown'&&S) render(); });
+// 面板每次弹出时刷新一下状态显示；点系统通知进来时跳到对应页面
+function handleNotifyOpen(url){
+  if(!url) return;
+  try{
+    const u=new URL(url,location.origin), p=u.pathname, h=u.hash.slice(1);
+    const goTab=t=>{ const b=$(`nav button[data-tab="${t}"]`); if(b) b.click(); const m=$('main'); if(m) m.scrollTop=0; window.scrollTo(0,0); };
+    if(p==='/study.html'||p==='/study'){
+      if(h==='away'){
+        goTab('study');
+        fetch('/api/state',{cache:'no-store'}).then(r=>r.json()).then(d=>{ S=d; render(); }).catch(()=>{});
+      } else {
+        goStats(({review:'plan'}[h]||h||'stats'));
+      }
+    } else if(p==='/vocab'||p==='/vocab.html'){ goTab('english'); engOpen('/vocab'); }
+    else if(p==='/notebook'){ goTab('english'); engOpen('/notebook'); }
+    else if(p==='/music'){ goTab('music'); }
+  }catch(e){}
+}
+if(WV) WV.addEventListener('message',e=>{
+  if(e.data==='shown'&&S) render();
+  if(e.data&&e.data.type==='notify') handleNotifyOpen(e.data.url||'');
+});
 
 // ---------- 功能管理（三层） ----------
 const FEAT_LAYER={link:['连接','设备之间怎么连通 —— 必需，关掉会影响其它功能'],service:['服务','跑在连接上的跨设备能力'],plugin:['小功能','个人向、不同步也行，随时可关']};
@@ -1279,21 +1325,23 @@ function drawWadb(){
   if(key===wdLast) return; wdLast=key;
   $('#wdtake').textContent=n.takeover?'群星已接管（旧脚本不再重连）':'';
   const sw=(on,label,call)=>`<span class="wsw${on?' on':''}" onclick="${call}"><i></i>${label}</span>`;
-  const viaTxt={lan:'内网',tailscale:'Tailscale 穿透'};
+  const viaTxt={usb:'有线 ADB',lan:'同局域网无线',tailscale:'Tailscale 穿透'};
   $('#wddevs').innerHTML=n.devices.length?n.devices.map(d=>{
     const id=esc(d.id).replace(/'/g,'');
     const st=d.connected?`<span class="wdbadge ok">已连上 · ${viaTxt[d.via]||esc(d.via||'')}</span>`:(d.scanning?'<span class="wdbadge">扫端口中…</span>':'<span class="wdbadge">没连上</span>');
-    const info=[d.serial?'序列号 '+esc(d.serial):'没有序列号', d.connected?esc(d.connected):'', d.ip?'内网 '+esc(d.ip):'', d.inMdns?'广播里能看到':'广播里没有', d.tsName?'Tailscale：'+esc(d.tsName):''].filter(Boolean).join(' · ');
+    const usbTag=d.usb?`<span class="wdbadge ok">有线 ${esc(d.usb)}</span>`:'';
+    const wifiTag=d.wifi?`<span class="wdbadge ok">无线 ${esc(d.wifi)}</span>`:'';
+    const info=[d.serial?'序列号 '+esc(d.serial):'没有序列号', d.ip?'内网 '+esc(d.ip):'', d.inMdns?'广播里能看到':'广播里没有', d.tsName?'Tailscale：'+esc(d.tsName):''].filter(Boolean).join(' · ');
     const tsSel=!d.tsName?`<select class="inp" id="wdts_${id}" style="padding:3px 6px"><option value="">选它在 Tailscale 里的名字…</option>${(n.tsPeers||[]).map(p=>`<option value="${esc(p.name)}">${esc(p.name)}${p.ip?' · '+esc(p.ip):''}${p.os?' · '+esc(p.os):''}</option>`).join('')}</select>`:'';
     const tunCall=d.tunnel?`act('adb','wadbSet',null,{device:'${id}',tunnel:false})`:`act('adb','wadbSet',null,{device:'${id}',tunnel:true,tsName:(document.getElementById('wdts_${id}')||{}).value||undefined})`;
-    return `<div class="wdd"><div class="w1"><span class="dot" style="background:${d.connected?'var(--ok)':'rgba(255,255,255,.2)'}"></span><b>${esc(d.name)}</b>${st}</div>
+    return `<div class="wdd"><div class="w1"><span class="dot" style="background:${d.connected?'var(--ok)':'rgba(255,255,255,.2)'}"></span><b>${esc(d.name)}</b>${st}${usbTag}${wifiTag}</div>
       <div class="w2">${info}</div>
       <div class="w3">${sw(d.auto,'自动重连',`act('adb','wadbSet',null,{device:'${id}',auto:${!d.auto}})`)}${sw(d.tunnel,'内网穿透',tunCall)}${tsSel}
-        <span style="flex:1"></span>${d.connected?`<button class="btn" onclick="act('adb','mirror','${id}')">投屏</button><button class="btn" onclick="act('adb','disconnect','${id}')">断开</button>`:`<button class="btn" onclick="act('adb','connect','${id}')">连接</button>${d.ip?`<button class="btn" onclick="act('adb','wadbScan',null,{device:'${id}'})">扫端口</button>`:''}`}</div></div>`;
+        <span style="flex:1"></span>${d.usb&&!d.wifi?`<button class="btn pri" onclick="act('adb','enableWifi','${id}')">开无线 ADB</button>`:''}${d.connected?`<button class="btn" onclick="act('adb','mirror','${id}')">投屏</button>${d.wifi?`<button class="btn" onclick="act('adb','disconnect','${id}')">断无线</button>`:''}`:`<button class="btn" onclick="act('adb','connect','${id}')">连接</button>${d.ip?`<button class="btn" onclick="act('adb','wadbScan',null,{device:'${id}'})">扫端口</button>`:''}`}</div></div>`;
   }).join(''):'<div class="muted">config.json 里还没有带 adb 的设备</div>';
   $('#wdfreshcard').style.display=n.fresh.length?'':'none';
-  $('#wdfresh').innerHTML=n.fresh.map(f=>`<div class="wdd"><div class="w1"><b>${esc(f.serial)}</b><span class="wdbadge">${esc(f.ip)}:${f.port}</span></div><div class="w2">开着无线调试，但还不在群星里</div>
-    <div class="w3"><input class="inp" id="wdn_${esc(f.serial)}" placeholder="起个名字，比如 小米手机" style="flex:1;min-width:140px"><select class="inp" id="wdt_${esc(f.serial)}" style="padding:3px 6px"><option value="phone">手机</option><option value="pad">平板</option></select>
+  $('#wdfresh').innerHTML=n.fresh.map(f=>`<div class="wdd"><div class="w1"><b>${esc(f.serial)}</b><span class="wdbadge">${f.usb?('有线 USB'+(f.model?' · '+esc(f.model):'')):(esc(f.ip)+':'+f.port)}</span></div><div class="w2">${f.usb?'已通过 USB 数据线连上，但还不在群星里':'开着无线调试，但还不在群星里'}</div>
+    <div class="w3"><input class="inp" id="wdn_${esc(f.serial)}" placeholder="起个名字，比如 小米手机" value="${esc(f.model||'')}" style="flex:1;min-width:140px"><select class="inp" id="wdt_${esc(f.serial)}" style="padding:3px 6px"><option value="phone">手机</option><option value="pad">平板</option></select>
     <button class="btn" onclick="act('adb','wadbAdd',null,{serial:'${esc(f.serial)}',name:$('#wdn_${esc(f.serial)}').value,type:$('#wdt_${esc(f.serial)}').value})">加入群星</button></div></div>`).join('');
   $('#wdpair').innerHTML=n.pairing.length?n.pairing.map(p=>`<div class="wdd"><div class="w1"><b>${esc(p.serial||p.name)}</b><span class="wdbadge">${esc(p.ip)}:${p.port}</span></div>
     <div class="w3"><input class="inp" id="wdc_${p.port}" placeholder="6 位配对码" maxlength="6" style="width:120px"><button class="btn pri" onclick="wdPair('${esc(p.ip)}:${p.port}',$('#wdc_${p.port}').value)">配对</button></div></div>`).join(''):'<div class="muted" style="font-size:12px">现在没有设备在等配对</div>';

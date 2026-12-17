@@ -113,7 +113,8 @@ class LocalSendAdapter extends Adapter {
       const what = list.length === 1 ? list[0].name : list.length + ' 个文件';
       const ans = await new Promise(ok => {
         this.pending[pid] = { id: pid, alias: name, fp, ip, files: list.map(f => ({ name: f.name, size: f.size })), text: isText(list) ? list[0].preview : null, at: Date.now(), ok };
-        this.toast('LocalSend · ' + name, '想发来 ' + what + '（在群星「星链」里点接收）');
+        const port = (this.hub && this.hub.cfg && this.hub.cfg.port) || 8787;
+        this.toast('LocalSend · ' + name, '想发来 ' + what + '（点开去「连接」里接收）', `http://127.0.0.1:${port}/#starlink`);
         this.push();
         setTimeout(() => ok('timeout'), WAIT_MS);
       });

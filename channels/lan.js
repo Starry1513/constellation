@@ -3,7 +3,7 @@
 const { reachable, sameLan, isIPv4 } = require('../lib/probe');
 
 module.exports = {
-  label: '内网',
+  label: '同局域网',
   async probe(ch, dev, ctx) {
     if (!ctx.lanNets.length) return { ok: false, err: '电脑现在没连局域网' };
     const auto = !ch.host || ch.host === 'auto';

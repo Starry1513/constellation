@@ -462,10 +462,12 @@ class StudyAdapter extends Adapter {
       L.push({ id: 'a' + now.toString(36), f: from, t: to });
       for (let k = L.length - 1; k >= 0; k--) if (now - L[k].t > 24 * 3600e3) L.splice(k, 1);   // 过了一天没选的：按「不算」，不再挂着
       if (L.length > 10) L.splice(0, L.length - 10);
-      this.save();
+      this.save(); this.hub.poll().catch(() => {});
       const mm = Math.round((to - from) / 60e3), hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
       const v = this.hub.adapter('vocab'), port = ((this.hub.cfg || {}).http || {}).port || 8787;
-      if (v && v.toast && (WIN || MAC)) v.toast('群星学习', `刚才离开了 ${hm(from)}–${hm(to)}（${mm} 分钟），这段时间在干啥？点开选一下`, `http://127.0.0.1:${port}/study.html#stats`);
+      const msg = `刚才离开了 ${hm(from)}–${hm(to)}（${mm} 分钟），这段时间在干啥？点开选一下`, url = `http://127.0.0.1:${port}/study.html#away`;
+      if (MAC) mac.notify('群星学习', msg, url);
+      else if (v && v.toast && WIN) v.toast('群星学习', msg, url);
     }
   }
   awayAnswer({ id, kind, sid }) {
@@ -494,7 +496,8 @@ class StudyAdapter extends Adapter {
   jNotify(msg, tab) {
     const port = ((this.hub.cfg || {}).http || {}).port || 8787, url = `http://127.0.0.1:${port}/study.html#${tab}`;
     const v = this.hub.adapter('vocab');
-    if (v && v.toast && (WIN || MAC)) v.toast('群星学习', msg, url);
+    if (MAC) mac.notify('群星学习', msg, url);
+    else if (v && v.toast && WIN) v.toast('群星学习', msg, url);
     const devs = (v && v.S && v.S().notifyDevices) || ['pad', 'phone'];
     for (const id of devs) this.hub.action('starlink', 'ping', { device: id, msg: '群星学习 · ' + msg }).catch(() => this.hub.action('kde', 'ping', { device: id, msg: '群星学习 · ' + msg }).catch(() => {}));
   }

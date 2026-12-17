@@ -4,6 +4,7 @@
 //  - 右键：打开面板 / 群星音乐 / 本机终端 / 投屏平板 / 在浏览器里打开 / 重启中台 / 开机自启 / 退出
 //  - 和网页共用 data/settings.json（大小、自动收起、置顶）；data/panel.cmd 写 show/hide 可叫出/收起面板
 import Cocoa
+import UserNotifications
 import WebKit
 
 let kPort = 8787
@@ -29,6 +30,8 @@ enum Paths {
     static var settings: String { data + "/settings.json" }
     static var panelCmd: String { data + "/panel.cmd" }
     static var appCmd: String { data + "/app.cmd" }
+    static var appPid: String { data + "/app.pid" }
+    static var notifyCmd: String { data + "/notify.jsonl" }
     static var hubLog: String { root + "/hub.log" }
 }
 
@@ -138,7 +141,7 @@ final class Panel: NSPanel {
     override var canBecomeMain: Bool { true }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
     let hub = Hub()
     var statusItem: NSStatusItem!
     var panel: Panel!
@@ -147,6 +150,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     var tick = 0
     var loaded = false
     var hiddenAt = Date.distantPast
+    var suppressAutoHideUntil = Date.distantPast
+    var pendingNotifyUrl: String?
     var settingsStamp: Date?
     var firstShow = true
     var hubOnline = false
@@ -163,7 +168,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             return
         }
         try? FileManager.default.createDirectory(atPath: Paths.data, withIntermediateDirectories: true)
+        writePid()
         logLine("群星启动，目录 \(Paths.root)")
+        setupNotifications()
         buildMainMenu()
         buildStatusItem()
         buildPanel()
@@ -172,8 +179,112 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     }
 
     func applicationWillTerminate(_ n: Notification) {
+        clearPid()
         hub.quitting = true
         hub.stop()
+    }
+
+    func writePid() {
+        try? "\(ProcessInfo.processInfo.processIdentifier)".write(toFile: Paths.appPid, atomically: true, encoding: .utf8)
+    }
+
+    func clearPid() {
+        let me = "\(ProcessInfo.processInfo.processIdentifier)"
+        if let cur = try? String(contentsOfFile: Paths.appPid, encoding: .utf8),
+           cur.trimmingCharacters(in: .whitespacesAndNewlines) == me {
+            try? FileManager.default.removeItem(atPath: Paths.appPid)
+        }
+    }
+
+    // MARK: 原生通知（点通知或点「查看」直接弹出右上角群星面板）
+    func setupNotifications() {
+        let unc = UNUserNotificationCenter.current()
+        unc.delegate = self
+        let openAct = UNNotificationAction(identifier: "open", title: "查看", options: [.foreground])
+        let cat = UNNotificationCategory(identifier: "starry.open", actions: [openAct], intentIdentifiers: [], options: [.customDismissAction])
+        unc.setNotificationCategories([cat])
+        unc.requestAuthorization(options: [.alert, .sound]) { granted, err in
+            if let err = err { logLine("通知权限请求失败：\(err.localizedDescription)") }
+            else { logLine("通知权限：\(granted ? "已允许" : "未允许")") }
+        }
+    }
+
+    func postNotification(title: String, body: String, url: String) {
+        let unc = UNUserNotificationCenter.current()
+        let content = UNMutableNotificationContent()
+        content.title = title.isEmpty ? "群星" : title
+        content.body = body
+        content.sound = .default
+        content.categoryIdentifier = "starry.open"
+        if !url.isEmpty { content.userInfo = ["url": url] }
+        let req = UNNotificationRequest(identifier: "starry-\(UUID().uuidString)", content: content, trigger: nil)
+        unc.getNotificationSettings { settings in
+            switch settings.authorizationStatus {
+            case .denied:
+                logLine("通知未发送：系统未开启「群星」通知权限（系统设置 → 通知 → 群星）")
+            case .notDetermined:
+                unc.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+                    if granted { unc.add(req) { if let e = $0 { logLine("发通知失败：\(e.localizedDescription)") } } }
+                }
+            default:
+                unc.add(req) { if let e = $0 { logLine("发通知失败：\(e.localizedDescription)") } }
+            }
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        if response.actionIdentifier != UNNotificationDismissActionIdentifier {
+            let url = response.notification.request.content.userInfo["url"] as? String ?? ""
+            DispatchQueue.main.async { self.openFromNotification(url: url) }
+        }
+        completionHandler()
+    }
+
+    func openFromNotification(url: String) {
+        if let u = URL(string: url), let host = u.host, host != "127.0.0.1" && host != "localhost" {
+            NSWorkspace.shared.open(u)
+            return
+        }
+        suppressAutoHideUntil = Date().addingTimeInterval(0.6)
+        showPanel()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            NSApp.activate(ignoringOtherApps: true)
+            self.panel.makeKeyAndOrderFront(nil)
+        }
+        if !url.isEmpty {
+            if loaded { dispatchNotifyUrl(url) }
+            else { pendingNotifyUrl = url }
+        }
+    }
+
+    func dispatchNotifyUrl(_ url: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: ["type": "notify", "url": url]),
+              let json = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.__starryEmit&&window.__starryEmit(\(json))", completionHandler: nil)
+    }
+
+    func drainNotifications() {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: Paths.notifyCmd) else { return }
+        let tmp = Paths.notifyCmd + ".tmp"
+        try? fm.removeItem(atPath: tmp)
+        do { try fm.moveItem(atPath: Paths.notifyCmd, toPath: tmp) } catch { return }
+        let raw = (try? String(contentsOfFile: tmp, encoding: .utf8)) ?? ""
+        try? fm.removeItem(atPath: tmp)
+        let nowMs = Date().timeIntervalSince1970 * 1000
+        for line in raw.split(separator: "\n") {
+            guard let d = String(line).data(using: .utf8),
+                  let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
+            if let at = o["at"] as? Double, nowMs - at > 300_000 { continue }
+            let title = o["title"] as? String ?? "群星"
+            let body = o["body"] as? String ?? ""
+            let url = o["url"] as? String ?? ""
+            postNotification(title: title, body: body, url: url)
+        }
     }
 
     // 没有可见主菜单也要有「编辑」菜单，网页里的 ⌘C / ⌘V / ⌘A 才能用
@@ -330,6 +441,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
         else if Date().timeIntervalSince(hiddenAt) > 0.35 { showPanel() }   // 刚因为点图标失焦收起的，这次不再弹
     }
     func windowDidResignKey(_ n: Notification) {
+        if Date() < suppressAutoHideUntil { return }
         if panel.isVisible && Settings.load().autoHide { hidePanel() }
     }
 
@@ -370,6 +482,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
     func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { loaded = false }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         if firstShow { firstShow = false; showPanel() }   // 第一次启动直接把面板弹出来
+        if let u = pendingNotifyUrl {
+            pendingNotifyUrl = nil
+            dispatchNotifyUrl(u)
+        }
     }
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage msg: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
         let a = NSAlert(); a.messageText = "群星"; a.informativeText = msg; a.runModal(); completionHandler()
@@ -406,6 +522,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKSc
             try? fm.removeItem(atPath: Paths.appCmd)
             if c.trimmingCharacters(in: .whitespacesAndNewlines) == "restart" { relaunch() }
         }
+        drainNotifications()
+        if tick % 20 == 1 && !fm.fileExists(atPath: Paths.appPid) { writePid() }
         let st = (try? fm.attributesOfItem(atPath: Paths.settings))?[.modificationDate] as? Date
         if st != settingsStamp { settingsStamp = st; if panel.isVisible { placePanel() } }
         // 中台守护：每 5 秒

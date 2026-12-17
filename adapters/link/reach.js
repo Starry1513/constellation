@@ -103,8 +103,9 @@ class ReachAdapter extends Adapter {
         return Object.assign({ via: ch.via, label: labelOf(ch, p) }, r, r.label ? { label: r.label } : {});
       }));
       const best = chans.find(c => c.ok);
+      const bestIp = chans.find(c => c.ok && c.host && c.via !== 'usb' && c.via !== 'wadb') || chans.find(c => c.ok && c.host);
       this.res[d.id] = Object.assign(
-        { online: !!best, via: best ? best.via : null, label: best ? best.label : '都不通', host: best ? best.host : null, ms: best ? best.ms : null, relay: !!(best && best.relay) },
+        { online: !!best, via: best ? best.via : null, label: best ? best.label : '都不通', host: bestIp ? bestIp.host : null, ms: best ? best.ms : null, relay: !!(best && best.relay) },
         { channels: chans, at: Date.now() },
         this.beacons[d.id] ? { beacon: { battery: this.beacons[d.id].battery, charging: this.beacons[d.id].charging, model: this.beacons[d.id].model, at: this.beacons[d.id].at } } : {});
     }));

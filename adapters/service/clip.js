@@ -9,6 +9,7 @@ const { run } = require('../../lib/run');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const phoneClipd = require('../../lib/phone-clipd');
 
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
@@ -16,7 +17,7 @@ const mac = MAC ? require('../../lib/mac') : null;
 const MAX = 1024 * 1024; // 单条最多 1MB 文字
 
 class ClipAdapter extends Adapter {
-  constructor() { super('clip', ['clipboard', 'agent']); this.cur = null; this.history = []; this.agents = new Map(); this.paused = false; this.notify = true; }
+  constructor() { super('clip', ['clipboard', 'agent']); this.cur = null; this.history = []; this.agents = new Map(); this.paused = false; this.notify = true; this.phoneClip = {}; this.phoneClipAt = {}; this.phoneClipBusy = {}; this.phonePerms = {}; this.lastTest = {}; }
 
   async init(hub) {
     this.hub = hub;
@@ -96,13 +97,135 @@ class ClipAdapter extends Adapter {
   send(id, line) { const a = this.agents.get(id); if (!a) return false; try { a.res.write('data: ' + line + '\n\n'); a.at = Date.now(); return true; } catch (e) { return false; } }
   online(id) { return this.agents.has(id); }
 
-  async probe() {
-    const res = {};
-    for (const d of this.hub.devices) {
-      if (d.self) res[d.id] = { role: 'pc', watching: !!this.pc, paused: this.paused };
-      else if (d.agent) { const a = this.agents.get(d.id); res[d.id] = { role: 'agent', online: !!a, ip: a ? a.ip : null, since: a ? a.since : null }; }
+  // 自动保活已连上 ADB（有线或无线）的安卓设备上的免 root 剪贴板守护，每台每 2 分钟检查一次
+  async keepPhoneClipd() {
+    const adb = this.hub && this.hub.adapter('adb');
+    if (!adb || !adb.serialFor) return;
+    const now = Date.now();
+    for (const d of this.hub.devices || []) {
+      if (d.self || !d.adb) continue;
+      const s = adb.serialFor(d.id);
+      if (!s) continue;
+      if (now - (this.phoneClipAt[d.id] || 0) < 120000 || this.phoneClipBusy[d.id]) continue;
+      this.phoneClipAt[d.id] = now;
+      this.phoneClipBusy[d.id] = true;
+      try {
+        const r = await phoneClipd.ensureDevice(adb, s);
+        this.phoneClip[d.id] = Object.assign({ at: now, serial: s }, r);
+        if (phoneClipd.checkClipPerms) {
+          this.phonePerms[d.id] = Object.assign({ at: now, serial: s }, await phoneClipd.checkClipPerms(adb, s).catch(() => ({})));
+        }
+      } catch (e) {
+        this.phoneClip[d.id] = { ok: false, status: 'error', msg: e.message, at: now, serial: s };
+      } finally { this.phoneClipBusy[d.id] = false; }
     }
-    res._note = { paused: this.paused, notify: this.notify, last: this.cur ? { from: this.cur.from, at: this.cur.at, len: this.cur.text.length } : null, history: this.history.map(h => ({ text: h.text.slice(0, 120), from: h.from, at: h.at })) };
+  }
+
+  /** 汇总某台手机/平板的剪贴板共享实时健康状态（电脑→手机 & 手机→电脑） */
+  syncStatus(d) {
+    const sl = this.hub && this.hub.adapter('starlink');
+    const slId = sl && sl.hubMap ? sl.hubMap[d.id] : null;
+    const slDev = slId && sl.sl && sl.sl.devices ? sl.sl.devices.get(slId) : null;
+    const slOnline = !!(slDev && sl.sl && sl.sl.connected && sl.sl.connected(slDev));
+    const slPaired = !!(slDev && slDev.pair === 'paired');
+    const supportsClip = !!(slDev && sl.sl && sl.sl.supports && sl.sl.supports(slDev, 'kdeconnect.clipboard'));
+    const slPort = sl && sl.sl ? (sl.sl.tcpPort || 0) : 0;
+    const portConflict = slPort > 0 && slPort !== 1716;
+    const daemon = this.phoneClip[d.id] || null;
+    const perms = this.phonePerms[d.id] || null;
+    const lastSend = (sl && sl.lastClipSend && slId && sl.lastClipSend[slId]) || null;
+    const lastRecv = (sl && sl.lastClipRecv && slId && sl.lastClipRecv[slId]) || null;
+    const lastTest = this.lastTest[d.id] || null;
+
+    const issues = [];
+    let pcToPhoneOk = true;
+    let pcToPhoneReason = '正常';
+    if (this.paused) { pcToPhoneOk = false; pcToPhoneReason = '共享剪贴板已暂停'; issues.push(pcToPhoneReason); }
+    else if (!this.pc) { pcToPhoneOk = false; pcToPhoneReason = '电脑剪贴板监听未启动'; issues.push(pcToPhoneReason); }
+    else if (!this._starlinkHooked) { pcToPhoneOk = false; pcToPhoneReason = '星链剪贴板转发未挂载'; issues.push(pcToPhoneReason); }
+    else if (!slDev) { pcToPhoneOk = false; pcToPhoneReason = '群星链接未发现该设备'; issues.push(pcToPhoneReason); }
+    else if (!slPaired) { pcToPhoneOk = false; pcToPhoneReason = '群星链接未配对'; issues.push(pcToPhoneReason); }
+    else if (!slOnline) { pcToPhoneOk = false; pcToPhoneReason = '星链不在线（手机 App 可能被冻结或断网）'; issues.push(pcToPhoneReason); }
+    else if (!supportsClip) { pcToPhoneOk = false; pcToPhoneReason = '对端未声明剪贴板能力'; issues.push(pcToPhoneReason); }
+    else if (perms && perms.writeMode && perms.writeMode !== 'unknown' && !perms.writeAllowed) {
+      pcToPhoneOk = false; pcToPhoneReason = `手机拒绝后台写剪贴板（WRITE_CLIPBOARD=${perms.writeMode}）`; issues.push(pcToPhoneReason);
+    }
+
+    let phoneToPcOk = slPaired && slOnline && supportsClip;
+    let phoneToPcReason = phoneToPcOk ? '正常' : pcToPhoneReason;
+    if (phoneToPcOk && daemon && !daemon.ok) {
+      phoneToPcOk = false;
+      phoneToPcReason = '手机剪贴板守护未运行：' + (daemon.msg || daemon.status);
+      issues.push(phoneToPcReason);
+    }
+    if (portConflict) issues.push(`本机星链监听在 TCP ${slPort}（默认 1716 被其它进程占用，重连易错连）`);
+    if (perms && perms.legacyDupCount > 0) issues.push(`手机残留 ${perms.legacyDupCount} 个旧版剪贴板守护进程（点「修剪贴板」可清理）`);
+    if (lastTest && !lastTest.ok && (!lastSend || lastTest.at >= lastSend.at)) {
+      issues.push('最近实测失败：' + (lastTest.error || lastTest.detail));
+    }
+
+    const via = slOnline && slDev ? (slDev.via || null) : null;
+    const viaLabel = via ? ({ usb: '有线 ADB', wadb: '无线 ADB', lan: '同局域网', tailscale: 'Tailscale 内网穿透' }[via] || via) : null;
+    let state = 'ok';
+    if (!pcToPhoneOk) state = 'bad';
+    else if (!phoneToPcOk || issues.length > 0) state = 'warn';
+
+    let summary = '双向正常' + (viaLabel ? ' · ' + viaLabel : '');
+    if (!pcToPhoneOk) summary = '电脑→手机失效：' + pcToPhoneReason;
+    else if (!phoneToPcOk) summary = '电脑→手机正常，手机→电脑异常：' + phoneToPcReason;
+    else if (issues.length) summary = '可用（有警告）：' + issues[0];
+
+    return {
+      state,
+      summary,
+      pcWatching: !!this.pc,
+      paused: !!this.paused,
+      hooked: !!this._starlinkHooked,
+      starlinkPort: slPort,
+      portConflict,
+      via,
+      viaLabel,
+      pcToPhone: { ok: pcToPhoneOk, reason: pcToPhoneReason },
+      phoneToPc: { ok: phoneToPcOk, reason: phoneToPcReason },
+      daemonOk: daemon ? !!daemon.ok : null,
+      writeAllowed: perms ? perms.writeAllowed : null,
+      readAllowed: perms ? perms.readAllowed : null,
+      legacyDupCount: perms ? (perms.legacyDupCount || 0) : 0,
+      issues,
+      lastSend,
+      lastRecv,
+      lastTest
+    };
+  }
+
+  async probe() {
+    const sl = this.hub && this.hub.adapter('starlink');
+    if (sl && sl.hookClip) sl.hookClip();
+    const res = {};
+    const statusMap = {};
+    for (const d of this.hub.devices) {
+      if (d.self) res[d.id] = { role: 'pc', watching: !!this.pc, paused: this.paused, hooked: !!this._starlinkHooked };
+      else if (d.agent) { const a = this.agents.get(d.id); res[d.id] = { role: 'agent', online: !!a, ip: a ? a.ip : null, since: a ? a.since : null }; }
+      else {
+        const sync = this.syncStatus(d);
+        statusMap[d.id] = sync;
+        res[d.id] = { role: 'phone', daemon: this.phoneClip[d.id] || null, sync };
+      }
+    }
+    this.keepPhoneClipd().catch(() => {});
+    const slPort = sl && sl.sl ? (sl.sl.tcpPort || 0) : 0;
+    res._note = {
+      paused: this.paused,
+      notify: this.notify,
+      pcWatching: !!this.pc,
+      hooked: !!this._starlinkHooked,
+      starlinkPort: slPort,
+      portConflict: slPort > 0 && slPort !== 1716,
+      phones: this.phoneClip,
+      status: statusMap,
+      last: this.cur ? { from: this.cur.from, at: this.cur.at, len: this.cur.text.length } : null,
+      history: this.history.map(h => ({ text: h.text.slice(0, 120), from: h.from, at: h.at }))
+    };
     return res;
   }
 
@@ -131,7 +254,99 @@ class ClipAdapter extends Adapter {
         return this.notify ? '已开启剪贴板同步通知' : '已关闭剪贴板同步通知';
       },
       // 从历史里挑一条重新放进剪贴板（会同步到所有设备）
-      reuse: async ({ index }) => { const h = this.history[+index]; if (!h) throw new Error('没有这条'); this.cur = null; this.set(h.text, 'hub'); return '已重新放进剪贴板'; }
+      reuse: async ({ index }) => { const h = this.history[+index]; if (!h) throw new Error('没有这条'); this.cur = null; this.set(h.text, 'hub'); return '已重新放进剪贴板'; },
+      // 修复手机/平板的自动剪贴板同步（免 root / root 通用，拔线后也有效）
+      fixPhoneClip: async ({ device } = {}) => {
+        const adb = this.hub.adapter('adb');
+        if (!adb || !adb.serialFor) throw new Error('adb 适配器未启用');
+        const list = device ? [this.hub.device(device)].filter(Boolean) : this.hub.devices.filter(d => !d.self && d.adb);
+        const out = [];
+        for (const d of list) {
+          const s = adb.serialFor(d.id);
+          if (!s) { out.push(`${d.name}：未连上 ADB`); continue; }
+          const r = await phoneClipd.ensureDevice(adb, s, { force: true });
+          this.phoneClip[d.id] = Object.assign({ at: Date.now(), serial: s }, r);
+          this.phoneClipAt[d.id] = Date.now();
+          if (phoneClipd.checkClipPerms) {
+            this.phonePerms[d.id] = Object.assign({ at: Date.now(), serial: s }, await phoneClipd.checkClipPerms(adb, s).catch(() => ({})));
+          }
+          out.push(`${d.name}：${r.msg}`);
+        }
+        if (!out.length) throw new Error('没有找到带 ADB 的设备');
+        this.hub.poll().catch(() => {});
+        return out.join('\n');
+      },
+      // 一键端到端实测电脑 → 手机剪贴板共享（不破坏电脑剪贴板；有 ADB 时直接校验手机 ClipboardService 写入回执与耗时）
+      testSync: async ({ device } = {}) => {
+        const sl = this.hub.adapter('starlink');
+        if (sl && sl.hookClip) sl.hookClip();
+        const adb = this.hub.adapter('adb');
+        const list = device
+          ? [this.hub.device(device)].filter(Boolean)
+          : this.hub.devices.filter(d => !d.self && !d.agent);
+        if (!list.length) throw new Error('没有找到可测试的手机/平板设备');
+        const lines = [];
+        for (const d of list) {
+          const serial = adb && adb.serialFor ? adb.serialFor(d.id) : null;
+          if (serial && phoneClipd.checkDevice) {
+            const st = await phoneClipd.checkDevice(adb, serial).catch(() => null);
+            if (st) {
+              this.phoneClip[d.id] = {
+                at: Date.now(), serial, ok: st.installed && st.running,
+                status: !st.installed ? 'not_installed' : st.running ? 'running' : 'stopped',
+                pid: st.pid,
+                msg: !st.installed ? '未安装群星链接' : st.running ? `自动剪贴板守护运行中（pid ${st.pid}）` : '自动剪贴板守护未运行'
+              };
+            }
+            if (phoneClipd.checkClipPerms) {
+              this.phonePerms[d.id] = Object.assign({ at: Date.now(), serial }, await phoneClipd.checkClipPerms(adb, serial).catch(() => ({})));
+            }
+          }
+          const pre = this.syncStatus(d);
+          if (!pre.pcToPhone.ok) {
+            this.lastTest[d.id] = { ok: false, at: Date.now(), ms: 0, verified: false, via: pre.via, viaLabel: pre.viaLabel, error: pre.pcToPhone.reason, detail: pre.summary, issues: pre.issues };
+            lines.push(`✗ ${d.name}：${pre.pcToPhone.reason}`);
+            continue;
+          }
+          const liveIssues = pre.issues.filter(x => !x.startsWith('最近实测失败'));
+          const token = `群星剪贴板测试 ${new Date().toTimeString().slice(0, 8)}`;
+          let res;
+          if (serial && phoneClipd.probeWriteLog) {
+            const p = await phoneClipd.probeWriteLog(adb, serial, () => sl.sendClipTo(d.id, token), 3500);
+            res = {
+              ok: !!p.ok,
+              at: Date.now(),
+              ms: p.ms || 0,
+              verified: !!p.written,
+              via: pre.via,
+              viaLabel: pre.viaLabel,
+              error: p.ok ? null : (p.error || '手机未确认写入'),
+              detail: p.ok ? `电脑 → 手机实测通过（${p.ms}ms，经 ${pre.viaLabel || '星链'}，手机已写入剪贴板）` : (p.error || '实测失败'),
+              issues: liveIssues
+            };
+          } else {
+            const t0 = Date.now();
+            const s = sl.sendClipTo(d.id, token);
+            const ms = Date.now() - t0;
+            res = {
+              ok: !!s.ok,
+              at: Date.now(),
+              ms,
+              verified: false,
+              via: s.via || pre.via,
+              viaLabel: s.viaLabel || pre.viaLabel,
+              error: s.ok ? null : (s.error || '发送失败'),
+              detail: s.ok ? `已通过星链发出测试内容（${s.viaLabel || '星链'}，未连 ADB 无法校验写入回执，请在手机粘贴确认）` : (s.error || '发送失败'),
+              issues: liveIssues
+            };
+          }
+          this.lastTest[d.id] = res;
+          const warn = liveIssues.length ? `（注意：${liveIssues.join('；')}）` : '';
+          lines.push(`${res.ok ? '✓' : '✗'} ${d.name}：${res.detail}${warn}`);
+        }
+        this.hub.poll().catch(() => {});
+        return lines.join('\n');
+      }
     };
   }
 }

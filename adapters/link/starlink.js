@@ -7,7 +7,7 @@
 // 电脑上的 KDE Connect 可以同时开着（它占 1716，我们用 1717+）；手机上会看到两个电脑：「MSI」(KDE) 和「群星·MSI」。
 const Adapter = require('../../lib/adapter');
 const { loadOrCreate, saveName } = require('../../lib/starlink/cert');
-const { StarLink, packet, PRESENCE, localAddrs } = require('../../lib/starlink/core');
+const { StarLink, packet, PRESENCE, localAddrs, VIA_LABEL, isTailscaleIp } = require('../../lib/starlink/core');
 const { spawn } = require('child_process');
 const https = require('https');
 const crypto = require('crypto');
@@ -46,12 +46,14 @@ if (MAC) DEFAULT_CMDS.splice(0, DEFAULT_CMDS.length,
 const preview = s => { s = String(s).replace(/\s+/g, ' '); return s.length > 30 ? s.slice(0, 30) + '…' : s; };
 
 class StarlinkAdapter extends Adapter {
-  constructor() { super('starlink', ['link', 'chat']); this.logs = []; this.chat = []; this.battery = {}; this.requests = {}; this.cfgSent = {}; this.reports = {}; this.waiting = {}; this.koofr = { ok: null, msg: '未同步' }; this.notifs = {}; this.wasOnline = {}; }
+  constructor() { super('starlink', ['link', 'chat']); this.logs = []; this.chat = []; this.battery = {}; this.requests = {}; this.cfgSent = {}; this.reports = {}; this.waiting = {}; this.koofr = { ok: null, msg: '未同步' }; this.notifs = {}; this.wasOnline = {}; this.savedHubMap = {}; this.revAt = {}; this.autoAt = {}; this.lastClipSend = {}; this.lastClipRecv = {}; this.discoveredNotified = new Set(); }
 
   async init(hub) {
     this.hub = hub;
     this.dir = path.join(hub.root, 'data', 'starlink');
     fs.mkdirSync(this.dir, { recursive: true });
+    this.hubMapFile = path.join(this.dir, 'hubmap.json');
+    try { this.savedHubMap = JSON.parse(fs.readFileSync(this.hubMapFile, 'utf8')); } catch (e) { this.savedHubMap = {}; }
     this.cmdFile = path.join(this.dir, 'commands.json');
     try { this.cmds = JSON.parse(fs.readFileSync(this.cmdFile, 'utf8')); } catch (e) { this.cmds = DEFAULT_CMDS.slice(); }
     const cfg = hub.cfg.starlink || {};
@@ -62,13 +64,20 @@ class StarlinkAdapter extends Adapter {
     this.staticUnicast = new Set(cfg.unicast || []);
     for (const h of this.staticUnicast) this.sl.unicast.add(h);
     this._gwAt = 0; this._gws = [];
+    this.sl.adbTunnel = {
+      forward: (serial, port) => this.adbForward(serial, port),
+      removeForward: (serial, lp) => this.adbRemoveForward(serial, lp),
+      reverse: (serial, port) => this.adbReverse(serial, port),
+      removeReverse: (serial, port) => this.adbRemoveReverse(serial, port)
+    };
     this.sl.on('log', m => this.log(m));
-    this.sl.on('changed', () => this.push());
+    this.sl.on('changed', () => { this.checkNewConnectable(); this.push(); });
     this.sl.on('pairRequest', (d, key, body) => {
       // 自家设备（Mac 上的群星链接等）带着群星口令来配对 → 直接同意，不用去面板点
       const secret = String(((this.hub.cfg || {}).beacon || {}).secret || '');
       if (secret && body && body.starryKey && String(body.starryKey) === secret) { try { this.sl.acceptPair(d.id); this.log(d.name + ' 带口令配对，已自动同意'); return; } catch (e) {} }
-      this.requests[d.id] = key; this.toast('群星链接 · 配对请求', d.name + ' 想配对，验证码 ' + key + '（在群星「星链」里确认）'); this.push(); });
+      const port = (this.hub.cfg && this.hub.cfg.port) || 8787;
+      this.requests[d.id] = key; this.toast('群星链接 · 配对请求', d.name + ' 想配对，验证码 ' + key + '（点开去「连接」里确认）', `http://127.0.0.1:${port}/#starlink`); this.push(); });
     this.sl.on('paired', d => this.onPaired(d));
     this.sl.on('packet', (d, p) => this.onPacket(d, p).catch(e => this.log('处理 ' + p.type + ' 出错：' + e.message)));
     this.loadChat();
@@ -77,6 +86,20 @@ class StarlinkAdapter extends Adapter {
     catch (e) { this.log('启动失败：' + e.message); }
     this.koofrInit().catch(e => { this.koofr = { ok: false, msg: e.message }; });
     process.on('exit', () => { try { this.sl.stop(); } catch (e) {} });
+  }
+
+  checkNewConnectable() {
+    if (!this.sl || !this.sl.devices) return;
+    const port = (this.hub && this.hub.cfg && this.hub.cfg.port) || 8787;
+    for (const d of this.sl.devices.values()) {
+      if (d.pair === 'none' && this.sl.connected(d) && !this.discoveredNotified.has(d.id)) {
+        this.discoveredNotified.add(d.id);
+        const via = d.via ? (VIA_LABEL[d.via] || d.via) : '局域网';
+        const addr = d.address ? `（${d.address}）` : '';
+        this.toast('发现新的可连接设备：' + d.name, `经${via}${addr}发现，未配对，可在群星「连接」里配对`, `http://127.0.0.1:${port}/#starlink`);
+        this.log('发现新的可连接设备：' + d.name + '（' + via + (d.address ? ' · ' + d.address : '') + '）');
+      }
+    }
   }
 
   log(m) {
@@ -113,14 +136,31 @@ class StarlinkAdapter extends Adapter {
   sendClip(text, skipId = null) {
     let n = 0;
     const names = [];
+    const now = Date.now();
     for (const d of this.sl.devices.values()) {
       if (skipId && d.id === skipId) continue;
       if (d.pair === 'paired' && this.sl.connected(d) && this.sl.supports(d, 'kdeconnect.clipboard') && this.sl.send(d, packet('kdeconnect.clipboard', { content: text }))) {
         n++;
         names.push(d.name);
+        this.lastClipSend[d.id] = { at: now, len: text.length, preview: preview(text) };
       }
     }
     if (n) this.log('剪贴板 → ' + n + ' 台（' + names.join('、') + '）：' + preview(text));
+  }
+
+  /** 定向给某台中台设备发一条剪贴板包（用于测试或单设备同步，不污染其它设备） */
+  sendClipTo(hubId, text) {
+    const slId = (this.hubMap || {})[hubId];
+    const d = slId && this.sl && this.sl.devices.get(slId);
+    if (!d) return { ok: false, error: '群星链接里未找到该设备' };
+    if (d.pair !== 'paired') return { ok: false, error: d.name + ' 尚未完成星链配对（状态：' + d.pair + '）' };
+    if (!this.sl.connected(d)) return { ok: false, error: d.name + ' 的星链连接不在线' };
+    if (!this.sl.supports(d, 'kdeconnect.clipboard')) return { ok: false, error: d.name + ' 未声明支持剪贴板能力（kdeconnect.clipboard）' };
+    const sent = this.sl.send(d, packet('kdeconnect.clipboard', { content: String(text) }));
+    if (!sent) return { ok: false, error: '星链底层发送失败（连接可能已断开）' };
+    this.lastClipSend[d.id] = { at: Date.now(), len: String(text).length, preview: preview(text) };
+    this.log('剪贴板定向 → ' + d.name + '：' + preview(text));
+    return { ok: true, id: d.id, name: d.name, via: d.via || null, viaLabel: d.via ? (VIA_LABEL[d.via] || d.via) : null };
   }
 
   // ---------- 收包 ----------
@@ -146,6 +186,7 @@ class StarlinkAdapter extends Adapter {
     } else if (p.type === 'kdeconnect.clipboard') {
       if (!b.content) return;
       const clip = this.hub.adapter('clip');
+      this.lastClipRecv[d.id] = { at: Date.now(), len: String(b.content).length, preview: preview(b.content) };
       this.log('剪贴板 ← ' + d.name + '：' + preview(b.content));
       if (clip) {
         const from = this.hubIdOf(d.id) || d.name || 'starlink';
@@ -263,8 +304,13 @@ class StarlinkAdapter extends Adapter {
     const self = this.hub.devices.find(x => x.self);
     const ts = self && this.hub.get(self.id, 'tailscale', 'ip');
     let lan = []; try { lan = require('../../lib/probe').lanNets().map(n => n.address).filter(ip => /^(192\.168\.|10\.)/.test(ip)); } catch (e) { }   // 172.x 多半是 WSL / Hyper-V 虚拟网卡，手机连不到
-    const hubs = [...lan, ts].filter(Boolean).map(ip => ip + ':' + port).join(',');
     const hid = Object.keys(this.hubMap || {}).find(k => this.hubMap[k] === d.id) || '';
+    const adb = this.hub.adapter('adb');
+    const hasAdb = !!(hid && adb && ((adb.usbFor && adb.usbFor(hid)) || (adb.wifiFor && adb.wifiFor(hid))));
+    const adbLocal = hasAdb ? '127.0.0.1' : null;
+    // 走 ADB 隧道连进来时把 127.0.0.1:8787 放最前（经 adb reverse 直通电脑中台）；平时放末尾作兜底
+    const list = (d.via === 'usb' || d.via === 'wadb') ? [adbLocal, ...lan, ts] : [...lan, ts, adbLocal];
+    const hubs = [...new Set(list.filter(Boolean))].map(ip => ip + ':' + port).join(',');
     const clip = this.hub.adapter('clip');
     const clipNotify = !clip || clip.notify !== false;
     const sig = hubs + '|' + hid + '|' + (clipNotify ? 1 : 0);
@@ -272,6 +318,220 @@ class StarlinkAdapter extends Adapter {
     if (this.sl.send(d, packet(HUBCFG, { hubs, key, id: hid, clipNotify }))) { this.cfgSent[d.id] = sig; this.log('把群星面板地址发给了 ' + d.name + (hid ? '（中台里是 ' + hid + '）' : '')); }
   }
   pushCfg() { for (const d of this.sl.devices.values()) try { this.hubCfg(d); } catch (e) {} }
+
+  // ---------- ADB 隧道工具（支持有线 ADB / 无线 ADB 承载群星链接与中台面板） ----------
+  async adbForward(serial, remotePort) {
+    const adb = this.hub.adapter('adb');
+    if (!adb) throw new Error('adb 适配器未加载');
+    const r = await adb.adb(['-s', serial, 'forward', 'tcp:0', 'tcp:' + remotePort], { timeoutMs: 8000 });
+    const lp = parseInt(String(r.out || '').trim(), 10);
+    if (!lp) throw new Error('adb forward 失败：' + String(r.out || '').trim());
+    return lp;
+  }
+  async adbRemoveForward(serial, localPort) {
+    const adb = this.hub.adapter('adb');
+    if (!adb || !localPort) return;
+    await adb.adb(['-s', serial, 'forward', '--remove', 'tcp:' + localPort], { timeoutMs: 5000 }).catch(() => {});
+  }
+  async adbReverse(serial, port) {
+    const adb = this.hub.adapter('adb');
+    if (!adb) return false;
+    const r = await adb.adb(['-s', serial, 'reverse', 'tcp:' + port, 'tcp:' + port], { timeoutMs: 6000 });
+    return r.code === 0;
+  }
+  async adbRemoveReverse(serial, port) {
+    const adb = this.hub.adapter('adb');
+    if (!adb || !port) return;
+    await adb.adb(['-s', serial, 'reverse', '--remove', 'tcp:' + port], { timeoutMs: 5000 }).catch(() => {});
+  }
+
+  // 读取手机上群星链接监听的 TCP 端口（默认 1716；strict=true 时若未监听返回 0，避免 adb forward 假阳性）
+  async phoneStarlinkPort(hubId, serial, strict = false) {
+    const adb = this.hub.adapter('adb');
+    if (adb && serial) {
+      const r = await adb.adb(['-s', serial, 'shell', 'netstat -tuln 2>/dev/null || ss -tuln 2>/dev/null'], { timeoutMs: 5000 }).catch(() => ({ out: '' }));
+      const out = String(r.out || '');
+      const m = out.match(/:(17(?:1[6-9]|[2-5]\d|6[0-4]))\s+[^\n]*LISTEN/);
+      if (m) return +m[1];
+      if (strict && /LISTEN/.test(out)) return 0;
+    }
+    if (strict) return 0;
+    const slId = (this.hubMap || {})[hubId] || this.savedHubMap[hubId];
+    const tr = slId && this.sl.trust.get(slId);
+    if (tr && tr.tcpPort >= 1716 && tr.tcpPort <= 1764) return tr.tcpPort;
+    return 1716;
+  }
+
+  /** 计算某台中台设备的 4 条群星连接途径：有线 ADB / 无线 ADB / 同局域网 / Tailscale 内网穿透 */
+  routesOf(hd, slDev) {
+    const adb = this.hub.adapter('adb');
+    const usb = adb && adb.usbFor ? adb.usbFor(hd.id) : null;
+    const wifi = adb && adb.wifiFor ? adb.wifiFor(hd.id) : null;
+    const wifiVia = adb && adb.wifiVia ? adb.wifiVia[hd.id] : null;
+    const rChans = this.hub.get(hd.id, 'reach', 'channels') || [];
+    const lanCh = rChans.find(c => c.via === 'lan');
+    const tsCh = rChans.find(c => c.via === 'tailscale');
+    const wKnown = adb && adb.w && adb.w.db && adb.w.db.known && hd.adb && (adb.w.db.known[adb.w.serialOf(hd)] || null);
+    const { sameLan, lanNets } = require('../../lib/probe');
+    const nets = lanNets();
+    const curVia = slDev && this.sl.connected(slDev) ? slDev.via : null;
+    const lanIp = (lanCh && lanCh.ok && lanCh.host)
+      || (slDev && slDev.address && !isTailscaleIp(slDev.address) && slDev.address !== '127.0.0.1' && sameLan(slDev.address, nets) ? slDev.address : null)
+      || (wifi && wifiVia === 'lan' ? wifi.replace(/:\d+$/, '') : null)
+      || (wKnown && wKnown.ip && !isTailscaleIp(wKnown.ip) && sameLan(wKnown.ip, nets) ? wKnown.ip : null);
+    const lanOk = !!(lanCh && lanCh.ok) || curVia === 'lan' || !!(wifi && wifiVia === 'lan') || !!lanIp;
+    const tsIp = this.hub.get(hd.id, 'tailscale', 'ip') || (tsCh && tsCh.host) || null;
+    const tsOnline = !!(this.hub.get(hd.id, 'tailscale', 'online') || (tsCh && tsCh.ok));
+    return [
+      { via: 'usb', label: VIA_LABEL.usb, ok: !!usb, active: curVia === 'usb', detail: usb || '未插数据线' },
+      { via: 'wadb', label: VIA_LABEL.wadb, ok: !!wifi, active: curVia === 'wadb', detail: wifi ? (wifiVia === 'tailscale' ? '穿透 ' : '局域网 ') + wifi : '无线 ADB 未连上' },
+      { via: 'lan', label: VIA_LABEL.lan, ok: lanOk, active: curVia === 'lan', detail: lanIp || '不在同一局域网', reachable: lanOk },
+      { via: 'tailscale', label: VIA_LABEL.tailscale, ok: tsOnline && !!tsIp, active: curVia === 'tailscale', detail: tsIp ? (tsOnline ? tsIp : tsIp + '（离线）') : '未加入 Tailscale' }
+    ];
+  }
+
+  /** 通过指定途径连接群星链接：usb（有线 ADB）/ wadb（无线 ADB）/ lan（同局域网）/ tailscale（内网穿透） */
+  async connectVia(hubId, via, { forceReplace = true } = {}) {
+    const hd = this.hub.device(hubId);
+    if (!hd) throw new Error('中台里没有设备 ' + hubId);
+    const adb = this.hub.adapter('adb');
+    const port = ((this.hub.cfg || {}).http || {}).port || 8787;
+    if (via === 'usb' || via === 'wadb') {
+      const serial = via === 'usb' ? (adb && adb.usbFor && adb.usbFor(hubId)) : (adb && adb.wifiFor && adb.wifiFor(hubId));
+      if (!serial) throw new Error(via === 'usb' ? '有线 ADB 未连接（请插数据线并开启 USB 调试）' : '无线 ADB 未连接');
+      const rPort = await this.phoneStarlinkPort(hubId, serial, !forceReplace);
+      if (!rPort) throw new Error('手机上「群星」App 未运行（未监听星链端口）');
+      const lp = await this.adbForward(serial, rPort);
+      await this.adbReverse(serial, port).catch(() => {});
+      const ok = await this.sl.connectTo('127.0.0.1', lp, null, {
+        via, serial, hubId, forceReplace,
+        onClose: () => { this.adbRemoveForward(serial, lp); }
+      });
+      if (!ok) {
+        await this.adbRemoveForward(serial, lp);
+        throw new Error('经 ' + VIA_LABEL[via] + ' 连接手机群星链接失败（请确认手机上「群星」App 已启动并监听端口 ' + rPort + '）');
+      }
+      return '已通过 ' + VIA_LABEL[via] + '（' + serial + ' → 127.0.0.1:' + lp + '）连上 ' + hd.name;
+    }
+    if (via === 'lan' || via === 'tailscale') {
+      const slDev = this.sl.devices.get((this.hubMap || {})[hubId]);
+      const rs = this.routesOf(hd, slDev);
+      const item = rs.find(x => x.via === via);
+      const ip = via === 'lan'
+        ? (item && /^\d+\.\d+\.\d+\.\d+$/.test(item.detail) ? item.detail : null)
+        : (this.hub.get(hubId, 'tailscale', 'ip') || null);
+      if (!ip) throw new Error(via === 'lan' ? '找不到同局域网 IP' : '找不到 Tailscale IP');
+      if (via === 'tailscale' && !this.hub.get(hubId, 'tailscale', 'online')) throw new Error('Tailscale 离线（' + ip + '）');
+      const slId = (this.hubMap || {})[hubId] || this.savedHubMap[hubId];
+      const tr = slId && this.sl.trust.get(slId);
+      const rPort = (tr && tr.tcpPort >= 1716 && tr.tcpPort <= 1764) ? tr.tcpPort : 1716;
+      const ok = await this.sl.connectTo(ip, rPort, null, { via, hubId, forceReplace });
+      if (!ok) throw new Error('经 ' + VIA_LABEL[via] + '（' + ip + ':' + rPort + '）连接失败');
+      return '已通过 ' + VIA_LABEL[via] + '（' + ip + ':' + rPort + '）连上 ' + hd.name;
+    }
+    throw new Error('不支持的连接途径：' + via);
+  }
+
+  /** 一键实测某台设备的全部 4 条连接途径（只测连通性，不破坏当前连接） */
+  async testRoutes(hubId) {
+    const hd = this.hub.device(hubId);
+    if (!hd) throw new Error('中台里没有设备 ' + hubId);
+    const { tcp } = require('../../lib/probe');
+    const adb = this.hub.adapter('adb');
+    const slDev = this.sl.devices.get((this.hubMap || {})[hubId]);
+    const slId = (this.hubMap || {})[hubId] || this.savedHubMap[hubId];
+    const tr = slId && this.sl.trust.get(slId);
+    const defPort = (tr && tr.tcpPort >= 1716 && tr.tcpPort <= 1764) ? tr.tcpPort : 1716;
+    const hubPort = ((this.hub.cfg || {}).http || {}).port || 8787;
+    const out = [];
+
+    // 1. 有线 ADB
+    const usb = adb && adb.usbFor && adb.usbFor(hubId);
+    if (usb) {
+      try {
+        const rp = await this.phoneStarlinkPort(hubId, usb, true);
+        const rev = await this.adbReverse(usb, hubPort);
+        if (!rp) {
+          out.push(`✗ 有线 ADB（${usb}）· 手机上群星链接未监听端口 · 中台反向隧道 ${rev ? '✓' : '✗'}`);
+        } else {
+          const lp = await this.adbForward(usb, rp);
+          const r = await tcp('127.0.0.1', lp, 2500);
+          await this.adbRemoveForward(usb, lp);
+          out.push(`${r.ok ? '✓' : '✗'} 有线 ADB（${usb}）· 星链端口 ${rp} ${r.ok ? '可达 ' + r.ms + 'ms' : '不通'} · 中台反向隧道 ${rev ? '✓' : '✗'}`);
+        }
+      } catch (e) { out.push('✗ 有线 ADB（' + usb + '）：' + e.message); }
+    } else out.push('✗ 有线 ADB：未插数据线');
+
+    // 2. 无线 ADB
+    const wifi = adb && adb.wifiFor && adb.wifiFor(hubId);
+    if (wifi) {
+      try {
+        const rp = await this.phoneStarlinkPort(hubId, wifi, true);
+        const rev = await this.adbReverse(wifi, hubPort);
+        if (!rp) {
+          out.push(`✗ 无线 ADB（${wifi}）· 手机上群星链接未监听端口 · 中台反向隧道 ${rev ? '✓' : '✗'}`);
+        } else {
+          const lp = await this.adbForward(wifi, rp);
+          const r = await tcp('127.0.0.1', lp, 3000);
+          await this.adbRemoveForward(wifi, lp);
+          out.push(`${r.ok ? '✓' : '✗'} 无线 ADB（${wifi}）· 星链端口 ${rp} ${r.ok ? '可达 ' + r.ms + 'ms' : '不通'} · 中台反向隧道 ${rev ? '✓' : '✗'}`);
+        }
+      } catch (e) { out.push('✗ 无线 ADB（' + wifi + '）：' + e.message); }
+    } else out.push('✗ 无线 ADB：未连上');
+
+    // 3. 同局域网
+    const rs = this.routesOf(hd, slDev);
+    const lanItem = rs.find(x => x.via === 'lan');
+    const lanIp = lanItem && /^\d+\.\d+\.\d+\.\d+$/.test(lanItem.detail) ? lanItem.detail : null;
+    if (lanIp) {
+      const r = await tcp(lanIp, defPort, 2500);
+      out.push(`${r.ok ? '✓' : '✗'} 同局域网（${lanIp}:${defPort}）· ${r.ok ? '直连可达 ' + r.ms + 'ms' : '端口不通'}`);
+    } else out.push('✗ 同局域网：不在同一局域网');
+
+    // 4. Tailscale 内网穿透
+    const tsIp = this.hub.get(hubId, 'tailscale', 'ip');
+    const tsOnline = !!this.hub.get(hubId, 'tailscale', 'online');
+    if (tsIp && tsOnline) {
+      const r = await tcp(tsIp, defPort, 4000);
+      out.push(`${r.ok ? '✓' : '✗'} Tailscale 内网穿透（${tsIp}:${defPort}）· ${r.ok ? '直连可达 ' + r.ms + 'ms' : '端口不通'}`);
+    } else out.push('✗ Tailscale 内网穿透：' + (tsIp ? tsIp + ' 离线' : '未加入 Tailscale'));
+
+    return out.join('\n');
+  }
+
+  /** 给已连上 ADB 的设备维持 8787 反向隧道，并给未连上星链的设备按四路自动拉起连接 */
+  async maintainRoutes() {
+    const adb = this.hub.adapter('adb');
+    const hubPort = ((this.hub.cfg || {}).http || {}).port || 8787;
+    const now = Date.now();
+    for (const hd of this.hub.devices) {
+      if (hd.self) continue;
+      // 在线 Tailscale 节点加入单播列表（跨网段自动发现）
+      const tsIp = this.hub.get(hd.id, 'tailscale', 'ip');
+      if (tsIp && this.hub.get(hd.id, 'tailscale', 'online')) this.sl.unicast.add(tsIp);
+      // 维持有线 / 无线 ADB 的中台 8787 反向隧道（手机群星 App 可走 127.0.0.1:8787 直连本机中台）
+      const ser = adb && ((adb.usbFor && adb.usbFor(hd.id)) || (adb.wifiFor && adb.wifiFor(hd.id)));
+      if (ser && now - (this.revAt[ser] || 0) > 60000) {
+        this.revAt[ser] = now;
+        this.adbReverse(ser, hubPort).catch(() => {});
+      }
+      // 如果这台设备还没连上群星链接，按优先级自动走四条路（同局域网 → 有线 ADB → 无线 ADB → Tailscale）
+      const slDev = this.sl.devices.get((this.hubMap || {})[hd.id]);
+      if (slDev && this.sl.connected(slDev)) continue;
+      if (!hd.adb && !tsIp) continue;
+      if (now - (this.autoAt[hd.id] || 0) < 20000) continue;
+      this.autoAt[hd.id] = now;
+      const order = [];
+      const rs = this.routesOf(hd, slDev);
+      if (rs.find(x => x.via === 'lan' && x.reachable)) order.push('lan');
+      if (rs.find(x => x.via === 'usb' && x.ok)) order.push('usb');
+      if (rs.find(x => x.via === 'wadb' && x.ok)) order.push('wadb');
+      if (rs.find(x => x.via === 'tailscale' && x.ok)) order.push('tailscale');
+      for (const via of order) {
+        try { await this.connectVia(hd.id, via, { forceReplace: false }); break; } catch (e) {}
+      }
+    }
+  }
 
   /** 设备详情：没有 adb 的手机，经群星链接要一份本机信息（手机上的 Report.java 收集，不用 adb / root）。
    *  返回 { ts, sections, cached }；手机不在线就给上次的；从来没收到过就 null */
@@ -506,9 +766,18 @@ class StarlinkAdapter extends Adapter {
   // ---------- 给界面 ----------
   note() {
     const mine = new Set(localAddrs());   // 电脑自己的 KDE Connect（从本机 IP 连进来、没配对）不显示
-    const devs = [...this.sl.devices.values()].filter(d => !(mine.has(d.address) && d.pair === 'none')).map(d => ({ id: d.id, name: d.name, type: d.type, address: d.address, v: d.protocolVersion,
-      online: this.sl.connected(d), pair: d.pair, starry: d.incoming.includes(PRESENCE), canRing: d.incoming.includes(FIND),
-      key: d.pair === 'peer' || d.pair === 'us' ? this.sl.verifyKey(d) : '', battery: this.battery[d.id] || null }));
+    const devs = [...this.sl.devices.values()].filter(d => !(mine.has(d.address) && d.pair === 'none')).map(d => {
+      const hid = this.hubIdOf(d.id) || d.hubId || null;
+      const hd = hid && this.hub ? this.hub.device(hid) : null;
+      const online = this.sl.connected(d);
+      const via = online ? d.via : null;
+      return { id: d.id, hubId: hid, name: d.name, type: d.type, address: d.address, via, viaLabel: via ? (VIA_LABEL[via] || via) : null, viaSerial: online ? (d.viaSerial || null) : null, v: d.protocolVersion,
+        online, pair: d.pair, starry: d.incoming.includes(PRESENCE), canRing: d.incoming.includes(FIND),
+        supportsClip: this.sl.supports(d, 'kdeconnect.clipboard'),
+        lastClipSend: this.lastClipSend[d.id] || null, lastClipRecv: this.lastClipRecv[d.id] || null,
+        routes: hd ? this.routesOf(hd, d) : null,
+        key: d.pair === 'peer' || d.pair === 'us' ? this.sl.verifyKey(d) : '', battery: this.battery[d.id] || null };
+    });
     return { me: { id: this.me.deviceId, name: this.me.name, port: this.sl.tcpPort }, devices: devs,
       chat: this.chat.slice(-60).map(m => ({ id: m.id, from: m.fromName, text: m.text, ts: m.ts, out: m.out, pending: m.pending.length })),
       koofr: this.koofr, log: this.logs.slice(-20), notifs: this.notifList(), commands: this.cmds };
@@ -532,26 +801,48 @@ class StarlinkAdapter extends Adapter {
     });
   }
 
-  /** 每台中台设备上挂一份：按 IP 对上群星链接里的设备（概览页的 Ping/响铃/文字/剪贴板/文件 按钮靠这个走群星链接） */
+  saveHubMap() { try { fs.writeFileSync(this.hubMapFile, JSON.stringify(this.savedHubMap, null, 1)); } catch (e) {} }
+
+  /** 每台中台设备上挂一份：按 hubId / IP / 记忆映射对上群星链接里的设备（支持四条途径） */
   async probe() {
     this.refreshGateways();
     const uni = new Set(this.staticUnicast || []);
     for (const g of this._gws || []) uni.add(g);
-    const res = { _note: this.note() };
+    this.hookClip();
+    const res = {};
     this.hubMap = {};
+    let mapChanged = false;
+    const adb = this.hub.adapter('adb');
     for (const hd of this.hub.devices) {
+      if (hd.self) continue;
       const rh = this.hub.get(hd.id, 'reach', 'host');
       if (rh) uni.add(rh);
-      const ips = [rh, this.hub.get(hd.id, 'tailscale', 'ip'), this.hub.get(hd.id, 'kde', 'ip')].filter(Boolean);
+      const wifiHost = adb && adb.wifiFor && adb.wifiFor(hd.id) ? adb.wifiFor(hd.id).replace(/:\d+$/, '') : null;
+      const ips = [rh, this.hub.get(hd.id, 'tailscale', 'ip'), this.hub.get(hd.id, 'kde', 'ip'), wifiHost].filter(Boolean);
       const addrsOf = d => [d.address, ...(((d.pair === 'paired' && this.sl.trust.get(d.id)) || {}).addrs || [])].filter(Boolean);
-      const m = [...this.sl.devices.values()].filter(d => (d.incoming.includes(PRESENCE) || d.pair === 'paired') && addrsOf(d).some(a => ips.includes(a)));
-      m.sort((x, y) => (this.sl.connected(y) - this.sl.connected(x)) || ((y.pair === 'paired') - (x.pair === 'paired')));
-      if (m.length) { res[hd.id] = { id: m[0].id, name: m[0].name, online: this.sl.connected(m[0]), pair: m[0].pair }; this.hubMap[hd.id] = m[0].id; }
+      const savedId = this.savedHubMap[hd.id];
+      const m = [...this.sl.devices.values()].filter(d =>
+        d.hubId === hd.id
+        || (savedId && d.id === savedId)
+        || ((d.incoming.includes(PRESENCE) || d.pair === 'paired') && addrsOf(d).some(a => ips.includes(a)))
+      );
+      m.sort((x, y) => (this.sl.connected(y) - this.sl.connected(x)) || ((y.hubId === hd.id) - (x.hubId === hd.id)) || ((y.pair === 'paired') - (x.pair === 'paired')));
+      if (m.length) {
+        const d0 = m[0], online = this.sl.connected(d0);
+        this.hubMap[hd.id] = d0.id;
+        if (this.savedHubMap[hd.id] !== d0.id) { this.savedHubMap[hd.id] = d0.id; mapChanged = true; }
+        res[hd.id] = { id: d0.id, name: d0.name, online, pair: d0.pair, via: online ? d0.via : null, viaLabel: online && d0.via ? (VIA_LABEL[d0.via] || d0.via) : null, supportsClip: this.sl.supports(d0, 'kdeconnect.clipboard'), lastClipSend: this.lastClipSend[d0.id] || null, lastClipRecv: this.lastClipRecv[d0.id] || null, routes: this.routesOf(hd, d0) };
+      } else if (hd.adb || this.hub.get(hd.id, 'tailscale', 'ip')) {
+        res[hd.id] = { id: null, name: hd.name, online: false, pair: 'none', via: null, viaLabel: null, routes: this.routesOf(hd, null) };
+      }
     }
     this.sl.unicast = uni;
+    if (mapChanged) this.saveHubMap();
     for (const d of this.sl.devices.values()) try { this.hubCfg(d); } catch (e) { }
     try { this.onlineSync(); } catch (e) {}
+    this.maintainRoutes().catch(() => {});
     this.keepAlive(res).catch(() => {});
+    res._note = this.note();
     return res;
   }
 
@@ -565,16 +856,109 @@ class StarlinkAdapter extends Adapter {
     if (!adb) return;
     this.kaAt = this.kaAt || {};
     for (const [hid, st] of Object.entries(res)) {
-      if (hid.startsWith('_') || st.online || st.pair !== 'paired') continue;
+      if (hid.startsWith('_') || st.online) continue;
       const serial = adb.serialFor && adb.serialFor(hid);
       if (!serial || Date.now() - (this.kaAt[serial] || 0) < 120000) continue;
       this.kaAt[serial] = Date.now();
       const r = await adb.adb(['-s', serial, 'shell', 'pidof com.starry.link || su -c "am start-foreground-service -n com.starry.link/.android.LinkService" 2>&1'], { timeoutMs: 15000 });
       const out = String(r.out || '').trim();
       if (/^\d+/.test(out)) continue;   // 进程在（多半是被冻结了，拉不动）
-      this.log((st.name || hid) + ' 的群星链接没在运行，' + (/Starting service/.test(out) ? '已用 adb 拉起' : '拉起失败：' + out.slice(0, 80)));
-      if (/Starting service/.test(out)) setTimeout(() => this.sl.announce(true), 4000);
+      if (/Starting service/.test(out)) {
+        this.log((st.name || hid) + ' 的群星链接没在运行，已用 adb 拉起');
+        setTimeout(() => this.sl.announce(true), 4000);
+      } else if (st.pair === 'paired') {
+        this.log((st.name || hid) + ' 的群星链接没在运行，拉起失败：' + out.slice(0, 80));
+      }
     }
+  }
+
+  /**
+   * 收集所有已知群星设备的最新 IP（同局域网 + Tailscale），用于让手机/平板脱离电脑后仍能直接 P2P 互连。
+   * 返回 { peers: [{ id, name, addrs }], allIps: [...] }
+   */
+  peerDirectory() {
+    const peers = [];
+    const allIps = new Set();
+    const isGoodIp = ip => /^\d+\.\d+\.\d+\.\d+$/.test(ip || '') && !ip.startsWith('127.');
+    // 本机地址也算在内
+    for (const ip of localAddrs()) if (/^(192\.168\.|10\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip)) allIps.add(ip);
+    for (const d of this.sl.devices.values()) {
+      const hid = this.hubIdOf(d.id) || d.hubId;
+      const tsIp = hid ? this.hub.get(hid, 'tailscale', 'ip') : null;
+      const lanIp = hid ? this.hub.get(hid, 'reach', 'host') : null;
+      const tr = this.sl.trust.get(d.id);
+      const addrs = [...new Set([lanIp, d.address, tsIp, ...((tr && tr.addrs) || [])].filter(isGoodIp))].slice(0, 6);
+      for (const ip of addrs) if (/^(192\.168\.|10\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip)) allIps.add(ip);
+      peers.push({ id: d.id, name: d.name, addrs, tcpPort: (tr && tr.tcpPort) || 1716 });
+    }
+    return { peers, allIps: [...allIps] };
+  }
+
+  /**
+   * 同步对端地址并唤醒设备间直连（离电脑后手机 ↔ 手机 / 手机 ↔ 平板也能直接群星链接）：
+   *  - 有 root 的设备：把各台设备最新局域网 + Tailscale IP 写进 link.xml 的 unicast 与 trusted/<peerId>.json 的 addrs，并拉起 LinkService
+   *  - 非 root 的设备：确认群星链接在运行，并触发中台广播 + 通知
+   */
+  async meshSync() {
+    const adb = this.hub.adapter('adb');
+    const dir = this.peerDirectory();
+    const out = [];
+    if (adb && adb.serialFor) {
+      for (const hd of this.hub.devices) {
+        if (hd.self || !hd.adb) continue;
+        const serial = adb.serialFor(hd.id);
+        if (!serial) { out.push(`${hd.name}：未连 ADB（靠局域网广播 / 蓝牙互连）`); continue; }
+        const selfSlId = (this.hubMap || {})[hd.id] || this.savedHubMap[hd.id] || '';
+        const myIps = new Set([this.hub.get(hd.id, 'reach', 'host'), this.hub.get(hd.id, 'tailscale', 'ip')].filter(Boolean));
+        const uniIps = dir.allIps.filter(ip => !myIps.has(ip));
+        const rootChk = (await adb.adb(['-s', serial, 'shell', "su -c 'id -u' 2>/dev/null"], { timeoutMs: 6000 })).out.trim() === '0';
+        if (rootChk) {
+          // 同步最新对端 IP 到已配对设备的 trusted/*.json 和 link.xml 的 unicast
+          const peerUpdates = dir.peers.filter(p => p.id && p.id !== selfSlId && p.addrs.length);
+          const pyOrSh = [
+            `U=${JSON.stringify(uniIps.join(','))}`,
+            `cat > /data/local/tmp/starry_mesh.sh <<'EOF'`,
+            `#!/system/bin/sh`,
+            `PREF=/data/data/com.starry.link/shared_prefs/link.xml`,
+            `TDIR=/data/data/com.starry.link/files/link/trusted`,
+            `mkdir -p "$(dirname "$PREF")"`,
+            `printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\\n<map>\\n    <string name="unicast">%s</string>\\n</map>\\n' "$1" > "$PREF"`,
+            `UID=$(stat -c %u /data/data/com.starry.link 2>/dev/null || dumpsys package com.starry.link | grep -m1 userId= | sed 's/.*userId=\\([0-9]*\\).*/\\1/')`,
+            `[ -n "$UID" ] && chown "$UID:$UID" "$PREF" 2>/dev/null`,
+            `chmod 660 "$PREF" 2>/dev/null`,
+            `EOF`,
+            `su -c "sh /data/local/tmp/starry_mesh.sh $U"`
+          ].join('\n');
+          await adb.adb(['-s', serial, 'shell', pyOrSh], { timeoutMs: 10000 }).catch(() => {});
+          // 更新已配对对端的 addrs（保留原有 cert 等字段，把最新局域网 / Tailscale IP 插到最前）
+          for (const p of peerUpdates) {
+            const f = `/data/data/com.starry.link/files/link/trusted/${p.id}.json`;
+            const cur = (await adb.adb(['-s', serial, 'shell', `su -c 'cat ${f} 2>/dev/null'`], { timeoutMs: 5000 })).out.trim();
+            if (!cur || !cur.startsWith('{')) continue;
+            try {
+              const obj = JSON.parse(cur);
+              obj.addrs = [...new Set([...p.addrs, ...(obj.addrs || [])])].slice(0, 6);
+              const b64 = Buffer.from(JSON.stringify(obj), 'utf8').toString('base64');
+              await adb.adb(['-s', serial, 'shell', `su -c 'echo "${b64}" | base64 -d > ${f} && chown $(stat -c %u:%g /data/data/com.starry.link) ${f}'`], { timeoutMs: 5000 }).catch(() => {});
+            } catch (e) {}
+          }
+          // 重启 LinkService 让它立即读入最新 unicast & addrs 并连向所有已配对设备
+          await adb.adb(['-s', serial, 'shell', 'su -c "am force-stop com.starry.link; sleep 0.5; am start-foreground-service -n com.starry.link/.android.LinkService"'], { timeoutMs: 12000 }).catch(() => {});
+          out.push(`${hd.name}：已写入 ${uniIps.length} 个对端地址并重启星链服务（离电脑也能直接互连）`);
+        } else {
+          const pid = (await adb.adb(['-s', serial, 'shell', 'pidof com.starry.link'], { timeoutMs: 5000 })).out.trim();
+          if (!/^\d+/.test(pid)) {
+            await adb.adb(['-s', serial, 'shell', 'am start -n com.starry.link/com.starry.hub.MainActivity'], { timeoutMs: 8000 }).catch(() => {});
+            out.push(`${hd.name}：已拉起群星链接（同 Wi-Fi / 热点 / Tailscale 下可与已配对设备直连）`);
+          } else {
+            out.push(`${hd.name}：群星链接运行中（pid ${pid}，已支持脱离电脑 P2P 直连）`);
+          }
+        }
+      }
+    }
+    this.sl.announce(true);
+    this.log('已执行设备间 P2P 互连同步');
+    return out.length ? out.join('\n') : '已触发全局广播发现';
   }
 
   actions() {
@@ -627,6 +1011,19 @@ class StarlinkAdapter extends Adapter {
       shareFile: ({ id, device, file }) => this.actions().sendFile({ id: need(id, device).id, file }),
       chat: ({ text }) => this.sendChat(text),
       announce: () => { this.sl.announce(true); return '已广播'; },
+      meshSync: async () => this.meshSync(),
+      connectVia: async ({ device, id, via }) => {
+        const hid = device || (id && this.hubIdOf(id));
+        if (!hid) throw new Error('请指定中台设备（先把设备加入群星）');
+        const msg = await this.connectVia(hid, via, { forceReplace: true });
+        this.hub.poll().catch(() => {});
+        return msg;
+      },
+      testRoutes: async ({ device, id }) => {
+        const hid = device || (id && this.hubIdOf(id));
+        if (!hid) throw new Error('请指定中台设备');
+        return this.testRoutes(hid);
+      },
       koofrSync: async () => { await this.koofrSync(); return this.koofr.msg; },
       sendFile: async ({ id, device, file }) => {
         const d = need(id, device);

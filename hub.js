@@ -59,6 +59,18 @@ function normDevice(d) {
   if (!Array.isArray(d.reach)) d.reach = d.ts ? [{ via: 'lan', host: 'auto' }, { via: 'tailscale', name: d.ts }] : [];
   for (const ch of d.reach) if (ch.via === 'tailscale' && ch.name && !d.ts) d.ts = ch.name;
   if (d.adb && d.adb.tailnet && !d.adb.tailscale) d.adb.tailscale = d.adb.tailnet;
+  // 带 adb 的安卓设备自动补齐四条路：有线 ADB + 同局域网 + 无线 ADB + Tailscale（如有）
+  if (d.adb) {
+    if (!d.reach.some(c => c.via === 'usb')) d.reach.unshift({ via: 'usb' });
+    if (!d.reach.some(c => c.via === 'lan')) {
+      const i = d.reach.findIndex(c => c.via === 'usb');
+      d.reach.splice(i + 1, 0, { via: 'lan', host: 'auto' });
+    }
+    if (!d.reach.some(c => c.via === 'wadb')) {
+      const i = d.reach.findIndex(c => c.via === 'lan');
+      d.reach.splice(i >= 0 ? i + 1 : d.reach.length, 0, { via: 'wadb' });
+    }
+  }
   return d;
 }
 

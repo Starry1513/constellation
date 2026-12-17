@@ -10,8 +10,16 @@ const path = require('path');
 const { Wadb, serialOfName } = require('../../lib/wadb');
 const { AppSync } = require('../../lib/appsync');
 
+const isTsIp = ip => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(String(ip || ''));
+const isUsbSerial = s => !!s && !/:\d+$/.test(s) && !/_adb-tls-connect/.test(s);
+
 class AdbAdapter extends Adapter {
-  constructor() { super('adb', ['adb', 'mirror']); this.serial = {}; this.via = {}; this.lastConnect = {}; this.info = {}; this.infoAt = {}; this.staleN = {}; }
+  constructor() {
+    super('adb', ['adb', 'mirror']);
+    this.serial = {}; this.via = {}; this.usbSerial = {}; this.wifiSerial = {}; this.wifiVia = {};
+    this.usbAll = []; this.wlanIpAt = {};
+    this.lastConnect = {}; this.info = {}; this.infoAt = {}; this.staleN = {};
+  }
 
   async init(hub) {
     this.hub = hub;
@@ -23,7 +31,21 @@ class AdbAdapter extends Adapter {
 
   adb(args, opt) { return run(this.exe, args, opt); }
 
+  // macOS 本地网络权限兜底：若旧 adb 守护进程不是由群星.app 拉起的，连局域网会报 No route to host；重启一次让群星.app 重新托管
+  async adbConnect(target, timeoutMs = 10000) {
+    let r = await this.adb(['connect', target], { timeoutMs });
+    if (process.platform === 'darwin' && /No route to host/i.test(r.out || '') && Date.now() - (this.killAt || 0) > 300000) {
+      this.killAt = Date.now();
+      await this.adb(['kill-server'], { timeoutMs: 5000 }).catch(() => {});
+      r = await this.adb(['connect', target], { timeoutMs });
+    }
+    return r;
+  }
+
   serialFor(id) { return this.serial[id] || null; }
+  usbFor(id) { return this.usbSerial[id] || null; }
+  wifiFor(id) { return this.wifiSerial[id] || null; }
+  routesFor(id) { return { usb: this.usbSerial[id] || null, wifi: this.wifiSerial[id] || null, wifiVia: this.wifiVia[id] || null, active: this.serial[id] || null, via: this.via[id] || null }; }
 
   // adb mdns services → [{ name, ip, port }]，20 秒缓存
   async mdns() {
@@ -46,7 +68,10 @@ class AdbAdapter extends Adapter {
       const name = t === 'auto' ? null : t.split('._adb')[0];
       const sn = d.adb.serial || serialOfName(name);   // 按序列号认（服务名后半段变了也认得）
       const hit = mdns.filter(x => (name && x.name === name) || (sn && x.name.startsWith('adb-' + sn + '-')) || (ch.host && x.ip === ch.host));
-      return [...hit.map(x => x.ip + ':' + x.port), ...hit.map(x => x.name + '._adb-tls-connect._tcp'), ...(t === 'auto' ? [] : [t])];
+      const out = [...hit.map(x => x.ip + ':' + x.port), ...hit.map(x => x.name + '._adb-tls-connect._tcp'), ...(t === 'auto' ? [] : [t])];
+      // 同局域网无线 ADB 也支持 adb tcpip 5555（不依赖 mDNS 广播）
+      if (ch.via === 'lan' && ch.host && !out.includes(ch.host + ':5555')) out.push(ch.host + ':5555');
+      return out;
     }
     if (t.startsWith(':')) return ch.host ? [ch.host + t] : [];
     return [t];
@@ -55,62 +80,110 @@ class AdbAdapter extends Adapter {
   async probe() {
     const r = await this.adb(['devices', '-l'], { timeoutMs: 10000 });
     if (r.missing) return { _error: '找不到 adb.exe：' + this.exe };
-    const states = {};
+    const states = {}, usbList = [];
     for (const line of r.out.split('\n')) {
-      const m = line.match(/^(\S+)\s+(device|offline|unauthorized|authorizing|connecting)\b/);
-      if (m) states[m[1]] = m[2];
+      const m = line.match(/^(\S+)\s+(device|offline|unauthorized|authorizing|connecting)\b(.*)$/);
+      if (!m) continue;
+      states[m[1]] = m[2];
+      if (isUsbSerial(m[1])) {
+        const model = ((m[3] || '').match(/model:(\S+)/) || [])[1] || '';
+        usbList.push({ serial: m[1], state: m[2], model: model.replace(/_/g, ' ') });
+      }
     }
+    this.usbAll = usbList;
     const mdns = await this.mdns();
     const res = {};
     for (const d of this.hub.devices) {
       if (!d.adb) continue;
+      const sn = d.adb.serial || serialOfName(d.adb.lan);
       // 把 mDNS 里看到的内网地址告诉选路（下次内网探测就知道去哪找它）
       if (typeof d.adb.lan === 'string' && /_adb-tls-connect/.test(d.adb.lan)) {
         const name = d.adb.lan.split('._adb')[0];
         for (const x of mdns) if (x.name === name) this.hub.hint(d.id, x.ip);
       }
-      // 能通的通道按优先级；reach 还没结果时，按配置里写的顺序全试一遍
-      let routes = this.hub.routes(d.id);
-      if (!this.hub.adapter('reach')) routes = Object.keys(d.adb).filter(k => !['tailnet', 'serial', 'auto', 'tunnel'].includes(k)).map(via => ({ via }));
+      // 1) 有线 ADB（USB 直连）：优先检查序列号是否在 USB 列表里
+      let usb = null;
+      if (sn && states[sn] === 'device' && isUsbSerial(sn)) usb = sn;
+      this.usbSerial[d.id] = usb;
+      // 有线连着时顺手读一次手机 wlan0 IP，喂给同局域网选路 & 无线 ADB
+      if (usb && Date.now() - (this.wlanIpAt[d.id] || 0) > 60000) {
+        this.wlanIpAt[d.id] = Date.now();
+        this.adb(['-s', usb, 'shell', 'ip -4 addr show wlan0 2>/dev/null'], { timeoutMs: 5000 }).then(w => {
+          const m = String(w.out || '').match(/inet\s+([\d.]+)\//);
+          if (m && m[1] && !m[1].startsWith('127.')) {
+            this.hub.hint(d.id, m[1]);
+            if (this.w && this.w.db && sn) {
+              const k = this.w.db.known[sn];
+              if (!k || k.ip !== m[1]) { this.w.db.known[sn] = { ip: m[1], at: Date.now() }; this.w.save(); }
+            }
+          }
+        }).catch(() => {});
+      }
+
+      // 2) 无线 ADB（同局域网 / Tailscale）：只挑网络通道
+      let routes = this.hub.routes(d.id).filter(c => c.via !== 'usb' && c.via !== 'wadb');
+      if (!this.hub.adapter('reach')) routes = Object.keys(d.adb).filter(k => !['tailnet', 'serial', 'auto', 'tunnel', 'usb', 'wadb'].includes(k)).map(via => ({ via }));
       if (d.adb.tunnel === false) routes = routes.filter(r => r.via === 'lan');   // 内网穿透关了：只走内网
-      let serial = null, via = null, tried = [];
+      // 即使 reach 里 lan 还没探测到，如果 wadb 记住过内网 IP 且当前已有 ip:port 在线，也要认出来
+      const knownIp = sn && this.w && this.w.db && this.w.db.known && this.w.db.known[sn] && this.w.db.known[sn].ip;
+      let wifi = null, wifiVia = null, tried = [];
       for (const ch of routes) {
         const ts = this.targets(d, ch, mdns);
         // mDNS 没广播（或广播了带 " (2)" 的重名服务）时：已经连着的 ip:port / 同名服务也算这台
         const nm = typeof d.adb[ch.via] === 'string' && /_adb-tls-connect/.test(d.adb[ch.via]) ? d.adb[ch.via].split('._adb')[0] : null;
         for (const k of Object.keys(states)) if (!ts.includes(k) && ((ch.host && k.startsWith(ch.host + ':')) || (nm && k.replace(/\s*\(\d+\)/, '').startsWith(nm + '._adb')))) ts.push(k);
         const ok = ts.find(t => states[t] === 'device');
-        if (ok) { serial = ok; via = ch.via; break; }
+        if (ok) { wifi = ok; wifiVia = ch.via; break; }
         tried.push([ch, ts]);
       }
-      // 优先级更高的通道通了但 adb 还没连上 → 自动 adb connect（每个目标最多每分钟一次）
-      for (const [ch, ts] of d.adb.auto === false ? [] : (serial ? tried.filter(([c]) => routes.indexOf(c) < routes.findIndex(x => x.via === via)) : tried)) {
+      if (!wifi && knownIp) {
+        const hit = Object.keys(states).find(k => states[k] === 'device' && k.startsWith(knownIp + ':'));
+        if (hit) { wifi = hit; wifiVia = isTsIp(knownIp) ? 'tailscale' : 'lan'; }
+      }
+      // 优先级更高的无线通道通了但无线 adb 还没连上 → 自动 adb connect（每个目标最多每分钟一次）
+      for (const [ch, ts] of d.adb.auto === false ? [] : (wifi ? tried.filter(([c]) => routes.indexOf(c) < routes.findIndex(x => x.via === wifiVia)) : tried)) {
         const t = ts.find(x => /^[\w.-]+:\d+$/.test(x));
         if (!t || Date.now() - (this.lastConnect[t] || 0) < 60000) continue;
         this.lastConnect[t] = Date.now();
-        await this.adb(['connect', t], { timeoutMs: 8000 });
+        await this.adbConnect(t, 8000);
         const again = await this.adb(['-s', t, 'get-state'], { timeoutMs: 5000 });
-        if (again.out.trim() === 'device') { serial = t; via = ch.via; states[t] = 'device'; break; }
+        if (again.out.trim() === 'device') { wifi = t; wifiVia = ch.via; states[t] = 'device'; break; }
       }
-      const any = Object.values(d.adb).flatMap(t => [t]).map(t => states[t]).find(Boolean);
+      this.wifiSerial[d.id] = wifi; this.wifiVia[d.id] = wifiVia;
+
+      // 综合选路：有线 ADB 优先，没有有线时走无线 ADB
+      let serial = usb || wifi, via = usb ? 'usb' : wifiVia;
+      const any = [sn, ...Object.values(d.adb)].map(t => states[t]).find(Boolean);
       this.serial[d.id] = serial; this.via[d.id] = via;
-      const ch = serial && routes.find(c => c.via === via);
-      const st = { state: serial ? 'connected' : (any || 'offline'), via, viaLabel: ch ? ch.label : null, serial };
+      const ch = via && via !== 'usb' && routes.find(c => c.via === via);
+      const viaLabel = via === 'usb' ? '有线 ADB' : (ch ? ch.label : (via === 'lan' ? '同局域网无线 ADB' : via === 'tailscale' ? 'Tailscale 无线 ADB' : null));
+      const st = {
+        state: serial ? 'connected' : (any || 'offline'),
+        via, viaLabel, serial,
+        usb: usb || null,
+        wifi: wifi || null,
+        wifiVia: wifiVia || null
+      };
       if (serial) Object.assign(st, await this.deviceInfo(d.id, serial));
       if (serial && st.stale) {
         // 别再把一条死连接当成「已连接」交给别的功能；连续两次没响应就断开它，让上面的自动重连接手
         this.staleN[d.id] = (this.staleN[d.id] || 0) + 1;
         st.state = 'stale';
         this.serial[d.id] = null;
-        if (this.staleN[d.id] >= 2) {
-          await this.adb(['disconnect', serial], { timeoutMs: 5000 });
-          this.staleN[d.id] = 0;
+        if (via !== 'usb') {
+          this.wifiSerial[d.id] = null;
+          if (this.staleN[d.id] >= 2) {
+            await this.adb(['disconnect', serial], { timeoutMs: 5000 });
+            this.staleN[d.id] = 0;
+          }
+        } else {
+          this.usbSerial[d.id] = null;
         }
       } else if (serial) this.staleN[d.id] = 0;
       delete st.stale;
       res[d.id] = st;
     }
-    try { await this.w.tick(states); } catch (e) {}
+    try { await this.w.tick(states, usbList); } catch (e) {}
     res._note = Object.assign(this.w.status(), { apps: this.apps.status() });
     return res;
   }
@@ -164,22 +237,57 @@ class AdbAdapter extends Adapter {
         if (r.code !== 0 && !String(r.out || '').trim()) throw new Error('adb 执行失败（退出码 ' + r.code + '），' + s + ' 可能已断开');
         return r.out;
       },
-      // 手动重连：按通道优先级挨个 adb connect
+      // 手动重连：按通道优先级挨个 adb connect（有线已连上时也能顺手连上无线 ADB）
       connect: async ({ device }) => {
         const d = this.hub.device(device);
         if (!d || !d.adb) throw new Error('这台设备没有配置 adb');
         const mdns = await this.mdns();
         const out = [];
-        for (const ch of this.hub.routes(device)) {
+        if (this.usbSerial[device]) out.push('有线 ADB ' + this.usbSerial[device] + ' → 已连接');
+        for (const ch of this.hub.routes(device).filter(c => c.via !== 'usb' && c.via !== 'wadb')) {
           const t = this.targets(d, ch, mdns).find(x => /^[\w.-]+:\d+$/.test(x));
           if (!t) continue;
           this.lastConnect[t] = Date.now();
-          const r = (await this.adb(['connect', t], { timeoutMs: 10000 })).out.trim();
+          const r = (await this.adbConnect(t, 10000)).out.trim();
           out.push(ch.label + ' ' + t + ' → ' + r);
           if (/connected to|already connected/.test(r)) break;
         }
-        if (!out.length) throw new Error('现在没有能用的通道（内网和穿透都不通）');
+        if (!out.length) throw new Error('现在没有能用的通道（有线、内网和穿透都不通）');
         return out.join('\n');
+      },
+      // 经有线 ADB 一键开启并连上无线 ADB（adb tcpip 5555 → 读 wlan0 IP → adb connect）
+      enableWifi: async ({ device }) => {
+        const d = this.hub.device(device);
+        if (!d || !d.adb) throw new Error('这台设备没有配置 adb');
+        const usb = this.usbSerial[device];
+        if (!usb) throw new Error('先用数据线把设备连上电脑（有线 ADB）');
+        const curPort = (await this.adb(['-s', usb, 'shell', 'getprop service.adb.tcp.port'], { timeoutMs: 6000 })).out.trim();
+        const msgs = [];
+        if (curPort !== '5555') {
+          const r = (await this.adb(['-s', usb, 'tcpip', '5555'], { timeoutMs: 10000 })).out.trim();
+          msgs.push('开启 5555：' + (r || 'ok'));
+          await new Promise(ok => setTimeout(ok, 1500));
+        } else {
+          msgs.push('设备 5555 端口已开启');
+        }
+        const ipOut = (await this.adb(['-s', usb, 'shell', 'ip -4 addr show wlan0 2>/dev/null'], { timeoutMs: 6000 })).out;
+        const m = String(ipOut || '').match(/inet\s+([\d.]+)\//);
+        if (m && m[1]) {
+          this.hub.hint(device, m[1]);
+          const target = m[1] + ':5555';
+          const cr = (await this.adbConnect(target, 10000)).out.trim();
+          msgs.push('同局域网无线 ADB ' + target + ' → ' + cr);
+        } else {
+          msgs.push('手机没连 Wi-Fi（未读到 wlan0 IP）');
+        }
+        const tsIp = this.hub.get(device, 'tailscale', 'ip');
+        if (tsIp && this.hub.get(device, 'tailscale', 'online')) {
+          const target = tsIp + ':5555';
+          const cr = (await this.adbConnect(target, 10000)).out.trim();
+          msgs.push('Tailscale 无线 ADB ' + target + ' → ' + cr);
+        }
+        this.hub.poll().catch(() => {});
+        return msgs.join('\n');
       },
       // 无线 ADB
       wadbPair: async ({ addr, code }) => this.w.pair(String(addr || '').trim(), String(code || '').trim()),
@@ -197,7 +305,13 @@ class AdbAdapter extends Adapter {
       appUpdateAll: async () => this.apps.updateAll(),
       wadbRefresh: async () => { await this.w.mdns(true); return '已重新扫描广播'; },
       wadbTakeover: async () => { this.w.db.takeover = true; this.w.save(); await this.w.takeover(); return '群星已接管无线 ADB'; },
-      disconnect: async ({ device }) => { const s = this.need(device); const r = (await this.adb(['disconnect', s], { timeoutMs: 8000 })).out.trim(); this.lastConnect[s] = Date.now(); return r; },
+      disconnect: async ({ device }) => {
+        const s = this.wifiSerial[device] || this.need(device);
+        if (isUsbSerial(s)) throw new Error('当前是有线 USB 连接，直接拔线即可断开');
+        const r = (await this.adb(['disconnect', s], { timeoutMs: 8000 })).out.trim();
+        this.lastConnect[s] = Date.now();
+        return r;
+      },
       // 给设备装好的"群星信标"一键写入 id / 名字 / 口令并启动（不用在设备上打字）
       beaconSetup: async ({ device }) => {
         const d = this.hub.device(device), b = this.hub.cfg.beacon || {};
@@ -219,7 +333,7 @@ class AdbAdapter extends Adapter {
         if (!exists(this.scrcpy)) throw new Error('找不到 scrcpy.exe：' + this.scrcpy);
         const d = this.hub.device(device);
         const args = ['-s', s, '--window-title', '群星 · ' + (d ? d.name : device), '--stay-awake', '--turn-screen-off'];
-        if (this.via[device] && this.via[device] !== 'lan') args.push('--video-bit-rate=4M', '--max-size=1600'); // 跨网络时降一点码率更稳
+        if (this.via[device] && this.via[device] !== 'lan' && this.via[device] !== 'usb') args.push('--video-bit-rate=4M', '--max-size=1600'); // 跨网络时降一点码率更稳
         launch(this.scrcpy, args, path.dirname(this.scrcpy));
         return '投屏窗口已打开';
       },

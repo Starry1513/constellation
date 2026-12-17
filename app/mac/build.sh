@@ -39,7 +39,7 @@ fi
 echo "→ 编译"
 rm -rf "$BUILD"; mkdir -p "$BUILD"
 swiftc -O -swift-version 5 -o "$BUILD/Starry" "$HERE/main.swift" \
-  -framework Cocoa -framework WebKit 2>&1 | grep -v "warning:" || true
+  -framework Cocoa -framework WebKit -framework UserNotifications 2>&1 | grep -v "warning:" || true
 [ -x "$BUILD/Starry" ] || { echo "✗ 编译失败（上面是错误信息）"; exit 1; }
 
 echo "→ 打包"
