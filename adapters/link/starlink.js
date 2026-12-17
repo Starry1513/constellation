@@ -48,7 +48,9 @@ class StarlinkAdapter extends Adapter {
     this.me = loadOrCreate(path.join(this.dir, 'id'), name, cfg.type || 'laptop');
     if (this.me.name !== name) { this.me.name = name; saveName(this.me); }
     this.sl = new StarLink({ identity: this.me, trustDir: path.join(this.dir, 'trusted'), incoming: CAPS, outgoing: CAPS });
-    for (const h of cfg.unicast || []) this.sl.unicast.add(h);
+    this.staticUnicast = new Set(cfg.unicast || []);
+    for (const h of this.staticUnicast) this.sl.unicast.add(h);
+    this._gwAt = 0; this._gws = [];
     this.sl.on('log', m => this.log(m));
     this.sl.on('changed', () => this.push());
     this.sl.on('pairRequest', (d, key, body) => {
@@ -250,10 +252,13 @@ class StarlinkAdapter extends Adapter {
     let lan = []; try { lan = require('../../lib/probe').lanNets().map(n => n.address).filter(ip => /^(192\.168\.|10\.)/.test(ip)); } catch (e) { }   // 172.x 多半是 WSL / Hyper-V 虚拟网卡，手机连不到
     const hubs = [...lan, ts].filter(Boolean).map(ip => ip + ':' + port).join(',');
     const hid = Object.keys(this.hubMap || {}).find(k => this.hubMap[k] === d.id) || '';
-    const sig = hubs + '|' + hid;
+    const clip = this.hub.adapter('clip');
+    const clipNotify = !clip || clip.notify !== false;
+    const sig = hubs + '|' + hid + '|' + (clipNotify ? 1 : 0);
     if (this.cfgSent[d.id] === sig) return;
-    if (this.sl.send(d, packet(HUBCFG, { hubs, key, id: hid }))) { this.cfgSent[d.id] = sig; this.log('把群星面板地址发给了 ' + d.name + (hid ? '（中台里是 ' + hid + '）' : '')); }
+    if (this.sl.send(d, packet(HUBCFG, { hubs, key, id: hid, clipNotify }))) { this.cfgSent[d.id] = sig; this.log('把群星面板地址发给了 ' + d.name + (hid ? '（中台里是 ' + hid + '）' : '')); }
   }
+  pushCfg() { for (const d of this.sl.devices.values()) try { this.hubCfg(d); } catch (e) {} }
 
   /** 设备详情：没有 adb 的手机，经群星链接要一份本机信息（手机上的 Report.java 收集，不用 adb / root）。
    *  返回 { ts, sections, cached }；手机不在线就给上次的；从来没收到过就 null */
@@ -494,17 +499,41 @@ class StarlinkAdapter extends Adapter {
       koofr: this.koofr, log: this.logs.slice(-20), notifs: this.notifList(), commands: this.cmds };
   }
 
+  /** 异步探测当前局域网默认网关（手机作为热点发起方时，网关就是手机本机 IP） */
+  refreshGateways() {
+    if (!WIN || Date.now() - (this._gwAt || 0) < 30000) return;
+    this._gwAt = Date.now();
+    require('child_process').execFile('route', ['print', '0.0.0.0'], { windowsHide: true, timeout: 4000 }, (err, out) => {
+      if (err || !out) return;
+      const gws = [];
+      for (const line of String(out).split(/\r?\n/)) {
+        const m = line.match(/^\s*0\.0\.0\.0\s+0\.0\.0\.0\s+(\d+\.\d+\.\d+\.\d+)\s+\d+\.\d+\.\d+\.\d+/);
+        if (m && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(m[1]) && !gws.includes(m[1])) gws.push(m[1]);
+      }
+      this._gws = gws;
+      let added = false;
+      for (const g of gws) { if (!this.sl.unicast.has(g)) { this.sl.unicast.add(g); added = true; } }
+      if (added) this.sl.announce(false);
+    });
+  }
+
   /** 每台中台设备上挂一份：按 IP 对上群星链接里的设备（概览页的 Ping/响铃/文字/剪贴板/文件 按钮靠这个走群星链接） */
   async probe() {
+    this.refreshGateways();
+    const uni = new Set(this.staticUnicast || []);
+    for (const g of this._gws || []) uni.add(g);
     const res = { _note: this.note() };
     this.hubMap = {};
     for (const hd of this.hub.devices) {
-      const ips = [this.hub.get(hd.id, 'reach', 'host'), this.hub.get(hd.id, 'tailscale', 'ip'), this.hub.get(hd.id, 'kde', 'ip')].filter(Boolean);
+      const rh = this.hub.get(hd.id, 'reach', 'host');
+      if (rh) uni.add(rh);
+      const ips = [rh, this.hub.get(hd.id, 'tailscale', 'ip'), this.hub.get(hd.id, 'kde', 'ip')].filter(Boolean);
       const addrsOf = d => [d.address, ...(((d.pair === 'paired' && this.sl.trust.get(d.id)) || {}).addrs || [])].filter(Boolean);
       const m = [...this.sl.devices.values()].filter(d => (d.incoming.includes(PRESENCE) || d.pair === 'paired') && addrsOf(d).some(a => ips.includes(a)));
       m.sort((x, y) => (this.sl.connected(y) - this.sl.connected(x)) || ((y.pair === 'paired') - (x.pair === 'paired')));
       if (m.length) { res[hd.id] = { id: m[0].id, name: m[0].name, online: this.sl.connected(m[0]), pair: m[0].pair }; this.hubMap[hd.id] = m[0].id; }
     }
+    this.sl.unicast = uni;
     for (const d of this.sl.devices.values()) try { this.hubCfg(d); } catch (e) { }
     try { this.onlineSync(); } catch (e) {}
     this.keepAlive(res).catch(() => {});

@@ -475,9 +475,11 @@ const handler = async (req, res) => {
       const self = hub.devices.find(d => d.self);
       const ts = self && hub.get(self.id, 'tailscale', 'ip');
       const lan = require('./lib/probe').lanNets().map(n => n.address);
-      const hubs = [ts, ...lan].filter(Boolean).map(ip => ip + ':' + port).join(' ');
+      const mdns = require('os').hostname() + '.local';
+      const hubs = [...new Set([ts, ...lan, mdns].filter(Boolean))].map(ip => ip + ':' + port).join(' ');
       txt = txt.replace('__HUB__', String(req.headers.host || (ts + ':' + port)).replace(/[^\w.:-]/g, ''))
         .replace('__HUBS__', hubs).replace('__KEY__', String((cfg.beacon || {}).secret || ''))
+        .replace('__HUBPORT__', String(port))
         .replace('__SLID__', ((hub.adapter('starlink') || {}).me || {}).deviceId || '');
     }
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });

@@ -190,12 +190,16 @@ async function drawSet(){
    <label class="it"><input type="checkbox" style="width:auto" ${w.ai?'checked':''} onchange="act('watchSet',{ai:this.checked}).then(toast)"> 新 UP 主 / 新标题交给 DeepSeek 判一次（只发平台、UP 主名、标题）</label>
    <div class="mu sm">电脑浏览器里能读到 UP 主，要装油猴脚本：<a href="/marks/starry-watch.user.js" style="color:var(--acc)">群星 · 在看什么</a>（平板 Firefox 也能装）。安卓 App 里的视频，群星从系统的「正在播放」里读标题和作者。</div></div>`;
   h+=`<div class="card"><div class="h">早计划、晚复盘</div><div class="it">早上提醒 <input type="time" id="jp" value="${J.planAt}" style="width:auto"> 晚上复盘 <input type="time" id="jr" value="${J.reviewAt}" style="width:auto"> <label><input type="checkbox" id="jn" style="width:auto" ${J.notify?'checked':''}> 提醒</label> <button onclick="act('journalSet',{planAt:$('#jp').value,reviewAt:$('#jr').value,notify:$('#jn').checked}).then(toast).catch(e=>toast(e.message))">保存</button></div><div class="mu sm">到点弹电脑通知，并推到平板、手机（和单词复习用同一组设备）</div></div>`;
+  h+=`<div class="card"><div class="h">Koofr 云端同步<span class="sp"></span><button onclick="act('koofrSync').then(t=>{toast(t);draw()}).catch(e=>toast(e.message))">立即同步</button></div><div class="mu sm">所有学习数据（科目、计时、设备时间线、计划复盘、周报、UP 主名单）都会自动双向同步到 Koofr「群星/学习/」。任何设备进入此页会自动拉取最新云端数据。</div><div class="sm ${w.koofr&&w.koofr.ok?'st':'mu'}" style="margin-top:6px">${esc((w.koofr&&w.koofr.msg)||'未同步')}${w.koofr&&w.koofr.at?' · '+tm(w.koofr.at):''}</div></div>`;
   h+=`<div class="card"><div class="h">安卓 App 使用记录<span class="sp"></span><button onclick="act('usageRefresh').then(t=>{toast(t);draw()})">现在读一次</button></div><div class="mu sm">不用装 ActivityWatch：群星每 5 分钟经 adb 读一次安卓系统自己记的使用记录（最近 24 小时每个 App 的前台时间），群星关着的时候也能补上。设备要连着 adb。</div>
    ${w.devices.map(d=>{const a=w.aw[d.id]||{};return `<div class="row"><span style="width:160px">${esc(d.name)}</span><span class="g sm ${a.ok?'st':'mu'}">${esc(a.msg||'还没读过（adb 没连上）')}</span></div>`}).join('')}
    <div class="mu sm" style="margin-top:6px">没碰设备：3 分钟起摸鱼和其他不算、也不计时；10 分钟起学习也不算（电脑看键鼠，安卓看屏幕触摸）。</div></div>`;
   $('#main').innerHTML=h;
 }
+function pullCloud(force){ act('koofrPull',{force:!!force}).then(r=>{ if(r&&r.changed) draw(); }).catch(()=>{}); }
 go(tab);
+pullCloud(true);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pullCloud(false); });
 setInterval(()=>{ if(tab==='stats'&&(!S.date||S.date===new Date().toISOString().slice(0,10))&&!document.querySelector('details[open]')) draw() },60e3);
 
 // 嵌在群星里时：把自己的高度报给外面（内容变了就报）

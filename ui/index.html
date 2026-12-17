@@ -479,6 +479,7 @@ html.is-mobile [data-pc]{display:none!important}
         <div class="set"><label>点别处自动收起<small>关掉后面板会一直留着</small></label><div class="sw" data-k="autoHide"></div></div>
         <div class="set"><label>置顶</label><div class="sw" data-k="topmost"></div></div>
         <div class="set"><label>开机自动启动</label><div class="sw" id="autostart"></div></div>
+        <div class="set"><label>共享剪贴板通知（所有设备）</label><div class="sw" id="clipnotify"></div></div>
       </div>
       <div class="glass card"><div class="h">背景<span class="grow"></span></div>
         <div class="set"><label>背景图</label><div class="seg" data-k="bg"><button data-v="acrylic">透出桌面</button><button data-v="desktop">壁纸</button><button data-v="custom">自定义</button><button data-v="stars">纯星空</button></div></div>
@@ -637,11 +638,13 @@ $('#wallfile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; toa
   const r=await fetch('/api/wallpaper?name='+encodeURIComponent(f.name),{method:'POST',headers:{'X-Starry':'1'},body:f}).then(r=>r.json()).catch(e=>({ok:false,error:e.message}));
   if(r.ok){ CFG.bg='custom'; applyLook(); tell('settings'); toast('背景已换好'); } else toast(r.error,true); };
 $('#autostart').onclick=()=>{ const on=!$('#autostart').classList.contains('on'); act('system','autostart',null,{on}); };
+$('#clipnotify').onclick=()=>{ const on=!$('#clipnotify').classList.contains('on'); act('clip','notify',null,{on}); };
 fetch('/api/settings').then(r=>r.json()).then(s=>{ CFG=s; applyLook(); });
 
 /* ---------- 标签页 ---------- */
 $$('nav button').forEach(b=>b.onclick=()=>{ $$('nav button').forEach(x=>x.classList.toggle('on',x===b)); $$('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.tab));
   if(b.dataset.tab==='stats'&&!$('#statsframe').src) $('#statsframe').src='/study.html?embed=1#stats';
+  if(b.dataset.tab==='study'||b.dataset.tab==='stats') fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({adapter:'study',action:'koofrPull',args:{}})}).then(r=>r.json()).then(r=>{ if(r.ok&&r.result&&r.result.changed){ tell('study'); if(b.dataset.tab==='stats'&&$('#statsframe').contentWindow) $('#statsframe').contentWindow.location.reload(); } }).catch(()=>{});
   if(b.dataset.tab==='music'&&!IS_MOBILE&&!$('#musicframe').src) $('#musicframe').src='/music?embed=1';
   if($('#musicwin')) $('#musicwin').style.display=(!IS_MOBILE&&b.dataset.tab==='music')?'':'none';
   try{ localStorage.setItem('tab',b.dataset.tab); }catch(e){}
@@ -778,6 +781,7 @@ function drawConsole(devs){
     row(br.alive?'ok':'','Claude 桥接',br.alive?'运行中（Claude 能操作平板）':'未运行'+(br.age!=null?' · 最后心跳 '+br.age+' 秒前':''),
       br.alive?`<button class="btn" onclick="act('system','bridgeStop')">停止</button>`:`<button class="btn" onclick="act('system','bridgeStart')">启动</button>`);
   $('#autostart').classList.toggle('on',!!sys.autostart);
+  $('#clipnotify').classList.toggle('on',(((st.adapters||{}).clip||{}).note||{}).notify!==false);
   // 模块
   const md=devs.find(d=>d.modules), M=md&&md.modules;
   if(!M){ $('#mods').innerHTML='<div class="muted">没有需要管理的模块</div>'; return; }

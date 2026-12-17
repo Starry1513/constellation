@@ -65,9 +65,10 @@ $script:hubStarts = @()
 function Start-Hub {
   if (Hub-Alive) { return }
   if (-not $Node) { Log '找不到 node.exe'; return }
-  # 端口被旧版中台（或别的 node）占着 → 结束它，换成这一版
+  # 端口被旧版中台（或别的 node）占着 → 结束它，换成这一版（用 netstat 绕开 WMI，避免系统 WMI 卡顿时拖死托盘）
   try {
-    $owner = (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop | Select-Object -First 1).OwningProcess
+    $line = (netstat -ano -p TCP | Select-String -Pattern ":$Port\s+\S+\s+LISTENING\s+(\d+)\s*$" | Select-Object -First 1)
+    $owner = if ($line) { [int]$line.Matches[0].Groups[1].Value } else { 0 }
     if ($owner) { $op = Get-Process -Id $owner -ErrorAction SilentlyContinue; if ($op -and $op.ProcessName -eq 'node') { Log "结束占用端口的旧中台 pid=$owner"; Stop-Process -Id $owner -Force; Start-Sleep -Milliseconds 600 } }
   } catch { }
   # 1 分钟内连续崩 5 次就不再拉，避免死循环
@@ -83,16 +84,36 @@ function Start-Hub {
   Log "中台已启动 pid=$($script:hubProc.Id)"
 }
 function Stop-Hub {
-  if ($script:hubProc -and -not $script:hubProc.HasExited) { & taskkill.exe /T /F /PID $script:hubProc.Id 2>&1 | Out-Null; Log '中台已停止' }
+  if ($script:hubProc -and -not $script:hubProc.HasExited) {
+    try { Stop-Process -Id $script:hubProc.Id -Force -ErrorAction SilentlyContinue } catch { }
+  }
+  # 同步清理监听该端口的 node 子进程，避免 taskkill /T 在部分机器上卡死
+  try {
+    $line = (netstat -ano -p TCP | Select-String -Pattern ":$Port\s+\S+\s+LISTENING\s+(\d+)\s*$" | Select-Object -First 1)
+    $owner = if ($line) { [int]$line.Matches[0].Groups[1].Value } else { 0 }
+    if ($owner) {
+      $op = Get-Process -Id $owner -ErrorAction SilentlyContinue
+      if ($op -and $op.ProcessName -eq 'node') { Stop-Process -Id $owner -Force -ErrorAction SilentlyContinue }
+    }
+  } catch { }
+  if ($script:hubProc) { Log '中台已停止' }
   $script:hubProc = $null
 }
 function Api([string]$path, $body) {
-  $wc = New-Object Net.WebClient; $wc.Proxy = $null; $wc.Encoding = [Text.Encoding]::UTF8
+  $req = [Net.HttpWebRequest]::Create("$Base$path")
+  $req.Proxy = $null; $req.Timeout = 3000; $req.ReadWriteTimeout = 3000
   if ($null -ne $body) {
-    $wc.Headers.Add('Content-Type', 'application/json'); $wc.Headers.Add('X-Starry', '1')
-    return $wc.UploadString("$Base$path", ($body | ConvertTo-Json -Compress -Depth 6))
+    $req.Method = 'POST'; $req.ContentType = 'application/json; charset=utf-8'
+    $req.Headers.Add('X-Starry', '1')
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Compress -Depth 6))
+    $req.ContentLength = $bytes.Length
+    $s = $req.GetRequestStream(); $s.Write($bytes, 0, $bytes.Length); $s.Close()
   }
-  return $wc.DownloadString("$Base$path")
+  $resp = $req.GetResponse()
+  try {
+    $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+    return $sr.ReadToEnd()
+  } finally { $resp.Close() }
 }
 function Act([string]$adapter, [string]$action, [string]$device, [hashtable]$extra) {
   $a = @{}; if ($device) { $a.device = $device }; if ($extra) { foreach ($k in $extra.Keys) { $a[$k] = $extra[$k] } }

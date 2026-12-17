@@ -107,3 +107,21 @@ test('点对点 SHARE 发文字给电脑只写 PC 剪贴板，不广播给其它
   assert.deepEqual(pcWrites, ['only-for-pc']);
   assert.equal(sentPackets.length, 0);
 });
+
+test('剪贴板同步通知开关：开启时弹通知并同步给代理，关闭后不弹通知', async () => {
+  const { clip, slAdapter, x9, agentWrites } = makeHarness();
+  const toasts = [];
+  slAdapter.toast = (title, body) => toasts.push({ title, body });
+
+  await slAdapter.onPacket(x9, { type: 'kdeconnect.clipboard', body: { content: 'notify-on-text' } });
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0].title, /剪贴板 ←/);
+
+  await clip.actions().notify({ on: false });
+  assert.equal(clip.notify, false);
+  assert.ok(agentWrites.some((w) => w.line === 'clipnotify 0'));
+
+  toasts.length = 0;
+  await slAdapter.onPacket(x9, { type: 'kdeconnect.clipboard', body: { content: 'notify-off-text' } });
+  assert.equal(toasts.length, 0);
+});
