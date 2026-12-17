@@ -766,25 +766,44 @@ function visibleDevs(devs){
 }
 
 function drawMap(devs){
-  // 轨道星图：本机在正中当太阳；内圈 = 直连（内网 / Tailscale 直连），中圈 = 经中转，外圈 = 离线。各圈慢慢转，名字始终朝上
-  const W=400,H=214,cx=W/2,cy=110, self=devs.find(d=>d.self)||devs[0], others=devs.filter(d=>d!==self&&!(d.discovered&&!seen(d)));
+  // 轨道星图：电脑（Windows / Mac 等主控）在正中互绕成双星核；手机 / 平板等在双星之外分三圈当行星转；当前正在看页面的设备带柔和光环标出
+  const W=400,H=214,cx=W/2,cy=110;
+  const curId=(S&&S.clientId)||((devs.find(d=>d.self)||{}).id)||null;
+  const hosts=devs.filter(d=>(d.type==='pc'||d.self)&&!(d.discovered&&!seen(d)));
+  const planets=devs.filter(d=>!hosts.includes(d)&&!(d.discovered&&!seen(d)));
   const halo='paint-order:stroke;stroke:rgba(9,12,28,.85);stroke-width:4px;stroke-linejoin:round';
-  const RING={ok:{rx:112,ry:56,sp:.05,col:'var(--ok)'},relay:{rx:148,ry:72,sp:.03,col:'var(--relay)'},off:{rx:180,ry:88,sp:.012,col:'#59627c'}};
+  const RING={ok:{rx:114,ry:56,sp:.05,col:'var(--ok)'},relay:{rx:150,ry:72,sp:.03,col:'var(--relay)'},off:{rx:182,ry:88,sp:.012,col:'#59627c'}};
   let g='';
+  // 外圈行星轨道
   for(const k of ['off','relay','ok']){ const r=RING[k];
     g+=`<ellipse cx="${cx}" cy="${cy}" rx="${r.rx}" ry="${r.ry}" fill="none" stroke="${k==='off'?'rgba(255,255,255,.10)':r.col}" stroke-opacity="${k==='off'?1:.22}" ${k==='off'?'stroke-dasharray="3 6"':''}/>`; }
-  g+=`<circle cx="${cx}" cy="${cy}" r="22" fill="var(--acc)" opacity=".07"/><circle cx="${cx}" cy="${cy}" r="14" fill="var(--acc)" opacity=".16"/><circle cx="${cx}" cy="${cy}" r="8" fill="var(--acc)"/>`+
-     `<text class="nm" x="${cx}" y="${cy+26}" text-anchor="middle" style="${halo}">${esc(self?self.name:'本机')}</text>`;
+  // 中心电脑双星核轨道
+  const coreRx=hosts.length>1?36:0, coreRy=hosts.length>1?19:0;
+  if(hosts.length>1){
+    g+=`<ellipse cx="${cx}" cy="${cy}" rx="${coreRx}" ry="${coreRy}" fill="none" stroke="var(--acc)" stroke-opacity=".28" stroke-dasharray="2 4"/>`;
+  }
+  hosts.forEach((d,i)=>{
+    const a0=i*Math.PI*2/Math.max(1,hosts.length)-0.4, on=d.self||seen(d), isCur=d.id===curId;
+    const col=isCur?'var(--acc)':(on?'#a99ce0':'#686c85'), rad=isCur?8:6.5;
+    g+=`<g class="orb" data-a="${a0}" data-s="${hosts.length>1?0.16:0}" data-rx="${coreRx}" data-ry="${coreRy}" style="cursor:pointer" onclick="dtOpen('${d.id}')">`+
+      `<circle r="${rad*2.5}" fill="${col}" opacity="${on?.10:.04}"/>`+
+      (isCur?`<circle r="${rad+5}" fill="none" stroke="${col}" stroke-width="1.3" stroke-opacity=".65"/>`:'')+
+      `<circle r="${rad}" fill="${col}"/>`+
+      `<text class="nm" y="${rad+14}" text-anchor="middle" style="${halo}${on?'':';fill:#787c96'}">${esc(d.name)}${isCur?' · 当前':''}</text></g>`;
+  });
+  // 非主控设备（手机 / 平板）在双星之外当行星转
   const groups={ok:[],relay:[],off:[]};
-  others.forEach(d=>{ const k=link(d); groups[k.st==='ok'?'ok':k.st==='relay'?'relay':'off'].push([d,k]); });
+  planets.forEach(d=>{ const k=link(d); groups[k.st==='ok'?'ok':k.st==='relay'?'relay':'off'].push([d,k]); });
   for(const key of ['ok','relay','off']){ const list=groups[key], r=RING[key], off0={ok:-1.2,relay:.6,off:2.2}[key];
-    list.forEach(([d,k],i)=>{ const a0=off0+i*2*Math.PI/list.length, on=key!=='off', rad=on?5:3.5;
+    list.forEach(([d,k],i)=>{ const a0=off0+i*2*Math.PI/list.length, on=key!=='off', isCur=d.id===curId, rad=isCur?6.5:(on?5:3.5);
+      const col=isCur?'#ffd98a':r.col;
       g+=`<g class="orb" data-a="${a0}" data-s="${r.sp}" data-rx="${r.rx}" data-ry="${r.ry}" style="cursor:pointer" onclick="dtOpen('${d.id}')">`+
-        (on?`<circle r="${rad*2.4}" fill="${r.col}" opacity=".12"/>`:'')+
-        `<circle r="${rad}" fill="${r.col}"/>`+
-        `<text class="nm" y="${-rad-6}" text-anchor="middle" style="${halo}${on?'':';fill:#6c7090'}">${esc(d.name)}</text>`+
-        (k.ms!=null?`<text y="${rad+13}" text-anchor="middle" font-family="var(--mono)" style="${halo};font-size:10px;fill:${r.col}">${k.ms} ms</text>`:'')+`</g>`; }); }
-  g+=`<text x="8" y="${H-6}" style="${halo};font-size:10px;fill:#8a8fa8">内圈 直连 · 中圈 中转 · 外圈 离线</text>`;
+        (on||isCur?`<circle r="${rad*2.5}" fill="${col}" opacity="${isCur?.18:.12}"/>`:'')+
+        (isCur?`<circle r="${rad+4.5}" fill="none" stroke="${col}" stroke-width="1.4" stroke-opacity=".75"/>`:'')+
+        `<circle r="${rad}" fill="${col}"/>`+
+        `<text class="nm" y="${-rad-6}" text-anchor="middle" style="${halo}${isCur?';fill:#ffd98a':on?'':';fill:#6c7090'}">${esc(d.name)}${isCur?' · 当前':''}</text>`+
+        (k.ms!=null?`<text y="${rad+13}" text-anchor="middle" font-family="var(--mono)" style="${halo};font-size:10px;fill:${col}">${k.ms} ms</text>`:'')+`</g>`; }); }
+  g+=`<text x="8" y="${H-6}" style="${halo};font-size:10px;fill:#8a8fa8">中心 电脑主控 · 外圈 行星设备（直连 / 中转 / 离线）</text>`;
   $('#map').innerHTML=g;
   orbTick(true);
 }

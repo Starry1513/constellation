@@ -489,7 +489,20 @@ const handler = async (req, res) => {
   // 所有会改东西的请求都必须带 X-Starry 头：网页里的恶意脚本没法跨站带自定义头，防止被别的网站偷偷调用
   if (req.method === 'POST' && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
 
-  if (u.pathname === '/api/state') return json(res, 200, hub.state);
+  if (u.pathname === '/api/state') {
+    const cip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    let clientId = null;
+    if (cip === '127.0.0.1' || cip === '::1') {
+      const me = hub.devices.find(d => d.self);
+      clientId = me ? me.id : null;
+    } else if (cip) {
+      const hit = Object.values((hub.state && hub.state.devices) || {}).find(d =>
+        !d.discovered && [d.reach && d.reach.host, d.tailscale && d.tailscale.ip, d.starlink && d.starlink.address].includes(cip)
+      );
+      if (hit) clientId = hit.id;
+    }
+    return json(res, 200, Object.assign({}, hub.state, { clientId }));
+  }
 
   // Mac 一键安装：curl -fsSL http://<电脑 Tailscale IP>:8787/mac/install.sh | bash（只对本机和 tailnet 开放）
   // Mac 版群星链接：协议核心直接用中台这份（lib/starlink），保证两边一致
