@@ -7,6 +7,8 @@
 const Adapter = require('../../lib/adapter');
 const { run } = require('../../lib/run');
 const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
@@ -14,13 +16,16 @@ const mac = MAC ? require('../../lib/mac') : null;
 const MAX = 1024 * 1024; // 单条最多 1MB 文字
 
 class ClipAdapter extends Adapter {
-  constructor() { super('clip', ['clipboard', 'agent']); this.cur = null; this.history = []; this.agents = new Map(); this.paused = false; }
+  constructor() { super('clip', ['clipboard', 'agent']); this.cur = null; this.history = []; this.agents = new Map(); this.paused = false; this.notify = true; }
 
   async init(hub) {
     this.hub = hub;
+    this.file = path.join(hub.root, 'data', 'clip.json');
+    try { const c = JSON.parse(fs.readFileSync(this.file, 'utf8')); if (c.notify !== undefined) this.notify = !!c.notify; } catch (e) {}
     if (WIN) this.watchPc();
     else if (MAC) this.watchMac();
   }
+  saveCfg() { try { if (this.file) fs.writeFileSync(this.file, JSON.stringify({ notify: this.notify })); } catch (e) {} }
 
   // 常驻一个 PowerShell，每 0.7 秒看一眼 Windows 剪贴板，变了就输出一行（base64，避开中文编码问题）
   watchPc() {
@@ -64,7 +69,15 @@ class ClipAdapter extends Adapter {
     this.history.unshift({ text, from, at: this.cur.at });
     this.history.length = Math.min(this.history.length, 20);
     if (this.paused) return true;
-    if (from !== 'pc') this.setPc(text).catch(() => {});
+    if (from !== 'pc') {
+      this.setPc(text).catch(() => {});
+      if (this.notify && this.hub) {
+        const sl = this.hub.adapter('starlink');
+        const dev = this.hub.device && this.hub.device(from);
+        const label = (dev && dev.name) || (from === 'hub' ? '群星历史' : from);
+        if (sl && sl.toast) sl.toast('剪贴板 ← ' + label, text.slice(0, 120));
+      }
+    }
     for (const [id, a] of this.agents) if (id !== from) this.send(id, 'clip ' + Buffer.from(text, 'utf8').toString('base64'));
     setTimeout(() => this.hub.poll().catch(() => {}), 200);
     return true;
@@ -76,6 +89,7 @@ class ClipAdapter extends Adapter {
     if (old) try { old.res.end(); } catch (e) {}
     const a = { res, ip, since: Date.now(), at: Date.now() };
     this.agents.set(id, a);
+    this.send(id, 'clipnotify ' + (this.notify ? '1' : '0'));
     res.on('close', () => { if (this.agents.get(id) === a) { this.agents.delete(id); this.hub.poll().catch(() => {}); } });
     this.hub.poll().catch(() => {});
   }
@@ -88,7 +102,7 @@ class ClipAdapter extends Adapter {
       if (d.self) res[d.id] = { role: 'pc', watching: !!this.pc, paused: this.paused };
       else if (d.agent) { const a = this.agents.get(d.id); res[d.id] = { role: 'agent', online: !!a, ip: a ? a.ip : null, since: a ? a.since : null }; }
     }
-    res._note = { paused: this.paused, last: this.cur ? { from: this.cur.from, at: this.cur.at, len: this.cur.text.length } : null, history: this.history.map(h => ({ text: h.text.slice(0, 120), from: h.from, at: h.at })) };
+    res._note = { paused: this.paused, notify: this.notify, last: this.cur ? { from: this.cur.from, at: this.cur.at, len: this.cur.text.length } : null, history: this.history.map(h => ({ text: h.text.slice(0, 120), from: h.from, at: h.at })) };
     return res;
   }
 
@@ -107,6 +121,15 @@ class ClipAdapter extends Adapter {
         return '已放进 ' + device + ' 的剪贴板';
       },
       pause: async ({ on }) => { this.paused = !!on; return on ? '共享剪贴板已暂停' : '共享剪贴板已恢复'; },
+      notify: async ({ on }) => {
+        this.notify = !!on;
+        this.saveCfg();
+        for (const id of this.agents.keys()) this.send(id, 'clipnotify ' + (this.notify ? '1' : '0'));
+        const sl = this.hub && this.hub.adapter('starlink');
+        if (sl && sl.pushCfg) sl.pushCfg();
+        if (this.hub && this.hub.poll) this.hub.poll().catch(() => {});
+        return this.notify ? '已开启剪贴板同步通知' : '已关闭剪贴板同步通知';
+      },
       // 从历史里挑一条重新放进剪贴板（会同步到所有设备）
       reuse: async ({ index }) => { const h = this.history[+index]; if (!h) throw new Error('没有这条'); this.cur = null; this.set(h.text, 'hub'); return '已重新放进剪贴板'; }
     };

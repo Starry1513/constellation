@@ -18,6 +18,7 @@ const cat = require('../../lib/studycat');
 const StudyWatch = require('../../lib/studywatch');
 const { StudyLog, dateOf, addDays } = require('../../lib/studylog');
 const { Journal } = require('../../lib/journal');
+const { StudySync } = require('../../lib/studysync');
 const { run } = require('../../lib/run');
 
 const WIN = process.platform === 'win32';
@@ -61,6 +62,11 @@ class StudyAdapter extends Adapter {
     this.journal = new Journal(hub.root);
     this.db.aw = this.db.aw || {};
     this.db.jset = Object.assign({ planAt: '09:00', reviewAt: '22:00', notify: true, sent: {} }, this.db.jset || {});
+    this.sync = new StudySync(this);
+    this.log.onSave = d => this.sync.mark('activity:' + d);
+    this.watch.onSave = () => this.sync.mark('watch');
+    this.weekly.onSave = m => this.sync.mark('weekly:' + m);
+    setTimeout(() => this.sync.pullAll(true).catch(() => {}), 5000);
     setInterval(() => { try { this.sampleAll(); } catch (e) { this.sampleErr = e.message; } }, 30e3);
     setTimeout(() => this.awPull().catch(() => {}), 20e3);
     // 每 5 分钟读一次安卓使用记录；电脑睡醒（两次之间隔了很久）就马上补读
@@ -69,7 +75,7 @@ class StudyAdapter extends Adapter {
     for (const k of Object.keys(this.db.aw)) if (/:/.test(k)) delete this.db.aw[k];
   }
 
-  save() { clearTimeout(this.saveT); this.saveT = setTimeout(() => { try { fs.writeFileSync(this.file, JSON.stringify(this.db, null, 1)); } catch (e) {} }, 500); }
+  save() { this.db.updatedAt = Date.now(); clearTimeout(this.saveT); this.saveT = setTimeout(() => { try { fs.writeFileSync(this.file, JSON.stringify(this.db, null, 1)); } catch (e) {} }, 500); if (this.sync) this.sync.mark('study'); }
   sub(id) { return this.db.subjects.find(s => s.id === id); }
 
   addSubject(o) {
@@ -530,6 +536,7 @@ class StudyAdapter extends Adapter {
         now: this.now || null, cand: this.cand ? Object.assign({}, this.cand, { name: (this.sub(this.cand.sid) || {}).name }) : null,
         pc: this.fg ? { title: short(this.fg.t, 60), proc: this.fg.p, idle: this.fg.i } : null,
         plan: this.journal.progress(this.journal.get(dateOf())), watchErr: this.watch.aiErr, awayAsk: this.db.awayAsk || [],
+        koofr: this.sync ? this.sync.status : null,
         today, recent: this.db.sessions.slice(-30).reverse().map((x, i) => Object.assign({ idx: this.db.sessions.length - 1 - i, name: (this.sub(x.sid) || {}).name, what: i < 15 ? this.sessionWhat(x) : undefined }, x))
       }
     };
@@ -570,11 +577,13 @@ class StudyAdapter extends Adapter {
       weeklyMake: async ({ date }) => this.weekly.make(date, false),
       awaySkipAll: async () => { const n = (this.db.awayAsk || []).length; this.db.awayAsk = []; this.save(); return n ? `${n} 段都记成不算` : '没有待选的'; },
       journalGet: async ({ date }) => { date = date || dateOf(); return { j: this.journal.get(date), recent: Array.from({ length: 8 }, (_, i) => addDays(dateOf(), 1 - i)).map(d => ({ date: d, p: this.journal.progress(this.journal.get(d)) })), set: this.db.jset, subjects: this.db.subjects.filter(s => !s.hidden).map(s => ({ id: s.id, name: s.name, color: s.color })), timer: this.timerByDay(date), today: dateOf() }; },
-      plan: async ({ date, items }) => this.journal.plan(date || dateOf(), items),
-      toggle: async ({ date, i, done }) => this.journal.toggle(date || dateOf(), i, done),
-      review: async ({ date, marks, improve }) => this.journal.review(date || dateOf(), marks, improve),
+      plan: async ({ date, items }) => { const r = this.journal.plan(date || dateOf(), items); if (this.sync) this.sync.mark('journal:' + (date || dateOf())); return r; },
+      toggle: async ({ date, i, done }) => { const r = this.journal.toggle(date || dateOf(), i, done); if (this.sync) this.sync.mark('journal:' + (date || dateOf())); return r; },
+      review: async ({ date, marks, improve }) => { const r = this.journal.review(date || dateOf(), marks, improve); if (this.sync) this.sync.mark('journal:' + (date || dateOf())); return r; },
       journalSet: async (o) => { const J = this.db.jset, ok = v => /^\d{2}:\d{2}$/.test(v || ''); if (ok(o.planAt)) J.planAt = o.planAt; if (ok(o.reviewAt)) J.reviewAt = o.reviewAt; if (J.reviewAt <= J.planAt) throw new Error('复盘时间要晚于计划时间'); if (o.notify != null) J.notify = !!o.notify; this.save(); return '已保存'; },
-      watchList: async () => Object.assign(this.watch.list(), { aw: this.db.aw, devices: this.hub.devices.filter(d => !d.self && !/:/.test(d.id) && d.type !== 'pc').map(d => ({ id: d.id, name: d.name })), subjects: this.db.subjects.filter(s => !s.hidden).map(s => ({ id: s.id, name: s.name })) }),
+      watchList: async () => Object.assign(this.watch.list(), { aw: this.db.aw, koofr: this.sync ? this.sync.status : null, devices: this.hub.devices.filter(d => !d.self && !/:/.test(d.id) && d.type !== 'pc').map(d => ({ id: d.id, name: d.name })), subjects: this.db.subjects.filter(s => !s.hidden).map(s => ({ id: s.id, name: s.name })) }),
+      koofrPull: async ({ force } = {}) => this.sync.pullAll(!!force),
+      koofrSync: async () => this.sync.syncAll(),
       setCreator: async (o) => this.watch.setCreator(o),
       setTitle: async (o) => this.watch.setTitle(o),
       judgeSeg: async (o) => this.watch.judgeSeg(o),

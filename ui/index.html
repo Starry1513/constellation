@@ -352,7 +352,7 @@ html.is-mobile [data-pc]{display:none!important}
     <div class="ng">总览</div>
     <button data-tab="overview" class="on">概览</button>
     <div class="ng">连接</div>
-    <button data-tab="control">控制</button>
+    <button data-tab="control">星枢</button>
     <button data-tab="starlink">星链</button>
     <button data-tab="wadb" data-need="adb">无线 ADB</button>
     <div class="ng">服务</div>
@@ -426,8 +426,8 @@ html.is-mobile [data-pc]{display:none!important}
       <div class="glass card"><div class="h">日志</div><pre id="wdlog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
     </section>
     <section id="control">
-      <div class="glass card" id="ctlcard"><div class="h">星链控制</div>
-        <div class="muted" style="font-size:12px;margin-bottom:6px">三条路拼在一起：<b>星链</b>（群星链接，不用 adb）→ <b>无线 ADB</b> → 都不行再用 adb 命令。手机上开着「群星 · 星链控制」无障碍，就能读屏幕文字、按文字点；Claude 经 MCP 用的也是这一套。</div>
+      <div class="glass card" id="ctlcard"><div class="h">星枢 · 设备操控</div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">星枢把三条路拼在一起：<b>星链</b>（群星链接，不用 adb）→ <b>无线 ADB</b> → 都不行再用 adb 命令。手机上开着群星的无障碍服务，就能读屏幕文字、按文字点、在后台屏上干活；Claude 经 MCP 用的也是这一套。</div>
         <div id="ctldevs"></div>
         <div id="ctlview" style="display:none;margin-top:10px"></div></div>
       <div class="glass card"><div class="h">电脑命令<span class="grow"></span><button class="btn" onclick="slCmdAdd()">＋ 加一条</button></div>
@@ -489,6 +489,7 @@ html.is-mobile [data-pc]{display:none!important}
         <div class="set"><label>点别处自动收起<small>关掉后面板会一直留着</small></label><div class="sw" data-k="autoHide"></div></div>
         <div class="set"><label>置顶</label><div class="sw" data-k="topmost"></div></div>
         <div class="set"><label>开机自动启动</label><div class="sw" id="autostart"></div></div>
+        <div class="set"><label>共享剪贴板通知（所有设备）</label><div class="sw" id="clipnotify"></div></div>
       </div>
       <div class="glass card"><div class="h">背景<span class="grow"></span></div>
         <div class="set"><label>背景图</label><div class="seg" data-k="bg"><button data-v="acrylic">透出桌面</button><button data-v="desktop">壁纸</button><button data-v="custom">自定义</button><button data-v="stars">纯星空</button></div></div>
@@ -647,11 +648,13 @@ $('#wallfile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; toa
   const r=await fetch('/api/wallpaper?name='+encodeURIComponent(f.name),{method:'POST',headers:{'X-Starry':'1'},body:f}).then(r=>r.json()).catch(e=>({ok:false,error:e.message}));
   if(r.ok){ CFG.bg='custom'; applyLook(); tell('settings'); toast('背景已换好'); } else toast(r.error,true); };
 $('#autostart').onclick=()=>{ const on=!$('#autostart').classList.contains('on'); act('system','autostart',null,{on}); };
+$('#clipnotify').onclick=()=>{ const on=!$('#clipnotify').classList.contains('on'); act('clip','notify',null,{on}); };
 fetch('/api/settings').then(r=>r.json()).then(s=>{ CFG=s; applyLook(); });
 
 /* ---------- 标签页 ---------- */
 $$('nav button').forEach(b=>b.onclick=()=>{ $$('nav button').forEach(x=>x.classList.toggle('on',x===b)); $$('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.tab));
   if(b.dataset.tab==='stats'&&!$('#statsframe').src) $('#statsframe').src='/study.html?embed=1#stats';
+  if(b.dataset.tab==='study'||b.dataset.tab==='stats') fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({adapter:'study',action:'koofrPull',args:{}})}).then(r=>r.json()).then(r=>{ if(r.ok&&r.result&&r.result.changed){ tell('study'); if(b.dataset.tab==='stats'&&$('#statsframe').contentWindow) $('#statsframe').contentWindow.location.reload(); } }).catch(()=>{});
   if(b.dataset.tab==='music'&&!IS_MOBILE&&!$('#musicframe').src) $('#musicframe').src='/music?embed=1';
   if(b.dataset.tab==='english'&&!$('#engframe').src) engOpen('/notebook');
   if($('#musicwin')) $('#musicwin').style.display=(!IS_MOBILE&&b.dataset.tab==='music')?'':'none';
@@ -667,7 +670,7 @@ $('#menubtn').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu
 function engOpen(src){ $('#engframe').src=src; $$('#engseg button').forEach(x=>x.classList.toggle('on',x.dataset.src===src));
   setTimeout(()=>fetch('/api/shared/_host').then(r=>r.json()).then(h=>{ $('#enghost').textContent=h.host?('数据在 '+h.host.replace(/^https?:\/\//,'').replace(/:\d+$/,'')):(h.mode&&h.mode!=='local'?'主机没连上 · 用本机':''); }).catch(()=>{}),1500); }
 $$('#engseg button').forEach(b=>b.onclick=()=>engOpen(b.dataset.src));
-const GROUPS={ manage:{name:'管理',tabs:[['overview','设备'],['control','控制'],['starlink','连接'],['wadb','无线 ADB']]}, self:{name:'自律',tabs:[['study','今天'],['stats','统计'],['english','英语']]} };
+const GROUPS={ manage:{name:'管理',tabs:[['overview','设备'],['control','星枢'],['starlink','连接'],['wadb','无线 ADB']]}, self:{name:'自律',tabs:[['study','今天'],['stats','统计'],['english','英语']]} };
 const grpOf=t=>Object.keys(GROUPS).find(k=>GROUPS[k].tabs.some(x=>x[0]===t))||null;
 const lastIn={manage:'overview',self:'study'};
 function drawSubnav(g,cur){ const sn=$('#subnav'); if(!g){ sn.innerHTML=''; sn.style.display='none'; return; } lastIn[g]=cur; sn.style.display='';
@@ -793,6 +796,7 @@ function drawConsole(devs){
     row(br.alive?'ok':'','Claude 桥接',br.alive?'运行中（Claude 能操作平板）':'未运行'+(br.age!=null?' · 最后心跳 '+br.age+' 秒前':''),
       br.alive?`<button class="btn" onclick="act('system','bridgeStop')">停止</button>`:`<button class="btn" onclick="act('system','bridgeStart')">启动</button>`);
   $('#autostart').classList.toggle('on',!!sys.autostart);
+  $('#clipnotify').classList.toggle('on',(((st.adapters||{}).clip||{}).note||{}).notify!==false);
   // 模块
   const md=devs.find(d=>d.modules), M=md&&md.modules;
   if(!M){ $('#mods').innerHTML='<div class="muted">没有需要管理的模块</div>'; return; }
