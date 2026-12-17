@@ -846,6 +846,9 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
       { id: 'sl-gt5', name: 'realme GT5 Pro', online: true, pair: 'peer', key: '4829', starry: true, v: '0.6.2', address: '192.168.0.42', viaLabel: '局域网直连', canRing: true, battery: { level: 76, charging: false } }
     ],
     slPairState: { 'sl-x9': 'paired', 'sl-pad': 'paired', 'sl-mac': 'paired' },
+    tsOnline: { pc: true, mac: true, x9: true, pad: true },
+    tsBackend: true,
+    notifSync: { pc: true, mac: true, x9: true, pad: true },
     adbConn: { x9: true, pad: true },
     adbAuto: { x9: true, pad: true },
     adbTunnel: { x9: true, pad: true },
@@ -1170,55 +1173,55 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
     const devices = {
       pc: {
         id: 'pc', name: 'Windows 主力机', type: 'pc', self: clientId === 'pc',
-        tailscale: { os: 'Windows 11', ip: '100.64.0.10', online: true, latencyMs: isLan ? 2 : 18 },
+        tailscale: { os: 'Windows 11', ip: '100.64.0.10', online: DB.tsOnline.pc, latencyMs: isLan ? 2 : 18 },
         reach: { online: true, relay: !isLan, ms: isLan ? 1 : 18, label: isLan ? '局域网直连' : 'Tailscale 直连', host: pcIp, via: isLan ? 'lan' : 'tailscale',
           channels: [
             { label: '局域网', ok: isLan, host: '192.168.0.10' },
-            { label: 'Tailscale', ok: true, host: '100.64.0.10' }
+            { label: 'Tailscale', ok: DB.tsOnline.pc, host: '100.64.0.10' }
           ]
         },
         clip: { role: 'pc', watching: true, paused: false, hooked: true },
-        starlink: { id: 'sl-pc', online: true, pair: 'paired', viaLabel: isLan ? '局域网' : 'Tailscale', notifSync: true }
+        starlink: { id: 'sl-pc', online: true, pair: 'paired', viaLabel: isLan ? '局域网' : 'Tailscale', notifSync: DB.notifSync.pc }
       },
       mac: {
         id: 'mac', name: 'MacBook Pro', type: 'pc', agent: true, self: clientId === 'mac',
-        tailscale: { os: 'macOS Sequoia', ip: '100.64.0.18', online: true, latencyMs: msBase },
+        tailscale: { os: 'macOS Sequoia', ip: '100.64.0.18', online: DB.tsOnline.mac, latencyMs: msBase },
         reach: { online: true, relay: !isLan, ms: msBase, label: isLan ? '局域网' : 'Tailscale', host: macIp, via: isLan ? 'lan' : 'tailscale',
           channels: [
             { label: '局域网', ok: isLan, host: '192.168.0.18' },
-            { label: 'Tailscale', ok: true, host: '100.64.0.18' }
+            { label: 'Tailscale', ok: DB.tsOnline.mac, host: '100.64.0.18' }
           ]
         },
         clip: { role: 'agent', online: true, sync: { state: 'ok', summary: '双向自动同步正常', lastTest: { ok: true, ms: 9, at: new Date(NOW - 90000).toISOString() } } },
-        starlink: { id: 'sl-mac', online: true, pair: 'paired', viaLabel: isLan ? '局域网' : 'Tailscale', notifSync: true }
+        starlink: { id: 'sl-mac', online: true, pair: 'paired', viaLabel: isLan ? '局域网' : 'Tailscale', notifSync: DB.notifSync.mac }
       },
       x9: {
         id: 'x9', name: 'OPPO Find X9 Ultra', type: 'phone', self: clientId === 'x9',
-        tailscale: { os: 'Android 15', ip: '100.64.0.25', online: true, latencyMs: msBase + 1 },
+        tailscale: { os: 'Android 15', ip: '100.64.0.25', online: DB.tsOnline.x9, latencyMs: msBase + 1 },
         reach: { online: true, relay: !isLan, ms: msBase + 1, label: isLan ? '星链局域网' : 'Tailscale 穿透', host: x9Ip, via: isLan ? 'lan' : 'tailscale',
           channels: [
             { label: '星链 TLS', ok: true, host: x9Ip + ':1716' },
-            { label: '无线 ADB', ok: true, serial: isLan ? '192.168.0.25:39411' : '100.64.0.25:5555' },
-            { label: 'Tailscale', ok: true, host: '100.64.0.25' }
+            { label: '无线 ADB', ok: DB.adbConn.x9, serial: isLan ? '192.168.0.25:39411' : '100.64.0.25:5555' },
+            { label: 'Tailscale', ok: DB.tsOnline.x9, host: '100.64.0.25' }
           ]
         },
-        adb: { state: 'connected', via: isLan ? 'lan' : 'tailscale', usb: false, wifi: x9Ip + (isLan ? ':39411' : ':5555'), serial: x9Ip + (isLan ? ':39411' : ':5555'), battery: 84, charging: false, screen: 'on', app: DB.phoneScreen.x9.pkg },
-        ctl: { sl: true, usb: false, wifi: true, adb: true, svc: DB.a11y.x9, via: DB.a11y.x9 ? 'starlink' : 'adb-raw', pkg: DB.phoneScreen.x9.pkg, size: '1264×2780', err: DB.a11y.x9 ? '' : '无障碍未开启，已自动退回 L3 原生 ADB' },
-        starlink: { id: 'sl-x9', online: true, pair: 'paired', viaLabel: isLan ? '局域网 TLS' : 'Tailscale TLS', address: x9Ip, notifSync: true },
+        adb: { state: DB.adbConn.x9 ? 'connected' : 'offline', via: isLan ? 'lan' : 'tailscale', usb: false, wifi: DB.adbConn.x9 ? x9Ip + (isLan ? ':39411' : ':5555') : '', serial: x9Ip + (isLan ? ':39411' : ':5555'), battery: 84, charging: false, screen: 'on', app: DB.phoneScreen.x9.pkg },
+        ctl: { sl: true, usb: false, wifi: DB.adbConn.x9, adb: DB.adbConn.x9, svc: DB.a11y.x9, via: DB.a11y.x9 ? 'starlink' : 'adb-raw', pkg: DB.phoneScreen.x9.pkg, size: '1264×2780', err: DB.a11y.x9 ? '' : '无障碍未开启，已自动退回 L3 原生 ADB' },
+        starlink: { id: 'sl-x9', online: true, pair: DB.slPairState['sl-x9'] || 'paired', viaLabel: isLan ? '局域网 TLS' : 'Tailscale TLS', address: x9Ip, notifSync: DB.notifSync.x9 },
         clip: { role: 'phone', sync: { state: 'ok', summary: '星链无障碍剪贴板双向就绪', lastTest: DB.clipTest.x9 } }
       },
       pad: {
         id: 'pad', name: 'OnePlus Pad', type: 'pad', self: clientId === 'pad',
-        tailscale: { os: 'Android 15', ip: '100.64.0.31', online: true, latencyMs: msBase + 2 },
+        tailscale: { os: 'Android 15', ip: '100.64.0.31', online: DB.tsOnline.pad, latencyMs: msBase + 2 },
         reach: { online: true, relay: !isLan, ms: msBase + 2, label: isLan ? '星链局域网' : 'Tailscale 穿透', host: padIp, via: isLan ? 'lan' : 'tailscale',
           channels: [
             { label: '星链 TLS', ok: true, host: padIp + ':1716' },
-            { label: '无线 ADB', ok: true, serial: isLan ? '192.168.0.31:41205' : '100.64.0.31:5555' }
+            { label: '无线 ADB', ok: DB.adbConn.pad, serial: isLan ? '192.168.0.31:41205' : '100.64.0.31:5555' }
           ]
         },
-        adb: { state: 'connected', via: isLan ? 'lan' : 'tailscale', usb: false, wifi: padIp + ':41205', serial: padIp + ':41205', battery: 91, charging: true, screen: 'on', app: 'com.eusoft.eudic' },
-        ctl: { sl: true, usb: false, wifi: true, adb: true, svc: DB.a11y.pad, via: DB.a11y.pad ? 'starlink' : 'adb-raw', pkg: 'com.eusoft.eudic', size: '2000×2800' },
-        starlink: { id: 'sl-pad', online: true, pair: 'paired', viaLabel: isLan ? '局域网 TLS' : 'Tailscale TLS', address: padIp, notifSync: true },
+        adb: { state: DB.adbConn.pad ? 'connected' : 'offline', via: isLan ? 'lan' : 'tailscale', usb: false, wifi: DB.adbConn.pad ? padIp + ':41205' : '', serial: padIp + ':41205', battery: 91, charging: true, screen: 'on', app: 'com.eusoft.eudic' },
+        ctl: { sl: true, usb: false, wifi: DB.adbConn.pad, adb: DB.adbConn.pad, svc: DB.a11y.pad, via: DB.a11y.pad ? 'starlink' : 'adb-raw', pkg: 'com.eusoft.eudic', size: '2000×2800' },
+        starlink: { id: 'sl-pad', online: true, pair: DB.slPairState['sl-pad'] || 'paired', viaLabel: isLan ? '局域网 TLS' : 'Tailscale TLS', address: padIp, notifSync: DB.notifSync.pad },
         clip: { role: 'phone', sync: { state: 'ok', summary: '星链实时剪贴板正常', lastTest: DB.clipTest.pad } },
         stats: { todayMin: 215, studyMin: 160, funMin: 35, top: [{ label: '欧路词典', minutes: 75 }, { label: 'Firefox (YouTube 学习)', minutes: 85 }, { label: '哔哩哔哩', minutes: 35 }] },
         memory: DB.memory,
@@ -1227,7 +1230,7 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
     };
 
     const adapters = Object.assign({}, enabledMap, {
-      tailscale: enabledMap.tailscale && { ok: true, note: { backend: 'Running', tailnet: 'starry-constellation.ts.net' } },
+      tailscale: enabledMap.tailscale && { ok: true, note: { backend: DB.tsBackend ? 'Running' : 'Stopped', tailnet: 'starry-constellation.ts.net' } },
       kde: { ok: true },
       clip: enabledMap.clip && { ok: true, note: { notify: DB.clipNotify, last: { at: new Date(DB.clipboard.at).toISOString(), from: DB.clipboard.from } } },
       system: { ok: true, note: { uptime: 14820, host: clientId === 'mac' ? 'Starry-MacBook-Pro.local' : 'STARRY-WIN11-PC', port: 8787, autostart: DB.autostart, bridge: { alive: DB.bridgeAlive, age: 4 }, targets: { usage:{ok:true}, glass:{ok:true}, oconnect:{ok:true}, hubLog:{ok:true} } } },
@@ -1267,8 +1270,8 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
         takeover: DB.wadb.takeover,
         qr: DB.wadb.qr,
         devices: [
-          { id: 'x9', name: 'OPPO Find X9 Ultra', connected: true, via: isLan ? 'lan' : 'tailscale', wifi: x9Ip + (isLan ? ':39411' : ':5555'), serial: 'PMA110-89ab', ip: '192.168.0.25', inMdns: isLan, tsName: 'oppo-x9u', auto: true, tunnel: true },
-          { id: 'pad', name: 'OnePlus Pad', connected: true, via: isLan ? 'lan' : 'tailscale', wifi: padIp + ':41205', serial: 'OPD2413-c41e', ip: '192.168.0.31', inMdns: isLan, tsName: 'oneplus-pad', auto: true, tunnel: true }
+          { id: 'x9', name: 'OPPO Find X9 Ultra', connected: DB.adbConn.x9, via: isLan ? 'lan' : 'tailscale', wifi: DB.adbConn.x9 ? x9Ip + (isLan ? ':39411' : ':5555') : '', serial: 'PMA110-89ab', ip: '192.168.0.25', inMdns: isLan, tsName: 'oppo-x9u', auto: DB.adbAuto.x9, tunnel: DB.adbTunnel.x9 },
+          { id: 'pad', name: 'OnePlus Pad', connected: DB.adbConn.pad, via: isLan ? 'lan' : 'tailscale', wifi: DB.adbConn.pad ? padIp + ':41205' : '', serial: 'OPD2413-c41e', ip: '192.168.0.31', inMdns: isLan, tsName: 'oneplus-pad', auto: DB.adbAuto.pad, tunnel: DB.adbTunnel.pad }
         ],
         fresh: [],
         pairing: [],
@@ -1544,6 +1547,8 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
         return { ok: true, result: action === 'koofrSync' ? '聊天记录已与 Koofr 云端对齐' : '星链四路探测与设备直连已刷新' };
       }
       if (action === 'setNotifSync') {
+        if (args.device && DB.notifSync[args.device] != null) DB.notifSync[args.device] = !!args.on;
+        broadcastState();
         return { ok: true, result: args.on ? '已开启该设备通知镜像' : '已关闭该设备通知镜像' };
       }
       if (action === 'accept' || action === 'pair') {
@@ -1656,6 +1661,19 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
 
     if (adapter === 'tailscale') {
       if (action === 'toggle') {
+        if (args.device && DB.tsOnline[args.device] != null) {
+          const next = typeof args.on === 'boolean' ? args.on : !DB.tsOnline[args.device];
+          DB.tsOnline[args.device] = next;
+          if (args.device === 'pc') DB.tsBackend = next;
+          broadcastState();
+          return { ok: true, result: `${args.device.toUpperCase()} 的 Tailscale 已${next ? '开启' : '关闭'}` };
+        }
+        if (typeof args.on === 'boolean') {
+          DB.tsBackend = args.on;
+          DB.tsOnline[clientId === 'mac' ? 'mac' : 'pc'] = args.on;
+          broadcastState();
+          return { ok: true, result: args.on ? '本机 Tailscale 组网已开启' : '本机 Tailscale 组网已关闭' };
+        }
         DB.net = DB.net === 'lan' ? 'ts' : 'lan';
         hooks.onNetChange && hooks.onNetChange(DB.net);
         broadcastState();
