@@ -8,6 +8,7 @@
 const Adapter = require('../../lib/adapter');
 const { loadOrCreate, saveName } = require('../../lib/starlink/cert');
 const { StarLink, packet, PRESENCE, localAddrs, VIA_LABEL, isTailscaleIp } = require('../../lib/starlink/core');
+const { classifyNotification } = require('../../lib/notif-classify');
 const { spawn } = require('child_process');
 const https = require('https');
 const crypto = require('crypto');
@@ -58,6 +59,10 @@ class StarlinkAdapter extends Adapter {
     try { this.cmds = JSON.parse(fs.readFileSync(this.cmdFile, 'utf8')); } catch (e) { this.cmds = DEFAULT_CMDS.slice(); }
     this.notifSyncFile = path.join(this.dir, 'notif_sync.json');
     try { this.notifSync = JSON.parse(fs.readFileSync(this.notifSyncFile, 'utf8')); } catch (e) { this.notifSync = {}; }
+    this.notifPrefsFile = path.join(this.dir, 'notif_prefs.json');
+    try { this.notifPrefs = Object.assign({ mode: 'all', otpAutoCopy: true }, JSON.parse(fs.readFileSync(this.notifPrefsFile, 'utf8'))); } catch (e) { this.notifPrefs = { mode: 'all', otpAutoCopy: true }; }
+    this.saveDirFile = path.join(this.dir, 'save_dir.json');
+    try { const sd = JSON.parse(fs.readFileSync(this.saveDirFile, 'utf8')); this.customSaveDir = sd && sd.dir ? String(sd.dir) : ''; } catch (e) { this.customSaveDir = ''; }
     const cfg = hub.cfg.starlink || {};
     const name = cfg.name || ('群星·' + os.hostname().toUpperCase());
     this.me = loadOrCreate(path.join(this.dir, 'id'), name, cfg.type || 'laptop');
@@ -243,6 +248,9 @@ class StarlinkAdapter extends Adapter {
   saveNotifSync() {
     try { if (this.notifSyncFile) fs.writeFileSync(this.notifSyncFile, JSON.stringify(this.notifSync, null, 1)); } catch (e) {}
   }
+  saveNotifPrefs() {
+    try { if (this.notifPrefsFile) fs.writeFileSync(this.notifPrefsFile, JSON.stringify(this.notifPrefs, null, 1)); } catch (e) {}
+  }
   onNotif(d, b) {
     const hid = this.hubIdOf(d.id) || d.id;
     if (!this.notifSyncEnabled(hid)) return;
@@ -251,16 +259,42 @@ class StarlinkAdapter extends Adapter {
     if (!id) return;
     if (b.isCancel) { if (m.delete(id)) this.push(); return; }
     const isNew = !m.has(id), t = +b.time || Date.now();
-    m.set(id, { id, app: String(b.appName || ''), pkg: String(b.package || ''), title: String(b.title || ''), text: String(b.text || b.ticker || ''),
-      time: t, rid: b.requestReplyId || null, clearable: b.isClearable !== false, sl: d.id, dev: d.name });
+    const app = String(b.appName || ''), pkg = String(b.package || ''), title = String(b.title || ''), text = String(b.text || b.ticker || '');
+    const rid = b.requestReplyId || null;
+    const cls = classifyNotification({ pkg, app, title, text, rid, category: b.category || '' });
+    const kind = (b.kind === 'otp' || b.kind === 'dm' || b.kind === 'other') ? b.kind : cls.kind;
+    const otp = (b.otp && /^\d{4,8}$/.test(String(b.otp))) ? String(b.otp) : cls.otp;
+    const reason = String(b.kindReason || cls.reason || '');
+    m.set(id, { id, app, pkg, title, text, kind, otp: otp || null, reason, hid,
+      time: t, rid, clearable: b.isClearable !== false, sl: d.id, dev: d.name });
     while (m.size > 150) m.delete(m.keys().next().value);
     // 新来的、两分钟内的才弹电脑通知并同步到其它已配对设备（刚连上时一次性发来的一堆旧通知不弹）
     if (isNew && Date.now() - t < 120e3 && !b.silent) {
-      const head = (d.name || hid) + ' · ' + (b.appName || '');
-      const msg = (b.title ? b.title + '：' : '') + (b.text || '');
-      this.toast(head, msg);
-      if (this.sl && this.sl.devices) {
-        const line = head + (msg ? ' — ' + msg : '');
+      const port = ((this.hub && this.hub.cfg && this.hub.cfg.http && this.hub.cfg.http.port) || (this.hub && this.hub.cfg && this.hub.cfg.port) || 8787);
+      const panelUrl = `http://127.0.0.1:${port}/#starlink`;
+      const msg = (title ? title + '：' : '') + text;
+      const prefs = this.notifPrefs || { mode: 'all', otpAutoCopy: true };
+      if (kind === 'otp' && otp) {
+        let copied = false;
+        if (prefs.otpAutoCopy !== false) {
+          const clip = this.hub && this.hub.adapter && this.hub.adapter('clip');
+          if (clip && !clip.paused) {
+            try { clip.set(otp, hid || d.name || 'otp', { noRelay: true }); copied = true; } catch (e) {}
+          }
+        }
+        const head = `🔑 验证码 ${otp}${copied ? '（已自动复制）' : ''} · ${d.name || hid}`;
+        this.toast(head, msg, panelUrl);
+        this.log(`验证码 ← ${d.name}：${otp}${copied ? '（已自动复制到剪贴板）' : ''}`);
+      } else if (kind === 'dm') {
+        const head = `💬 ${(d.name || hid)} · ${app || '私信'}${rid ? '（可回复）' : ''}`;
+        this.toast(head, msg, panelUrl);
+      } else if (prefs.mode !== 'important') {
+        const head = (d.name || hid) + ' · ' + app;
+        this.toast(head, msg, panelUrl);
+      }
+      // 转发给其它已配对的移动设备：若开了“仅重要”则只转发私信和验证码，避免杂讯打扰
+      if ((kind === 'otp' || kind === 'dm' || prefs.mode !== 'important') && this.sl && this.sl.devices) {
+        const line = (kind === 'otp' && otp ? `🔑 验证码 ${otp} · ` : '') + (d.name || hid) + ' · ' + app + (msg ? ' — ' + msg : '');
         for (const o of this.sl.devices.values()) {
           if (o.id !== d.id && o.pair === 'paired' && this.sl.connected(o) && this.sl.supports(o, 'kdeconnect.ping')) {
             this.sl.send(o, packet('kdeconnect.ping', { message: line }));
@@ -603,8 +637,18 @@ class StarlinkAdapter extends Adapter {
     this.push();
   }
 
+  defaultSaveDir() {
+    return path.join(os.homedir(), 'Downloads', '群星');
+  }
+  getSaveDir() {
+    return (this.customSaveDir && this.customSaveDir.trim()) ? this.customSaveDir.trim() : this.defaultSaveDir();
+  }
+  saveSaveDir() {
+    try { if (this.saveDirFile) fs.writeFileSync(this.saveDirFile, JSON.stringify({ dir: this.customSaveDir || '' }, null, 1)); } catch (e) {}
+  }
+
   async receiveFile(d, p) {
-    const dir = path.join(os.homedir(), 'Downloads', '群星');
+    const dir = this.getSaveDir();
     fs.mkdirSync(dir, { recursive: true });
     let name = String(p.body.filename || 'file').replace(/[\\/:*?"<>|]/g, '_');
     let f = path.join(dir, name);
@@ -614,8 +658,8 @@ class StarlinkAdapter extends Adapter {
     try {
       const n = await this.sl.receivePayload(d, p, fs.createWriteStream(f));
       const s = Math.max(1, Date.now() - t0) / 1000;
-      this.log('收到 ' + path.basename(f) + '（' + (n / 1048576).toFixed(1) + ' MB，' + (n / 1048576 / s).toFixed(1) + ' MB/s）→ 下载' + path.sep + '群星');
-      this.toast('收到 ' + path.basename(f), '来自 ' + d.name + ' · 在 下载' + path.sep + '群星', 'file://' + (MAC ? '' : '/') + f.replace(/\\/g, '/'));
+      this.log('收到 ' + path.basename(f) + '（' + (n / 1048576).toFixed(1) + ' MB，' + (n / 1048576 / s).toFixed(1) + ' MB/s）→ ' + dir);
+      this.toast('收到 ' + path.basename(f), '来自 ' + d.name + ' · 存至 ' + dir, 'file://' + (MAC ? '' : '/') + f.replace(/\\/g, '/'));
     } catch (e) {
       this.log('接收 ' + name + ' 失败：' + e.message);
       try { fs.unlinkSync(f); } catch (x) {}
@@ -803,7 +847,7 @@ class StarlinkAdapter extends Adapter {
     });
     return { me: { id: this.me.deviceId, name: this.me.name, port: this.sl.tcpPort }, devices: devs,
       chat: this.chat.slice(-60).map(m => ({ id: m.id, from: m.fromName, text: m.text, ts: m.ts, out: m.out, pending: m.pending.length })),
-      koofr: this.koofr, log: this.logs.slice(-20), notifs: this.notifList(), commands: this.cmds };
+      koofr: this.koofr, log: this.logs.slice(-20), notifs: this.notifList(), notifPrefs: this.notifPrefs || { mode: 'all', otpAutoCopy: true }, saveDir: this.getSaveDir(), isDefaultSaveDir: !this.customSaveDir, commands: this.cmds };
   }
 
   /** 异步探测当前局域网默认网关（手机作为热点发起方时，网关就是手机本机 IP） */
@@ -1012,6 +1056,21 @@ class StarlinkAdapter extends Adapter {
         this.push(); return '已划掉';
       },
       notifClear: () => { this.notifs = {}; this.push(); return '已清空（手机上的通知没动）'; },
+      notifCopyOtp: ({ code }) => {
+        const c = String(code || '').trim();
+        if (!c) throw new Error('验证码为空');
+        const clip = this.hub && this.hub.adapter && this.hub.adapter('clip');
+        if (clip) clip.set(c, 'otp', { noRelay: true });
+        return '已复制验证码 ' + c;
+      },
+      setNotifPrefs: ({ mode, otpAutoCopy }) => {
+        this.notifPrefs = this.notifPrefs || { mode: 'all', otpAutoCopy: true };
+        if (mode === 'all' || mode === 'important') this.notifPrefs.mode = mode;
+        if (typeof otpAutoCopy === 'boolean') this.notifPrefs.otpAutoCopy = otpAutoCopy;
+        this.saveNotifPrefs();
+        this.push();
+        return this.notifPrefs.mode === 'important' ? '已切换：仅弹私信与验证码（静默其他推送）' : '已切换：弹窗提醒全部通知';
+      },
       setNotifSync: ({ device, on }) => {
         if (!device) throw new Error('缺少设备 id');
         this.notifSync = this.notifSync || {};
@@ -1036,7 +1095,46 @@ class StarlinkAdapter extends Adapter {
       cmdReset: () => { this.cmds = DEFAULT_CMDS.slice(); this.saveCmds(); this.sendCmdsAll(); this.push(); return '已恢复默认命令'; },
       ping: ({ id, device, msg }) => { const d = need(id, device); if (!this.sl.send(d, packet('kdeconnect.ping', { message: msg || '来自 ' + this.me.name + ' 的 Ping' }))) throw new Error('不在线'); return '已发送'; },
       ring: ({ id, device }) => { const d = need(id, device); if (!this.sl.send(d, packet(FIND))) throw new Error('不在线'); return '已让它响铃'; },
-      shareText: ({ id, device, text }) => { const d = need(id, device); if (!this.sl.send(d, packet(SHARE, { text: String(text || '') }))) throw new Error('不在线'); return '已发给 ' + d.name; },
+      shareText: ({ id, device, text }) => {
+        const d = need(id, device), body = String(text || '');
+        if (!this.sl.send(d, packet(SHARE, { text: body }))) throw new Error('不在线');
+        this.toast('✓ 已发送文字 → ' + d.name, preview(body));
+        return '已发给 ' + d.name;
+      },
+      setSaveDir: ({ dir }) => {
+        const v = String(dir || '').trim();
+        if (v) fs.mkdirSync(v, { recursive: true });
+        this.customSaveDir = v;
+        this.saveSaveDir();
+        this.push();
+        return v ? ('接收路径已设为 ' + v) : ('已恢复默认路径：' + this.defaultSaveDir());
+      },
+      pickSaveDir: async () => {
+        if (WIN) {
+          const ps = "Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description='选择群星接收文件保存目录'; $d.SelectedPath=$env:STARRY_CUR_DIR; if($d.ShowDialog() -eq 'OK'){ [Console]::Out.Write($d.SelectedPath) }";
+          const picked = await new Promise((res, rej) => {
+            const c = spawn('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: false, env: Object.assign({}, process.env, { STARRY_CUR_DIR: this.getSaveDir() }) });
+            let out = ''; c.stdout.on('data', b => out += b.toString('utf8'));
+            c.on('error', rej); c.on('close', () => res(out.trim()));
+          });
+          if (!picked) return '已取消选择';
+          fs.mkdirSync(picked, { recursive: true });
+          this.customSaveDir = picked; this.saveSaveDir(); this.push();
+          return '接收路径已设为 ' + picked;
+        }
+        if (MAC) {
+          const picked = await new Promise((res, rej) => {
+            const c = spawn('osascript', ['-e', 'POSIX path of (choose folder with prompt "选择群星接收文件保存目录")']);
+            let out = ''; c.stdout.on('data', b => out += b.toString('utf8'));
+            c.on('error', rej); c.on('close', () => res(out.trim()));
+          });
+          if (!picked) return '已取消选择';
+          fs.mkdirSync(picked, { recursive: true });
+          this.customSaveDir = picked; this.saveSaveDir(); this.push();
+          return '接收路径已设为 ' + picked;
+        }
+        throw new Error('当前系统请直接输入路径设置');
+      },
       sendClipboard: ({ id, device }) => {
         const d = need(id, device), clip = this.hub.adapter('clip'), t = clip && clip.cur && clip.cur.text;
         if (!t) throw new Error('电脑剪贴板是空的');
@@ -1064,8 +1162,10 @@ class StarlinkAdapter extends Adapter {
         const d = need(id, device);
         const st = fs.statSync(file);
         const n = await this.sl.sendPayload(d, packet(SHARE, { filename: path.basename(file), numberOfFiles: 1, totalPayloadSize: st.size }), fs.createReadStream(file), st.size);
+        const mb = (n / 1048576).toFixed(1) + ' MB';
         this.log('发送 ' + path.basename(file) + ' → ' + d.name + '：完成');
-        return '已发送 ' + (n / 1048576).toFixed(1) + ' MB';
+        this.toast('✓ 已发送 ' + path.basename(file), '发往 ' + d.name + '（' + mb + '）');
+        return '已发送 ' + mb;
       },
     };
   }

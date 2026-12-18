@@ -1,0 +1,66 @@
+name: Release Constellation (Windows · macOS · Android)
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Package Windows & macOS archives (secret-free)
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p out
+
+          # 1. Windows 发行包（排除 .git / app/mac / releases / 测试以外的临时文件）
+          mkdir -p stage_win/constellation
+          rsync -a --exclude='.git' --exclude='.github' --exclude='app/mac' --exclude='releases' --exclude='out' --exclude='stage_*' ./ stage_win/constellation/
+          (cd stage_win && zip -qr "../out/Constellation-Windows-${TAG}.zip" constellation)
+
+          # 2. macOS 发行包（排除 .git / Windows 专用 bat/vbs/ps1 / releases）
+          mkdir -p stage_mac/constellation
+          rsync -a --exclude='.git' --exclude='.github' --exclude='releases' --exclude='out' --exclude='stage_*' --exclude='*.bat' --exclude='*.vbs' --exclude='app/starry.ps1' --exclude='app/webview2' ./ stage_mac/constellation/
+          (cd stage_mac && zip -qr "../out/Constellation-macOS-${TAG}.zip" constellation)
+
+          # 3. Android APK（若 releases/ 下存在则一并挂入 Release）
+          cp releases/*.apk out/ 2>/dev/null || true
+          ls -lh out/
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          cat > release_notes.md <<'EOF'
+          ## 群星 Constellation 三端发行版
+
+          零第三方依赖的个人跨设备中台生态，一套代码打通 **Windows 11 / macOS / Android（手机 & 平板）**。
+
+          ### 本次核心更新
+          - **智能通知分类与验证码自动复制**：自动分辨 **验证码（`otp`）/ 私信（`dm`，支持微信、QQ、飞书及小红书/抖音等社交私信分辨）/ 推广点赞杂讯（`other`）**；短信验证码自动提取并写入电脑剪贴板；支持「仅弹私信/验证码」防打扰模式。
+          - **全新手机跨端分享弹窗（`StarryLink v0.7.4`）**：支持系统分享菜单（文字/链接/单多文件）与划词菜单（`ACTION_PROCESS_TEXT`），发前可编辑文字或附言，支持单发/群发/直发群星聊天；发送与接收双向通知提醒。
+          - **手机常驻状态栏快捷分享条**：实时显示每台在线群星设备与电量，通知栏一键「发文件/文字」。
+          - **三端自定义接收保存路径**：默认保存至 `下载/群星`（手机 `Download/群星`），电脑与手机均支持调用系统目录选择器自选路径或恢复默认。
+          - **面板开关旋转加载动画**：Tailscale、通知同步、剪贴板、权限管家等全部开关点击即显旋转加载环并防重复点击。
+
+          ### 下载与快速启动
+          - **Windows**：下载 `Constellation-Windows-*.zip` 解压后，安装 Node.js 18+，双击 `群星.vbs` 或运行 `node hub.js`。
+          - **macOS**：下载 `Constellation-macOS-*.zip` 解压后，运行 `./app/mac/build.sh` 编译 `~/Applications/群星.app`。
+          - **Android**：下载 `StarryLink_v074.apk` 直接安装（已合入群星链接 + 群星面板）。
+          - **在线 1:1 互动体验工作台**：https://starry1513.github.io/constellation/
+          EOF
+
+          gh release create "$TAG" out/* \
+            --title "群星 Constellation $TAG (Windows · macOS · Android)" \
+            --notes-file release_notes.md

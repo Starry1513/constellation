@@ -153,6 +153,10 @@ input[type=range]{width:140px;accent-color:var(--acc)}
 .sw.sm.on{background:color-mix(in srgb,var(--acc) 55%,#766e88)}
 .sw.sm.on::after{left:17px;background:#fff}
 .sw.dis{opacity:.38;cursor:not-allowed}
+@keyframes swSpin{to{transform:rotate(360deg)}}
+.sw.loading{pointer-events:none;opacity:.92;border-color:color-mix(in srgb,var(--acc) 75%,transparent)}
+.sw.loading::after{background:transparent!important;border:2px solid rgba(255,255,255,.24);border-top-color:#fff;box-sizing:border-box;animation:swSpin .65s linear infinite}
+.btn.loading{pointer-events:none;opacity:.68}
 .dev-sws{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.06)}
 .dev-sw{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
 .colors{display:flex;gap:8px}
@@ -383,7 +387,14 @@ html.is-mobile [data-pc]{display:none!important}
       <div class="devs" id="devs"></div>
       <div class="glass card"><div class="h">群星链接 · 发现与配对<span class="grow"></span><span id="slme" class="muted"></span>
         <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" title="实测电脑到手机的剪贴板同步（校验手机是否真正写入）" onclick="act('clip','testSync')">测剪贴板</button><button class="btn" title="修复已连 ADB 的手机自动剪贴板同步（拔线后也有效）" onclick="act('clip','fixPhoneClip')">修剪贴板</button><button class="btn" title="同步所有设备最新地址并唤醒设备间直连（离电脑也能互相连）" onclick="act('starlink','meshSync')">设备互连</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
-        <div id="sldevs"><div class="muted">等待数据…</div></div></div>
+        <div id="sldevs"><div class="muted">等待数据…</div></div>
+        <div data-pc="1" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.07);font-size:12px">
+          <span class="muted">接收文件保存路径：</span>
+          <code id="slsavedir" style="color:var(--t1);font-size:11.5px;word-break:break-all">下载\群星</code>
+          <span class="grow"></span>
+          <button class="btn" style="height:24px;padding:0 9px;font-size:11.5px" onclick="act('starlink','pickSaveDir')">自选路径</button>
+          <button class="btn" id="slsavedef" style="height:24px;padding:0 9px;font-size:11.5px;display:none" onclick="act('starlink','setSaveDir',null,{dir:''})">恢复默认</button>
+        </div></div>
       <div class="glass card"><div class="h">手机通知<span class="grow"></span><span id="slncount" class="muted"></span><button class="btn" onclick="act('starlink','notifClear')">清空</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会出现在这里，能直接回复（微信、短信这类带「回复」的）或者划掉。手机上要给「群星」打开通知使用权。</div>
         <div id="slnotifs"></div></div>
@@ -942,6 +953,7 @@ function render(){
   $('#upd').textContent=new Date(S.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
   $('#ver').textContent='v'+(S.version||'');
   const pc=devs.find(d=>d.self); $('#tsurl').textContent=pc&&pc.tailscale&&pc.tailscale.ip?`http://${pc.tailscale.ip}:8787`:'—';
+  syncBusySw();
 }
 /* ---------- 查找：每台设备该用哪个官方查找 ---------- */
 function drawGeo(){ if(!$('#geolist')) return;
@@ -1222,19 +1234,34 @@ function drawStarlink(){
     box.innerHTML=n.chat.length?n.chat.map(m=>`<div style="align-self:${m.out?'flex-end':'flex-start'};max-width:80%;background:${m.out?'color-mix(in srgb,var(--acc) 22%,transparent)':'rgba(255,255,255,.07)'};border-radius:12px;padding:6px 10px"><div class="muted" style="font-size:11px">${esc(m.from)} · ${new Date(m.ts).toLocaleString([], {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}${m.out&&m.pending?' · 待送达 '+m.pending:''}</div><div style="white-space:pre-wrap;word-break:break-word">${esc(m.text)}</div></div>`).join(''):'<div class="muted">还没有消息</div>';
     box.scrollTop=box.scrollHeight; }
   $('#sllog').textContent=(n.log||[]).join('\n');
+  if($('#slsavedir')&&n.saveDir){ $('#slsavedir').textContent=n.saveDir; if($('#slsavedef')) $('#slsavedef').style.display=n.isDefaultSaveDir?'none':''; }
   drawSlNotifs(n); drawSlCmds(n);
 }
 // 手机通知：正在打字就别刷新（不然回复框会被冲掉）
-let slNKey='';
+let slNKey='', slNFilter='all';
+function slSetNFilter(k){ slNFilter=k; slNKey=''; const n=((S.adapters||{}).starlink||{}).note; if(n) drawSlNotifs(n); }
 function drawSlNotifs(n){
   const box=$('#slnotifs'); if(!box) return;
-  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#slnotifs')) return;
-  const L=n.notifs||[], key=JSON.stringify(L.map(x=>[x.id,x.time,x.text])); if(key===slNKey) return; slNKey=key;
+  if(document.activeElement&&document.activeElement.tagName==='INPUT'&&document.activeElement.closest&&document.activeElement.closest('#slnotifs')) return;
+  const L=n.notifs||[], prefs=n.notifPrefs||{mode:'all',otpAutoCopy:true};
+  const key=JSON.stringify([slNFilter,prefs.mode,prefs.otpAutoCopy,L.map(x=>[x.id,x.time,x.text,x.kind,x.otp])]); if(key===slNKey) return; slNKey=key;
   $('#slncount').textContent=L.length?L.length+' 条':'';
+  const cDm=L.filter(x=>x.kind==='dm').length, cOtp=L.filter(x=>x.kind==='otp').length, cOther=L.length-cDm-cOtp;
+  const shown=slNFilter==='all'?L:L.filter(x=>(x.kind||'other')===slNFilter);
   const ago=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.round(m/60)+' 小时前':new Date(t).toLocaleDateString(); };
-  box.innerHTML=L.length?L.map((x,i)=>`<div class="sln"><div class="n1"><span>${esc(x.dev)}</span>·<span>${esc(x.app)}</span><span class="grow"></span><span>${ago(x.time)}</span><button class="btn x" title="划掉（手机上也会消失）" onclick='act("starlink","notifDismiss",null,${JSON.stringify({sl:x.sl,id:x.id})})'>×</button></div>
+  const bar=`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+    <button class="btn${slNFilter==='all'?' pri':''}" style="height:24px;padding:0 8px;font-size:11.5px" onclick="slSetNFilter('all')">全部 ${L.length}</button>
+    <button class="btn${slNFilter==='dm'?' pri':''}" style="height:24px;padding:0 8px;font-size:11.5px" onclick="slSetNFilter('dm')">私信 ${cDm}</button>
+    <button class="btn${slNFilter==='otp'?' pri':''}" style="height:24px;padding:0 8px;font-size:11.5px" onclick="slSetNFilter('otp')">验证码 ${cOtp}</button>
+    <button class="btn${slNFilter==='other'?' pri':''}" style="height:24px;padding:0 8px;font-size:11.5px" onclick="slSetNFilter('other')">其他 ${cOther}</button>
+    <span class="grow"></span>
+    <button class="btn${prefs.mode==='important'?' pri':''}" style="height:24px;padding:0 8px;font-size:11px" title="开启后只对私信和验证码弹电脑通知，静默点赞/推荐等推送" onclick='act("starlink","setNotifPrefs",null,${JSON.stringify({mode:prefs.mode==='important'?'all':'important'})})'>${prefs.mode==='important'?'仅弹私信/验证码：开':'仅弹私信/验证码'}</button>
+  </div>`;
+  const kindTag=x=>x.kind==='otp'?`<span class="wdbadge" style="background:rgba(16,185,129,.22);color:#6ee7b7">🔑 验证码${x.otp?' '+esc(x.otp):''}</span>`:x.kind==='dm'?`<span class="wdbadge" style="background:rgba(201,167,255,.22);color:#d8b4fe">💬 私信</span>`:`<span class="wdbadge">通知</span>`;
+  box.innerHTML=bar+(shown.length?shown.map(x=>`<div class="sln"><div class="n1">${kindTag(x)}<span>${esc(x.dev)}</span>·<span>${esc(x.app)}</span><span class="grow"></span><span>${ago(x.time)}</span><button class="btn x" title="划掉（手机上也会消失）" onclick='act("starlink","notifDismiss",null,${JSON.stringify({sl:x.sl,id:x.id})})'>×</button></div>
     <div class="n2">${x.title?`<b>${esc(x.title)}</b>　`:''}${esc(x.text)}</div>
-    ${x.rid?`<form class="n3" onsubmit='event.preventDefault();slReply(this,${JSON.stringify(x.sl)},${JSON.stringify(x.rid)})'><input name="r" class="inp" style="flex:1" placeholder="回复…" autocomplete="off"><button class="btn">发送</button></form>`:''}</div>`).join(''):'<div class="muted">还没有通知（手机连上群星链接、开了通知使用权后，新通知会出现在这里）</div>';
+    ${x.otp?`<div class="n3"><button class="btn pri" onclick='act("starlink","notifCopyOtp",null,${JSON.stringify({code:x.otp})})'>复制验证码 ${esc(x.otp)}</button></div>`:''}
+    ${x.rid?`<form class="n3" onsubmit='event.preventDefault();slReply(this,${JSON.stringify(x.sl)},${JSON.stringify(x.rid)})'><input name="r" class="inp" style="flex:1" placeholder="直接回复 ${esc(x.title||x.app)}…" autocomplete="off"><button class="btn pri">发送</button></form>`:(x.kind==='dm'&&x.hid?`<div class="n3"><span class="muted" style="font-size:11.5px;flex:1">该应用未开放系统快捷回复</span><button class="btn" onclick='act("adb","mirror",${JSON.stringify(x.hid)})'>投屏回复</button></div>`:'')}</div>`).join(''):'<div class="muted">当前分类下还没有通知</div>');
 }
 function slReply(f,sl,rid){ const v=f.r.value.trim(); if(!v) return; f.r.value=''; f.r.blur(); act('starlink','notifReply',null,{sl,rid,message:v}); }
 // 电脑命令编辑
@@ -1359,11 +1386,28 @@ $('#slform').onsubmit=e=>{ e.preventDefault(); const v=$('#slmsg').value.trim();
 /* ---------- 动作 ---------- */
 let tt; function toast(m,err){ const t=$('#toast'); t.textContent=m; t.className='toast on'+(err?' err':''); clearTimeout(tt); tt=setTimeout(()=>t.className='toast',3400); }
 const post=(u,body)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify(body)}).then(r=>r.json());
+const BUSY_SW=new Map();
+function syncBusySw(){
+  if(!BUSY_SW.size) return;
+  for(const [sig,on] of BUSY_SW){
+    if(!on) continue;
+    $$('.sw').forEach(el=>{ const oc=el.getAttribute('onclick')||''; if(oc.includes(sig)) el.classList.add('loading'); });
+  }
+}
 async function act(adapter,action,device,extra){
+  const ev=(typeof window!=='undefined'&&window.event)||null;
+  const btn=ev&&ev.target&&ev.target.closest?ev.target.closest('.sw,button.btn'):null;
+  const sig=btn&&btn.classList.contains('sw')?`act('${adapter}','${action}'`+(device?`,'${device}'`:''):'';
+  if(btn){ if(btn.classList.contains('loading')) return; btn.classList.add('loading'); }
+  if(sig) BUSY_SW.set(sig,true);
   toast('执行中…');
   try{ const r=await post('/api/action',{adapter,action,args:Object.assign(device?{device}:{},extra||{})});
     r.ok?toast(typeof r.result==='string'&&r.result.length<220?r.result:'完成'):toast(r.error,true); }
   catch(e){ toast('请求失败：'+e.message,true); }
+  finally{
+    if(sig){ BUSY_SW.delete(sig); $$('.sw.loading').forEach(el=>{ const oc=el.getAttribute('onclick')||''; if(oc.includes(sig)) el.classList.remove('loading'); }); }
+    if(btn) btn.classList.remove('loading');
+  }
 }
 const open_=t=>act('system','open',null,{target:t});
 function confirmAct(msg,...a){ if(confirm(msg)) act(...a); }
