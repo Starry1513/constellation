@@ -1147,7 +1147,7 @@ table.xls td.idx{background:#f8fafc;color:#64748b;text-align:center;font-family:
       { name:'music', layer:'service', desc:'群星音乐（CA1000T / DLNA 遥控、同步歌词、歌单与 FTP 传歌）', on:true, loaded:true, ok:true },
       { name:'system', layer:'service', desc:'桌面终端、投屏窗口与中台守护控制', on:true, loaded:true, ok:true },
       { name:'alerts', layer:'service', desc:'跨设备掉线、低电量与无障碍被杀异常提醒', on:true, loaded:true, ok:true },
-      { name:'study', layer:'plugin', desc:'自动识别学习/摸鱼、多端屏幕时间统计、早计划晚复盘与周报', on:true, loaded:true, ok:true },
+      { name:'study', layer:'plugin', desc:'智能学习/摸鱼时间统计：按浏览器标题与B站UP主细粒度分类，离座久返弹窗自由回溯归类（学习/摸鱼/吃饭等）', on:true, loaded:true, ok:true },
       { name:'vocab', layer:'plugin', desc:'欧路词典生词本双向同步与间隔重复背单词', on:true, loaded:true, ok:true },
       { name:'notebook', layer:'plugin', desc:'英语视频精看笔记本（Whisper 逐词字幕、AI 标注与情景库）', on:true, loaded:true, ok:true },
       { name:'caption', layer:'plugin', desc:'电脑声音本地实时双语字幕与一键猜/查标记', on:true, loaded:true, ok:true },
@@ -3594,7 +3594,7 @@ const EXCEL_DATA = [
   { mod:'scrcpy 无线投屏与远程命令', win:'桌面弹出实时帧率 scrcpy 投屏窗 / 静音 OSD', mac:'右键菜单栏图标或面板一键触发', and:'群星链接「电脑命令」横滑胶囊直接遥控电脑静音/开面板/投屏', proto:'adb + kdeconnect.runcommand', fn:demoMirrorFlow },
   { mod:'无线 ADB 扫码配对与 APK 批量更新', win:'「无线 ADB」生成真实配对二维码 + 一键覆盖升级 StarryLink v0.62', mac:'跨端状态同步', and:'收到静默覆盖安装完成通知（配对不丢）', proto:'mDNS _adb-tls + qrcode.js', fn:()=>{ toggleWinTray(true); $('#winAppFrame').contentWindow.postMessage({type:'goTab',tab:'wadb'},'*'); focusDevice('win'); } },
   { mod:'群星音乐 CA1000T / DLNA 同步歌词', win:'侧边栏「音乐」或独立播放器窗口：旋转黑胶、逐行高亮歌词、曲库歌单', mac:'菜单栏右键「群星音乐」独立打开播放控台', and:'切歌时手机顶部弹出当前曲目横幅', proto:'UPnP / DLNA + LRC', fn:()=>{ openWinMusic(); focusDevice('win'); } },
-  { mod:'群星自律：学习计时与按天/周统计', win:'底栏「自律 → 今天 / 统计」小时堆叠柱状图、早计划晚复盘、AI 周报', mac:'Koofr 云端双向同步全部设备学习时间线', and:'手机端「群星面板」随时查看今日专注进度', proto:'Play Trigger + Koofr', fn:()=>{ toggleWinTray(true); $('#winAppFrame').contentWindow.postMessage({type:'goTab',tab:'stats'},'*'); focusDevice('win'); } },
+  { mod:'群星自律：智能学习/摸鱼时间统计与离座回溯', win:'基于浏览器标题统计每日学习/摸鱼时长，刷 B 站按具体 UP 主区分学习与娱乐；离座久返自动弹窗询问去向，自由标记去别处学习、摸鱼或吃饭等', mac:'自动同步窗口标题识别、B 站 UP 主分类规则与离座回溯记录，Koofr 云端双向同步', and:'手机端「群星面板」随时查看今日学习/摸鱼分布与专注进度', proto:'Window Title + B站 UP 分类 + Idle 回溯', fn:()=>{ toggleWinTray(true); $('#winAppFrame').contentWindow.postMessage({type:'goTab',tab:'stats'},'*'); focusDevice('win'); } },
   { mod:'英语工作台：笔记本 / 欧路背词 / 标记收件箱', win:'「自律 → 英语」Whisper 双语标注精读、Anki 四档背词、G/L 猜查标记', mac:'自动连接共享主机（显示「数据在 Windows主力机」）', and:'手机刷到视频点分享直收进群星笔记本', proto:'/notebook + /vocab + /marks', fn:()=>{ openWinBrowser(); setTimeout(()=>$('#winWebFrame').contentWindow.postMessage({type:'goTab',tab:'english'},'*'),350); focusDevice('win'); } },
   { mod:'平板 KernelSU 内存管家与模块刷入', win:'侧边栏「内存管家」「平板模块」远程配置保活/超量清理与刷入模块', mac:'菜单栏面板同步可管', and:'顶栏点「⇄ 切平板」一键变身 OnePlus Pad 平板形态', proto:'KernelSU starry_mem', fn:()=>{ toggleWinTray(true); $('#winAppFrame').contentWindow.postMessage({type:'goTab',tab:'mem'},'*'); focusDevice('win'); } },
   { mod:'近场蓝牙「群星闪耀」与全量主题定制', win:'侧边栏「设置」6 套星云主题、星星密度、流星开关、磨砂浓度实时生效', mac:'独立保存 Mac 面板大小与主题', and:'群星链接 BLE RSSI 信号格探测 + 状态栏随主题自动变色', proto:'Shine.java BLE + StarryNative', fn:()=>{ toggleWinTray(true); $('#winAppFrame').contentWindow.postMessage({type:'goTab',tab:'settings'},'*'); focusDevice('win'); } }
