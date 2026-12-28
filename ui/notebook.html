@@ -585,7 +585,7 @@ async function weekPrompt() { const j = await api('/api/notebook/prompt?kind=wee
 function openSet() {
   modal(`<b>设置</b>
   <div class="small">DeepSeek 等 API key 统一在「API 设置」里填一次，笔记本和各设备上的群星取词都会用它。${D.hasKey ? '（现在已填）' : '（现在还没填）'}</div>
-  <div class="row"><button class="p" onclick="location.href='/keys${K ? '?k=' + encodeURIComponent(K) : ''}'">打开 API 设置</button><button onclick="koofrAll()">全部重新同步到 Koofr</button><div class="sp"></div><button onclick="closeM()">关闭</button></div>
+  <div class="row"><button class="p" onclick="location.href='/keys${K ? '?k=' + encodeURIComponent(K) : ''}'">打开 API 设置</button><button onclick="openWebdavSet()">WebDAV 设置</button><button onclick="koofrAll()">同步到 WebDAV</button><div class="sp"></div><button onclick="closeM()">关闭</button></div>
   <b style="margin-top:6px">平台登录（群星浏览器）</b>
   <div class="small">小红书 / 抖音取不到时，群星会在电脑上用一个单独的 Chrome / Edge 窗口打开那一条（平时挪在屏幕外），一次只开一条、间隔 8 秒以上。这里登录一次，以后都用这个登录状态；登录信息只存在电脑本地 data/notebook/browser 里。</div>
   <div id="brBox" class="small">检查中…</div>`);
@@ -599,7 +599,8 @@ async function brStat() {
   } catch (e) { box.textContent = '出错：' + e.message; }
 }
 async function brLogin(k) { try { const j = await api('/api/notebook/browser', { op: 'login', site: k }); toast(j.msg); setTimeout(brStat, 20000); } catch (e) { toast(e.message); } }
+function openWebdavSet() { if (window.parent && window.parent !== window) { try { window.parent.postMessage({ starryOpenSettings: 'webdav' }, '*'); closeM(); return; } catch (e) {} } location.href = '/?tab=settings#webdav-card'; }
 async function koofrAll() { toast('同步中…'); try { const j = await api('/api/notebook/koofr', {}); toast(j.koofr.msg); } catch (e) { toast(e.message); } }
 document.getElementById('q').oninput = () => { clearTimeout(window.qt); window.qt = setTimeout(load, 300); };
 load().catch(e => document.getElementById('empty').style.display = 'block');
-</script></body></html>
+</script><script src="/android-koofr.js"></script></body></html>

@@ -113,3 +113,34 @@ test('starlink.peerDirectory 汇总各设备最新局域网与 Tailscale 地址�
   assert.ok(dir.allIps.includes('100.65.130.50'));
   assert.ok(dir.allIps.includes('192.168.110.7'));
 });
+
+test('Wadb.resolveAddr 与 AdbAdapter.wadbLink 支持仅填端口并一键通过无线 ADB 隧道建立群星 Link', async () => {
+  const { Wadb } = require('../lib/wadb');
+  const a = new AdbAdapter();
+  let connectedVia = null;
+  const dev = { id: 'neo8', name: '真我 Neo8', adb: { serial: '3B161F00WM100000', lan: 'auto', tailscale: ':5555' } };
+  a.hub = {
+    root: require('os').tmpdir(),
+    devices: [dev],
+    device: (id) => (id === 'neo8' ? dev : null),
+    routes: () => [{ via: 'lan', host: '10.10.132.255', label: '同局域网' }],
+    adapter: (name) => name === 'starlink' ? {
+      connectVia: async (id, via) => { connectedVia = { id, via }; return `已通过 无线 ADB 连上 ${id}`; }
+    } : null,
+    get: (id, ad, k) => (id === 'neo8' && ad === 'reach' && k === 'host' ? '10.10.132.255' : null),
+    hint: () => {},
+    poll: async () => {},
+  };
+  a.w = new Wadb(a);
+  a.adb = async (args) => {
+    if (args[0] === 'connect' && args[1] === '10.10.132.255:41235') return { code: 0, out: 'connected to 10.10.132.255:41235' };
+    return { code: 0, out: '' };
+  };
+
+  assert.strictEqual(a.w.resolveAddr('neo8', '41235'), '10.10.132.255:41235');
+  assert.strictEqual(a.w.resolveAddr('neo8', '10.10.132.255:38888'), '10.10.132.255:38888');
+
+  const res = await a.actions().wadbLink({ device: 'neo8', addr: '41235' });
+  assert.ok(/无线 ADB 已连接 10\.10\.132\.255:41235/.test(res));
+  assert.deepStrictEqual(connectedVia, { id: 'neo8', via: 'wadb' });
+});

@@ -33,3 +33,4 @@ __pycache__/
 
 # Mac 菜单栏 App 的编译产物
 app/mac/.build/
+lib/android/island/debug.keystore

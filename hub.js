@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const LAYERS = ['link', 'service', 'plugin'];
 const os = require('os');
+const webdav = require('./lib/koofr');
 
 const ROOT = __dirname;
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
@@ -173,8 +174,94 @@ class Hub {
   }
 
   broadcast() {
-    const data = 'data: ' + JSON.stringify(this.state) + '\n\n';
-    for (const res of this.sse) { try { res.write(data); } catch (e) {} }
+    try { require('./lib/api-v1').onState(this.state); } catch (e) {}
+    for (const res of this.sse) {
+      try {
+        const payload = res._clientId ? Object.assign({}, this.state, { clientId: res._clientId }) : this.state;
+        res.write('data: ' + JSON.stringify(payload) + '\n\n');
+      } catch (e) {}
+    }
+  }
+
+  webdavStatus() {
+    const st = this.adapter('study');
+    const sl = this.adapter('starlink');
+    const nb = this.adapter('notebook');
+    return {
+      study: (st && st.sync && st.sync.status) || null,
+      starlink: (sl && sl.koofr) || null,
+      notebook: (nb && nb.koofr) || null
+    };
+  }
+
+  async pullKoofrAll({ force = false, trigger = 'manual' } = {}) {
+    const rawCfg = webdav.readRawCfg(ROOT);
+    if (!force && /_bg:/.test(String(trigger || '')) && rawCfg && rawCfg.autoPullOnBg === false) {
+      return { ok: true, skipped: true, reason: 'autoPullOnBg_off', msg: '已关闭切后台自动拉取', trigger, at: Date.now(), results: {} };
+    }
+    if (!webdav.readCfg(ROOT)) {
+      return { ok: false, skipped: true, reason: 'not_configured', msg: '未启用或未配置 WebDAV 同步', trigger, at: Date.now(), results: {} };
+    }
+    const now = Date.now();
+    if (!force && this._koofrPullAt && now - this._koofrPullAt < 15000) {
+      return { ok: true, throttled: true, trigger, at: this._koofrPullAt, results: this._koofrLast || {} };
+    }
+    if (this._koofrPulling) return this._koofrPulling;
+    this._koofrPulling = (async () => {
+      this._koofrPullAt = Date.now();
+      const results = {};
+      const tasks = [];
+      const st = this.adapter('study');
+      if (st && st.sync && typeof st.sync.pullAll === 'function') {
+        tasks.push(st.sync.pullAll(!!force).then(r => {
+          results.study = r;
+          if (r && r.changed && typeof st.pushState === 'function') st.pushState();
+        }).catch(e => { results.study = { ok: false, error: e.message }; }));
+      }
+      const sl = this.adapter('starlink');
+      if (sl && typeof sl.koofrPull === 'function') {
+        tasks.push(sl.koofrPull(!!force).then(r => { results.starlink = r; }).catch(e => { results.starlink = { ok: false, error: e.message }; }));
+      }
+      await Promise.all(tasks);
+      this._koofrLast = results;
+      log('[webdav-pull]', trigger, JSON.stringify({
+        study: results.study && results.study.status && results.study.status.msg,
+        starlink: results.starlink && results.starlink.msg
+      }));
+      return { ok: true, throttled: false, trigger, at: this._koofrPullAt, results };
+    })().finally(() => { this._koofrPulling = null; });
+    return this._koofrPulling;
+  }
+
+  async syncWebdavAll() {
+    if (!webdav.readCfg(ROOT)) {
+      return { ok: false, msg: '未启用或未配置 WebDAV 同步', results: {} };
+    }
+    const results = {};
+    const tasks = [];
+    const st = this.adapter('study');
+    if (st && st.sync && typeof st.sync.syncAll === 'function') {
+      tasks.push(st.sync.syncAll().then(r => {
+        results.study = { ok: !!(r && r.ok), msg: (r && r.msg) || '已同步' };
+        if (typeof st.pushState === 'function') st.pushState();
+      }).catch(e => { results.study = { ok: false, error: e.message }; }));
+    }
+    const sl = this.adapter('starlink');
+    if (sl && typeof sl.koofrSync === 'function') {
+      tasks.push(sl.koofrSync().then(() => {
+        results.starlink = sl.koofr || { ok: true, msg: '已同步' };
+      }).catch(e => { results.starlink = { ok: false, error: e.message }; }));
+    }
+    const nb = this.adapter('notebook');
+    if (nb && typeof nb.koofrFlush === 'function') {
+      tasks.push((async () => {
+        nb.dirty = new Set((nb.items || []).map(x => x.id));
+        await nb.koofrFlush();
+        results.notebook = nb.koofr || { ok: true, msg: '已同步' };
+      })().catch(e => { results.notebook = { ok: false, error: e.message }; }));
+    }
+    await Promise.all(tasks);
+    return { ok: true, at: Date.now(), results, status: this.webdavStatus() };
   }
 
   async action(adapterId, name, args) {
@@ -347,6 +434,25 @@ const handler = async (req, res) => {
     const v = shared.view(), ip = req.socket.remoteAddress;
     return json(res, 200, Object.assign({ ok: true }, allowed(ip) ? v : { instance: v.instance, mode: v.mode }));
   }
+  // MCP OAuth 2.0 发现与授权端点 + /mcp 入口（置于最顶层，确保 Tailscale Funnel 严格隔离）
+  if (req.url.startsWith('/.well-known/oauth-') || req.url.startsWith('/.well-known/openid-configuration') || req.url.startsWith('/oauth/')) {
+    return require('./lib/mcp-oauth').handleOAuth(ROOT, (cfg.beacon || {}).secret || '', req, res);
+  }
+  if (req.url === '/mcp' || req.url.startsWith('/mcp?')) {
+    const mcpOAuth = require('./lib/mcp-oauth');
+    const sec = (cfg.beacon || {}).secret || '';
+    const mcpKeyOk = tok => keyOk(tok) || mcpOAuth.verifyToken(sec, tok);
+    return require('./lib/mcp').route(hub, mcpKeyOk, req, res);
+  }
+  // 安全隔离：经 Tailscale Funnel 公网进来的请求，只允许访问 /mcp 与 OAuth 端点，绝不暴露群星私有面板/密钥
+  if (req.headers['tailscale-funnel-request']) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Funnel only exposes /mcp and OAuth endpoints');
+  }
+  // 群星 v1 多设备共享统一对外接口（Device Mesh API：/v1/devices, /v1/events, /v1/capabilities, /v1/devices/:id/{invoke,screen,files}）
+  if (req.url === '/v1' || req.url.startsWith('/v1/') || req.url.startsWith('/v1?')) {
+    return require('./lib/api-v1').route(hub, { allowed, keyOk, token: () => marks.token() }, req, res);
+  }
   if (shared.enabled() && !req.headers['x-starry-proxied'] && shared.handles(req.url)) {
     const u0 = new URL(req.url, 'http://x'), tok = marks.token();
     const authed = allowed(req.socket.remoteAddress) || keyOk(cookie(req, 'starry_key')) || req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
@@ -409,6 +515,66 @@ const handler = async (req, res) => {
     });
     return;
   }
+  // 媒体登录中枢（media 适配器 · Agent Reach）：/media 页面 + /api/media；鉴权同 keys
+  if (req.url === '/media' || req.url.startsWith('/media?') || req.url.startsWith('/api/media')) {
+    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
+    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    if (u0.pathname === '/media') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return fs.createReadStream(path.join(UI, 'media.html')).pipe(res);
+    }
+    const v = hub.adapter('media');
+    if (!v) return json(res, 503, { ok: false, error: 'media 适配器没开' });
+    if (u0.pathname.startsWith('/api/media/icon/')) return v.icon(path.basename(u0.pathname, '.svg'), res);
+    if (req.method === 'POST' && !okTok && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 1e5) req.destroy(); });
+    req.on('end', async () => {
+      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}, req))); }
+      catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
+  }
+  // 群星 Stream Deck 快捷面板 Mod（/deck + /api/deck*；通过 /v1/ 统一总线驱动设备）
+  if (req.url === '/deck' || req.url.startsWith('/deck?') || req.url.startsWith('/api/deck')) {
+    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok || keyOk(cookie(req, 'starry_key'));
+    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    if (u0.pathname === '/deck') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return fs.createReadStream(path.join(UI, 'deck.html')).pipe(res);
+    }
+    const v = hub.adapter('deck');
+    if (!v) return json(res, 503, { ok: false, error: 'deck 扩展未启用' });
+    if (req.method === 'POST' && !okTok && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 2e5) req.destroy(); });
+    req.on('end', async () => {
+      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}, req))); }
+      catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
+  }
+  // 安卓灵动岛 API（/api/island）
+  if (req.url.startsWith('/api/island')) {
+    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
+    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    const v = hub.adapter('island');
+    if (!v) return json(res, 503, { ok: false, error: 'island 适配器没开' });
+    if (req.method === 'POST' && !okTok && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 2e5) req.destroy(); });
+    req.on('end', async () => {
+      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}, req))); }
+      catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
+  }
   if (req.url === '/notebook' || req.url.startsWith('/notebook?') || req.url.startsWith('/notebook/icon/') || req.url.startsWith('/api/notebook')) {
     const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
     const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
@@ -464,7 +630,7 @@ const handler = async (req, res) => {
   // 群星信标上报（位置、电量）：设备可能在局域网也可能经 Tailscale，所以不限来源，只认口令签名
   if (req.url === '/api/beacon' && req.method === 'POST') return beaconPost(req, res);
   // MCP 服务器：给 Claude 等 AI 用，靠口令认证（Bearer）
-  if (req.url === '/mcp' || req.url.startsWith('/mcp?')) return require('./lib/mcp').route(hub, keyOk, req, res);
+  // /mcp 与 OAuth 已在请求入口最顶层处理（含 Tailscale Funnel 隔离）
   // 群星代理（Mac 等）：在局域网或 Tailscale 都能连，靠口令认证
   if (req.url.startsWith('/api/agent/')) return agentRoute(req, res);
   // 安卓「群星字幕」第一次用时从这里下载识别模型（公开的模型文件，只读；局域网和 Tailscale 都能下）
@@ -475,6 +641,24 @@ const handler = async (req, res) => {
     if (!f.startsWith(base + path.sep) || !/\.(onnx|txt)$/.test(f) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f).size });
     return fs.createReadStream(f).pipe(res);
+  }
+  // 统一 WebDAV 拉取入口（/api/webdav/pull 与向后兼容别名 /api/koofr/pull，供安卓 / Mac 切入后台时自动触发）
+  const reqPath = req.url.split('?')[0];
+  if ((reqPath === '/api/webdav/pull' || reqPath === '/api/koofr/pull') && req.method === 'POST') {
+    const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    const tokHdr = String(req.headers['x-starry-token'] || '');
+    const okTok = (tokHdr && tokHdr === marks.token()) || keyOk(tokHdr) || keyOk(cookie(req, 'starry_key'));
+    if (!allowed(ip) && !okTok) return json(res, 403, { ok: false, error: '未授权访问' });
+    if (!okTok && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 64e3) req.destroy(); });
+    req.on('end', async () => {
+      try {
+        const j = body ? JSON.parse(body) : {};
+        json(res, 200, await hub.pullKoofrAll({ force: !!j.force, trigger: String(j.trigger || 'api') }));
+      } catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
   }
   // 安卓群星 App：在局域网里用口令登录一次，之后靠 cookie（不开 Tailscale 也能用面板）
   if (req.url.startsWith('/login?')) {
@@ -489,19 +673,23 @@ const handler = async (req, res) => {
   // 所有会改东西的请求都必须带 X-Starry 头：网页里的恶意脚本没法跨站带自定义头，防止被别的网站偷偷调用
   if (req.method === 'POST' && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
 
-  if (u.pathname === '/api/state') {
+  const clientIdFor = () => {
     const cip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    let clientId = null;
     if (cip === '127.0.0.1' || cip === '::1') {
       const me = hub.devices.find(d => d.self);
-      clientId = me ? me.id : null;
-    } else if (cip) {
+      return me ? me.id : null;
+    }
+    if (cip) {
       const hit = Object.values((hub.state && hub.state.devices) || {}).find(d =>
         !d.discovered && [d.reach && d.reach.host, d.tailscale && d.tailscale.ip, d.starlink && d.starlink.address].includes(cip)
       );
-      if (hit) clientId = hit.id;
+      if (hit) return hit.id;
     }
-    return json(res, 200, Object.assign({}, hub.state, { clientId }));
+    return null;
+  };
+
+  if (u.pathname === '/api/state') {
+    return json(res, 200, Object.assign({}, hub.state, { clientId: clientIdFor() }));
   }
 
   // Mac 一键安装：curl -fsSL http://<电脑 Tailscale IP>:8787/mac/install.sh | bash（只对本机和 tailnet 开放）
@@ -561,11 +749,60 @@ const handler = async (req, res) => {
     return;
   }
 
+  if (u.pathname === '/api/internal/fg' && req.method === 'POST') {
+    if (req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 1e4) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const s = hub.adapter('study');
+        if (s && s.setForeground) s.setForeground(JSON.parse(body || '{}'));
+        json(res, 200, { ok: true });
+      } catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
+  }
+
   if (u.pathname === '/api/settings') {
     if (req.method !== 'POST') return json(res, 200, loadSettings());
     let body = '';
     req.on('data', c => { body += c; if (body.length > 1e5) req.destroy(); });
     req.on('end', () => { try { const st = saveSettings(JSON.parse(body || '{}')); json(res, 200, { ok: true, settings: st }); } catch (e) { json(res, 400, { ok: false, error: e.message }); } });
+    return;
+  }
+
+  // 通用 WebDAV 云同步配置（支持 Koofr / 坚果云 / Nextcloud / Alist / NAS 等任意标准 WebDAV）
+  if (u.pathname === '/api/webdav') {
+    if (req.method !== 'POST') {
+      return json(res, 200, { ok: true, config: webdav.readPublicCfg(ROOT), status: hub.webdavStatus() });
+    }
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 64e3) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const j = JSON.parse(body || '{}');
+        const config = webdav.saveCfg(ROOT, j);
+        const st = hub.adapter('study');
+        if (st && st.sync && st.sync.made) st.sync.made.clear();
+        json(res, 200, { ok: true, config, status: hub.webdavStatus() });
+      } catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
+  }
+  if (u.pathname === '/api/webdav/test' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 64e3) req.destroy(); });
+    req.on('end', async () => {
+      try {
+        const j = body ? JSON.parse(body) : {};
+        json(res, 200, await webdav.testConnection(ROOT, j));
+      } catch (e) { json(res, 400, { ok: false, msg: e.message, error: e.message }); }
+    });
+    return;
+  }
+  if (u.pathname === '/api/webdav/sync' && req.method === 'POST') {
+    try { json(res, 200, await hub.syncWebdavAll()); }
+    catch (e) { json(res, 400, { ok: false, error: e.message }); }
     return;
   }
 
@@ -593,10 +830,13 @@ const handler = async (req, res) => {
   }
 
   if (u.pathname === '/api/stream') {
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' });
-    res.write('data: ' + JSON.stringify(hub.state) + '\n\n');
+    const cid = clientIdFor();
+    res._clientId = cid;
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.write('data: ' + JSON.stringify(cid ? Object.assign({}, hub.state, { clientId: cid }) : hub.state) + '\n\n');
     hub.sse.add(res);
-    req.on('close', () => hub.sse.delete(res));
+    const ka = setInterval(() => { try { res.write(': ka\n\n'); } catch (e) {} }, 20000);
+    req.on('close', () => { clearInterval(ka); hub.sse.delete(res); });
     return;
   }
 
@@ -661,6 +901,19 @@ const server = http.createServer(handler);
       hs.on('error', e => log('[hub] HTTPS 端口', sport, '启动失败：', e.message));
       hs.listen(sport, host, () => log(`[hub] HTTPS → https://127.0.0.1:${sport}  证书指纹 SHA-256 ${fp.slice(0, 23)}…`));
     } catch (e) { log('[hub] HTTPS 没开：', e.message); }
+  }
+  // 父进程绑定（群星.app 退出或被杀时，hub.js 立刻跟着退出，不留孤儿进程）
+  const parentPid = Number(process.env.STARRY_PARENT_PID || 0);
+  if (parentPid > 1) {
+    const exitWithParent = (why) => { log('[hub] ' + why + '，自动关闭'); process.exit(0); };
+    try {
+      process.stdin.resume();
+      process.stdin.on('end', () => exitWithParent('父进程管道关闭'));
+      process.stdin.on('close', () => exitWithParent('父进程管道断开'));
+    } catch (e) {}
+    setInterval(() => {
+      try { process.kill(parentPid, 0); } catch (e) { exitWithParent('父进程(' + parentPid + ')已退出'); }
+    }, 10000).unref();
   }
   const tick = async () => {
     try { await hub.poll(); } catch (e) { log('[hub] poll 出错:', e.message); }

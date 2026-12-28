@@ -14,8 +14,13 @@ app/starry.ps1             Windows 右下角托盘常驻 + 亚克力透明 WebVi
 app/mac/                   Mac 菜单栏 App（main.swift + build.sh），作用同 starry.ps1；Mac 系统调用在 lib/mac.js
 ui/index.html + linear.css 磨砂星空 + Linear 风格界面（同时服务电脑面板与安卓壳；电脑专属项标 data-pc="1"）
 lib/
+  api-v1.js                对外统一总线（Device Mesh API v1：Mesh / Event Bus / Capability RPC / Blob）
   mcp.js / mcp-stdio.js    MCP Streamable HTTP 服务端与本机 Stdio 桥接脚本
   starlink/                KDE Connect / 群星链接 TLS 协议栈与自签证书管理
+docs/
+  ARCHITECTURE.md          「3 个主分区 + 1 个隐身底座」架构分层与 UI 演进规划
+  API-v1.md                Device Mesh API v1 四条管道接口文档与 curl 示例
+  MCP.md                   MCP 接入说明
 adapters/                  三层适配器（config.json 的 adapters 字段控制开关，改完自动热重载）
   link/                    连接层：reach（选路）、tailscale、adb（含扫码配对与 App 更新）、starlink、localsend、ctl（星链控制）、kde
   service/                 服务层：system（控制台）、device、clip（跨端剪贴板）、music（群星音乐外壳）、keys（统一 API 密钥）、stats、maint
@@ -86,4 +91,5 @@ tests/                     Node 内置测试（运行 `npm test`）
 - **跑测试**：`npm test`（使用 `node --test "tests/**/*.test.js"`）。
 - **端侧隔离**：修改 `ui/index.html` 时注意该页面同时运行在桌面 WebView2 和手机 `StarryHubAndroid` 中；仅限桌面端的功能需加 `data-pc="1"` 并检查 `!IS_MOBILE`。
 - **双平台**：Windows 专用代码用 `process.platform === 'win32'` 包住；Mac 的对应做法写进 `lib/mac.js`，在调用处加 `MAC` 分支，不要动 Windows 分支。
+- **分层边界**：遵循 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 的「群星互联（Core）→ 星枢总线（Control & Bus）→ 扩展生态（Plugins）+ 隐身环境依赖底座」架构；外部工具与独立模块统一走 `/v1/`（[docs/API-v1.md](docs/API-v1.md)）和 MCP 接入，不往内核堆叠业务代码。
 - **隐私安全**：绝不把 `config.json`（含 `beacon.secret`）、`data/`、`*.bak*` 提交进 Git。

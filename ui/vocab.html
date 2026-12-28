@@ -92,4 +92,4 @@ document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT') return;
   else if(e.key==='r'||e.key==='R') say(); });
 $('#sync').onclick=async()=>{ msg('同步中…'); try{ const r=await api('/api/vocab/sync',{}); msg(r.msg); if(!cur) load(); }catch(e){ msg(e.message); } };
 load();
-</script></body></html>
+</script><script src="/android-koofr.js"></script></body></html>

@@ -15,18 +15,34 @@ const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
 const mac = MAC ? require('../../lib/mac') : null;
 const MAX = 1024 * 1024; // 单条最多 1MB 文字
+const SHOT_PROBE_CMD = 'for d in /sdcard/Pictures/Screenshots /sdcard/DCIM/Screenshots; do [ -d "$d" ] || continue; f=$(ls -t "$d" 2>/dev/null | grep -iE "\\.(png|jpe?g|webp)$" | grep -vE "^\\.(pending|trashed)" | head -n 1); [ -n "$f" ] && stat -c "%Y|%s|$d/$f" "$d/$f" 2>/dev/null; done | sort -t"|" -k1,1nr | head -n 1';
+
+function parseLatestShot(raw) {
+  const line = String(raw || '').trim().split(/\r?\n/)[0] || '';
+  const m = line.match(/^(\d+)\|(\d+)\|(\/.+\.(?:png|jpe?g|webp))$/i);
+  if (!m) return null;
+  const mtime = Number(m[1]), size = Number(m[2]), remotePath = m[3];
+  const base = path.posix.basename(remotePath);
+  if (!base || /^\.(pending|trashed)/i.test(base) || size < 2048) return null;
+  return { mtime, size, path: remotePath, name: base };
+}
 
 class ClipAdapter extends Adapter {
-  constructor() { super('clip', ['clipboard', 'agent']); this.cur = null; this.history = []; this.agents = new Map(); this.paused = false; this.notify = true; this.phoneClip = {}; this.phoneClipAt = {}; this.phoneClipBusy = {}; this.phonePerms = {}; this.lastTest = {}; }
+  constructor() { super('clip', ['clipboard', 'agent']); this.cur = null; this.history = []; this.agents = new Map(); this.paused = false; this.notify = true; this.shotSync = true; this.shotState = {}; this.shotBusy = {}; this.lastShotSync = null; this.shotTimer = null; this.phoneClip = {}; this.phoneClipAt = {}; this.phoneClipBusy = {}; this.phonePerms = {}; this.lastTest = {}; }
 
   async init(hub) {
     this.hub = hub;
     this.file = path.join(hub.root, 'data', 'clip.json');
-    try { const c = JSON.parse(fs.readFileSync(this.file, 'utf8')); if (c.notify !== undefined) this.notify = !!c.notify; } catch (e) {}
+    try {
+      const c = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      if (c.notify !== undefined) this.notify = !!c.notify;
+      if (c.shotSync !== undefined) this.shotSync = !!c.shotSync;
+    } catch (e) {}
     if (WIN) this.watchPc();
     else if (MAC) this.watchMac();
+    if (MAC || WIN) this.startShotWatch();
   }
-  saveCfg() { try { if (this.file) fs.writeFileSync(this.file, JSON.stringify({ notify: this.notify })); } catch (e) {} }
+  saveCfg() { try { if (this.file) fs.writeFileSync(this.file, JSON.stringify({ notify: this.notify, shotSync: this.shotSync })); } catch (e) {} }
   pcToast(title, body) {
     if (WIN && this.hub && this.hub.root) {
       try { fs.writeFileSync(path.join(this.hub.root, 'data', 'toast.cmd'), JSON.stringify({ title, body }), 'utf8'); } catch (e) {}
@@ -69,6 +85,110 @@ class ClipAdapter extends Adapter {
       { timeoutMs: 10000, input: Buffer.from(text, 'utf8').toString('base64') });
   }
 
+  // 把图片文件写入电脑剪贴板（Mac 支持 PNG/JPG；WebP 自动通过 sips 转 PNG；Windows 走 Forms.Clipboard）
+  async setPcImage(filePath) {
+    if (!filePath || !fs.existsSync(filePath)) return false;
+    if (MAC) {
+      let target = filePath;
+      if (/\.webp$/i.test(filePath)) {
+        const png = filePath.replace(/\.webp$/i, '.png');
+        await mac.exec('sips', ['-s', 'format', 'png', filePath, '--out', png], { timeoutMs: 8000 });
+        if (fs.existsSync(png)) target = png;
+      }
+      return await mac.writeClipImage(target);
+    }
+    if (WIN) {
+      const b64Path = Buffer.from(filePath, 'utf8').toString('base64');
+      const r = await run('powershell.exe', ['-NoProfile', '-STA', '-Command',
+        "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim())); $img=[Drawing.Image]::FromFile($p); [Windows.Forms.Clipboard]::SetImage($img); $img.Dispose()"],
+        { timeoutMs: 10000, input: b64Path });
+      return r.code === 0;
+    }
+    return false;
+  }
+
+  startShotWatch() {
+    if (this.shotTimer) clearInterval(this.shotTimer);
+    this.shotTimer = setInterval(() => {
+      if (!this.shotSync || this.paused) return;
+      this.pollPhoneShots().catch(() => {});
+    }, 3000);
+    if (this.shotTimer.unref) this.shotTimer.unref();
+  }
+
+  _pruneShotCache(dir, keep = 10) {
+    try {
+      const files = fs.readdirSync(dir)
+        .map(f => { const p = path.join(dir, f); return { p, m: fs.statSync(p).mtimeMs }; })
+        .sort((a, b) => b.m - a.m);
+      for (const f of files.slice(keep)) try { fs.unlinkSync(f.p); } catch (e) {}
+    } catch (e) {}
+  }
+
+  async _probeDeviceLatestShot(adb, serial) {
+    const r = await adb.adb(['-s', serial, 'shell', SHOT_PROBE_CMD], { timeoutMs: 5000 }).catch(() => ({ out: '' }));
+    return parseLatestShot(r && r.out);
+  }
+
+  async syncDeviceShot(d, { force = false, latestOverride = null } = {}) {
+    const adb = this.hub && this.hub.adapter('adb');
+    const serial = adb && adb.serialFor ? adb.serialFor(d.id) : null;
+    if (!serial) return null;
+    if (this.shotBusy[d.id] && !force) return null;
+    this.shotBusy[d.id] = true;
+    try {
+      const latest = latestOverride || await this._probeDeviceLatestShot(adb, serial);
+      if (!latest) return null;
+      const prev = this.shotState[d.id];
+      // 启动后的第一次扫描只记录基线，不把旧截图塞进剪贴板
+      if (!prev && !force) {
+        this.shotState[d.id] = latest;
+        return null;
+      }
+      if (!force && prev && prev.path === latest.path && prev.mtime >= latest.mtime) {
+        return null;
+      }
+      this.shotState[d.id] = latest;
+
+      const root = (this.hub && this.hub.root) || path.join(__dirname, '..', '..');
+      const dir = path.join(root, 'data', 'clip_shots');
+      fs.mkdirSync(dir, { recursive: true });
+      const safeName = latest.name.replace(/[^\w.\-]/g, '_');
+      const localPath = path.join(dir, `${d.id}_${safeName}`);
+      const pull = await adb.adb(['-s', serial, 'pull', latest.path, localPath], { timeoutMs: 15000 });
+      if (pull.code !== 0 || !fs.existsSync(localPath)) {
+        throw new Error('拉取截图失败：' + String(pull.out || '').trim().slice(0, 120));
+      }
+      const ok = await this.setPcImage(localPath);
+      this._pruneShotCache(dir, 10);
+      if (!ok) throw new Error('写入电脑图片剪贴板失败');
+
+      this.lastShotSync = {
+        device: d.id,
+        deviceName: d.name,
+        name: latest.name,
+        size: latest.size,
+        localPath,
+        at: Date.now()
+      };
+      if (this.notify && this.hub) {
+        const kb = Math.max(1, Math.round(latest.size / 1024));
+        this.pcToast('截图已进剪贴板 ← ' + d.name, `直接 ${MAC ? '⌘V' : 'Ctrl+V'} 粘贴（${kb} KB）`);
+      }
+      if (this.hub && this.hub.poll) setTimeout(() => this.hub.poll().catch(() => {}), 150);
+      return this.lastShotSync;
+    } finally {
+      this.shotBusy[d.id] = false;
+    }
+  }
+
+  async pollPhoneShots() {
+    const adb = this.hub && this.hub.adapter('adb');
+    if (!adb || !adb.serialFor) return;
+    const list = (this.hub.devices || []).filter(d => !d.self && d.adb && adb.serialFor(d.id));
+    await Promise.all(list.map(d => this.syncDeviceShot(d, { force: false }).catch(() => {})));
+  }
+
   // 新内容进来：记下，再发给除了来源以外的所有地方
   set(text, from) {
     if (typeof text !== 'string' || !text || text.length > MAX) return false;
@@ -88,6 +208,9 @@ class ClipAdapter extends Adapter {
       this.pcToast('剪贴板已同步', text.slice(0, 120));
     }
     for (const [id, a] of this.agents) if (id !== from) this.send(id, 'clip ' + Buffer.from(text, 'utf8').toString('base64'));
+    // 检测到 B站链接时，自动在手机上弹出「打开 B站」灵动岛胶囊（异步不阻塞剪贴板转发）
+    const isl = this.hub && this.hub.adapter && this.hub.adapter('island');
+    if (isl && isl.onClipboard) isl.onClipboard(text, from).catch(() => {});
     setTimeout(() => this.hub.poll().catch(() => {}), 200);
     return true;
   }
@@ -225,6 +348,8 @@ class ClipAdapter extends Adapter {
     res._note = {
       paused: this.paused,
       notify: this.notify,
+      shotSync: this.shotSync,
+      lastShotSync: this.lastShotSync,
       pcWatching: !!this.pc,
       hooked: !!this._starlinkHooked,
       starlinkPort: slPort,
@@ -260,6 +385,35 @@ class ClipAdapter extends Adapter {
         if (sl && sl.pushCfg) sl.pushCfg();
         if (this.hub && this.hub.poll) this.hub.poll().catch(() => {});
         return this.notify ? '已开启剪贴板同步通知' : '已关闭剪贴板同步通知';
+      },
+      // 手机截图自动进电脑剪贴板开关（共享剪贴板附属功能）
+      shotSync: async ({ on }) => {
+        this.shotSync = !!on;
+        this.saveCfg();
+        if (this.shotSync) this.pollPhoneShots().catch(() => {});
+        if (this.hub && this.hub.poll) this.hub.poll().catch(() => {});
+        return this.shotSync ? '已开启：手机截图将自动放进电脑剪贴板（直接 ⌘V 粘贴）' : '已关闭手机截图自动进剪贴板';
+      },
+      // 手动立刻拉取手机最新一张截图进电脑剪贴板
+      pullLatestShot: async ({ device } = {}) => {
+        const adb = this.hub.adapter('adb');
+        if (!adb || !adb.serialFor) throw new Error('adb 适配器未启用');
+        const candidates = device
+          ? [this.hub.device(device)].filter(Boolean)
+          : (this.hub.devices || []).filter(d => !d.self && d.adb && adb.serialFor(d.id));
+        if (!candidates.length) throw new Error('没有已连接 ADB 的手机/平板设备');
+        let best = null;
+        for (const d of candidates) {
+          const s = adb.serialFor(d.id);
+          if (!s) continue;
+          const shot = await this._probeDeviceLatestShot(adb, s);
+          if (shot && (!best || shot.mtime > best.shot.mtime)) best = { d, shot };
+        }
+        if (!best) throw new Error('未在已连接设备上找到截图文件');
+        const res = await this.syncDeviceShot(best.d, { force: true, latestOverride: best.shot });
+        if (!res) throw new Error('同步截图失败');
+        const kb = Math.max(1, Math.round(res.size / 1024));
+        return `已将 ${res.deviceName} 最新截图放入电脑剪贴板（${kb} KB，直接 ${MAC ? '⌘V' : 'Ctrl+V'} 粘贴）`;
       },
       // 从历史里挑一条重新放进剪贴板（会同步到所有设备）
       reuse: async ({ index }) => { const h = this.history[+index]; if (!h) throw new Error('没有这条'); this.cur = null; this.set(h.text, 'hub'); return '已重新放进剪贴板'; },
@@ -359,4 +513,5 @@ class ClipAdapter extends Adapter {
   }
 }
 
+ClipAdapter.parseLatestShot = parseLatestShot;
 module.exports = ClipAdapter;

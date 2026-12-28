@@ -4,7 +4,7 @@ module.exports = {
   async probe(ch, dev, ctx) {
     const adb = ctx.hub && ctx.hub.adapter('adb');
     const wifi = adb && adb.wifiFor ? adb.wifiFor(dev.id) : null;
-    if (!wifi) return { ok: false, err: '无线 ADB 未连上' };
+    if (!wifi || ctx.hub.get(dev.id, 'adb', 'state') === 'stale') return { ok: false, err: '无线 ADB 未连上' };
     const via = adb.wifiVia && adb.wifiVia[dev.id];
     const relay = via === 'tailscale' && ctx.hub.get(dev.id, 'tailscale', 'path') === 'relay';
     const label = via === 'tailscale' ? '无线 ADB（穿透）' : '无线 ADB（局域网）';

@@ -493,5 +493,6 @@ open('0', 'CA1000T', false);
 poll(); setInterval(poll, 2000); setInterval(tickUi, 250);
 api('volume').then(j => { $('#vol').value = j.vol; $('#volv').textContent = j.vol; fill($('#vol')); $('#vmute').innerHTML = volIcon(j.vol); }).catch(() => {});
 </script>
+<script src="/android-koofr.js"></script>
 </body>
 </html>

@@ -9,6 +9,8 @@ describe('notif-classify: 验证码提取与私信/普通通知分辨', () => {
     assert.equal(extractOtp('Google', 'Your verification code is 718293.'), '718293');
     assert.equal(extractOtp('Apple', '194028 是你的 Apple ID 验证码'), '194028');
     assert.equal(extractOtp('顺丰速运', '您的快递已放入丰巢，取件码 482910'), '482910');
+    assert.equal(extractOtp('GitHub', 'Your authentication code is 620419.'), '620419');
+    assert.equal(extractOtp('美团', '【美团】482910（登录验证，请勿泄露）'), '482910');
   });
 
   it('不把金额、日期、手机号误判成验证码', () => {

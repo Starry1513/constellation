@@ -1,98 +1,165 @@
-/* 群星 · Linear 风：配色不变（--acc / --base / 主题色照旧），只改质感和排版
-   - 卡片不透明、细边框、小圆角、无发光：背景的星空不再穿过卡片（解决重叠）
-   - 标题小而清楚；卡片里的子项改成分隔线列表，不再盒子套盒子
-   - 按钮 28px 高、6px 圆角；底栏扁平 */
+/* 群星 · V3 Apple Bento × 星空玻璃风
+   - 保留群星原配色变量（--acc / --base / --ok / --relay / --bad）与星空背景（#wall / #neb / #sky）
+   - V3 Bento 质感：18px 大圆角磨砂玻璃、顶部微弱高光边、胶囊徽章、柔和景深阴影、清晰层级
+   - 仅升级视觉 UI，不改动群星互联原有交互布局 */
 :root{
-  --l-bg: color-mix(in srgb, var(--base) 88%, #fff 3%);
-  --l-bg2: color-mix(in srgb, var(--base) 80%, #fff 6%);
-  --l-line: rgba(255,255,255,.075);
-  --l-line2: rgba(255,255,255,.12);
-  --l-r: 10px;
+  --l-bg: color-mix(in srgb, var(--base) 74%, rgba(22,26,46,.72));
+  --l-bg2: color-mix(in srgb, var(--base) 86%, rgba(28,33,56,.88));
+  --l-line: rgba(255,255,255,.09);
+  --l-line2: rgba(255,255,255,.15);
+  --l-r: 18px;
 }
-html,body{font:13.5px/1.55 Inter,"Segoe UI Variable Text","PingFang SC","Microsoft YaHei UI","Noto Sans SC",system-ui,sans-serif;letter-spacing:0;-webkit-font-smoothing:antialiased}
-#neb{opacity:calc(var(--neb) * .45)}
-#sky{opacity:.45;z-index:0}
+html,body{font:13.5px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","PingFang SC","Segoe UI Variable Text","Noto Sans SC",system-ui,sans-serif;letter-spacing:0;-webkit-font-smoothing:antialiased}
+#neb{opacity:calc(var(--neb) * .72)}
+#sky{opacity:.72;z-index:0}
 .app{z-index:1}
 
 /* 顶栏 */
 header{padding:12px 16px 8px;gap:8px}
-.logo svg{width:22px;height:22px}
-.logo b{font-size:15px;letter-spacing:.04em;font-weight:600}
+.logo svg{width:24px;height:24px;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--acc) 45%,transparent))}
+.logo b{font-size:15.5px;letter-spacing:.04em;font-weight:700}
 .logo small{display:none}
-#pagetitle{font-size:15px;font-weight:600;color:var(--text);letter-spacing:0;margin-left:2px}
+#pagetitle{font-size:14.5px;font-weight:600;color:var(--text);letter-spacing:0;margin-left:2px}
 #pagetitle::before{content:'/';color:var(--faint);margin-right:8px;font-weight:400}
 
-/* 卡片 */
-main{padding:4px 12px 20px}
-.glass{background:var(--l-bg);border:1px solid var(--l-line);border-radius:var(--l-r);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+/* V3 Bento 磨砂星空卡片 */
+main{padding:4px 12px 24px}
+.glass{
+  background:var(--l-bg);
+  border:1px solid var(--l-line);
+  border-radius:var(--l-r);
+  backdrop-filter:blur(22px) saturate(145%);
+  -webkit-backdrop-filter:blur(22px) saturate(145%);
+  box-shadow:0 10px 28px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+  transition:border-color .18s ease, box-shadow .18s ease;
+}
 .glass::before{display:none}
-.card{padding:12px 14px;margin-bottom:10px}
-.h{font-size:12.5px;font-weight:600;letter-spacing:0;color:var(--text);margin:0 0 10px;gap:8px;min-height:24px;flex-wrap:wrap}
-.card>.h::before{content:'';width:6px;height:6px;border-radius:2px;background:var(--acc);text-shadow:none;flex:none}
+.card{padding:14px 16px;margin-bottom:12px}
+.h{font-size:13px;font-weight:600;letter-spacing:.01em;color:var(--text);margin:0 0 11px;gap:8px;min-height:24px;flex-wrap:wrap}
+.card>.h::before{
+  content:'';width:6px;height:6px;border-radius:99px;
+  background:var(--acc);
+  box-shadow:0 0 8px color-mix(in srgb,var(--acc) 70%,transparent);
+  text-shadow:none;flex:none;
+}
 .h .grow{background:none;min-width:8px}
 .h .muted,.h #slme,.h #lsme{font-weight:400;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .muted{color:var(--faint);font-size:12px;line-height:1.55}
 
-/* 卡片里的子项：分隔线列表 */
-.wdd,.sldev,.sln{background:none;border:0;border-top:1px solid var(--l-line);border-radius:0;padding:10px 0;margin:0}
+/* 卡片里的子项：清爽分隔线 */
+.wdd,.sldev,.sln{background:none;border:0;border-top:1px solid var(--l-line);border-radius:0;padding:11px 0;margin:0}
 .wdd:first-child,.sldev:first-child,.sln:first-child{border-top:0;padding-top:2px}
 #sldevs{gap:0}
 .wdd .w2,.sldev .sl2{margin-left:0;color:var(--faint)}
 .wdd .w3,.sldev .sl3{margin-left:0;gap:6px}
 .wdd .w1,.sldev .sl1{flex-wrap:wrap;row-gap:4px;min-width:0}
 .wdd .w1 b,.sldev .sl1 b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13.5px}
-.wdbadge,.sldev .sl1 .chip{font-size:11px;line-height:18px;padding:0 6px;border-radius:5px;background:rgba(255,255,255,.04);border:1px solid var(--l-line);margin-left:0}
+.wdbadge,.sldev .sl1 .chip{font-size:11px;line-height:19px;padding:0 8px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--l-line);margin-left:0}
 .wdd .w1 .wdbadge:first-of-type{margin-left:auto}
 
-/* 按钮 / 输入 */
-.btn{height:28px;padding:0 10px;border-radius:6px;font-size:12.5px;background:rgba(255,255,255,.045);border:1px solid var(--l-line2);gap:5px}
-.btn:hover:not(:disabled){background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2)}
-.btn.pri{background:color-mix(in srgb,var(--acc) 85%,#000);border-color:transparent;color:#0b0b14;font-weight:600}
-.btn.pri:hover:not(:disabled){background:var(--acc);border-color:transparent}
+/* 按钮 / 输入（Apple Bento 胶囊手感 + 星辰金主色） */
+.btn{height:29px;padding:0 11px;border-radius:10px;font-size:12.5px;background:rgba(255,255,255,.065);border:1px solid var(--l-line2);gap:5px;transition:background .15s,border-color .15s,transform .12s}
+.btn:hover:not(:disabled){background:rgba(255,255,255,.12);border-color:color-mix(in srgb,var(--acc) 35%,rgba(255,255,255,.22))}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.pri{background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 78%,#fff));border-color:transparent;color:#0b0d17;font-weight:600;box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 26%,transparent)}
+.btn.pri:hover:not(:disabled){filter:brightness(1.06);border-color:transparent}
 .btn svg{width:14px;height:14px}
-.inp,main :is(input:not([type]),input[type=text],input[type=number],input[type=time],input[type=url],input[type=password],input[type=search],select,textarea){height:30px;border-radius:6px;background:rgba(0,0,0,.25);border:1px solid var(--l-line2);padding:0 9px;font-size:13px}
-main textarea{height:auto;padding:6px 9px}
-.inp:focus,main :is(input,select,textarea):focus{outline:none;border-color:color-mix(in srgb,var(--acc) 70%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
-.acts{gap:6px;margin-top:10px}
+.inp,main :is(input:not([type]),input[type=text],input[type=number],input[type=time],input[type=url],input[type=password],input[type=search],select,textarea){height:32px;border-radius:10px;background:rgba(6,8,16,.42);border:1px solid var(--l-line2);padding:0 10px;font-size:13px}
+main textarea{height:auto;padding:7px 10px}
+.inp:focus,main :is(input,select,textarea):focus{outline:none;border-color:color-mix(in srgb,var(--acc) 75%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.acts{gap:7px;margin-top:11px}
 
-/* 小标签 */
-.chip,.badge{border-radius:5px;padding:1px 7px;font-size:11.5px;background:rgba(255,255,255,.04);border:1px solid var(--l-line)}
-.tag{border-radius:4px}
-.ico{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid var(--l-line)}
-.ttl{font-size:14px}
-.sub{font-size:11px}
-.seg{border-radius:7px;background:rgba(0,0,0,.25);border:1px solid var(--l-line)}
-.seg button{border-radius:5px}
-.seg button.on{background:rgba(255,255,255,.09)}
-.tile{border-radius:8px;background:rgba(255,255,255,.035);border:1px solid var(--l-line)}
-.tile:hover:not(:disabled){transform:none;background:rgba(255,255,255,.07)}
+/* 胶囊标签与小磁贴 */
+.chip,.badge{border-radius:999px;padding:2px 9px;font-size:11.5px;background:rgba(255,255,255,.06);border:1px solid var(--l-line)}
+.tag{border-radius:999px;padding:1px 7px}
+.ico{width:36px;height:36px;border-radius:12px;background:color-mix(in srgb,var(--acc) 10%,rgba(255,255,255,.04));border:1px solid color-mix(in srgb,var(--acc) 22%,var(--l-line))}
+.ttl{font-size:14.5px;font-weight:600}
+.sub{font-size:11.5px}
+.seg{border-radius:10px;background:rgba(6,8,16,.38);border:1px solid var(--l-line);padding:2px}
+.seg button{border-radius:8px}
+.seg button.on{background:color-mix(in srgb,var(--acc) 18%,rgba(255,255,255,.08));color:var(--text);font-weight:600}
+.tile{border-radius:14px;background:rgba(255,255,255,.045);border:1px solid var(--l-line);transition:background .15s,border-color .15s,transform .15s}
+.tile:hover:not(:disabled){transform:translateY(-1px);background:rgba(255,255,255,.09);border-color:color-mix(in srgb,var(--acc) 35%,var(--l-line2))}
 .row,.set,.tg,.srow,.srec{border-color:var(--l-line)}
 
-/* 设备卡：标题行不挤 */
-.dev .top{gap:10px;min-width:0}
+/* 设备卡：Bento 卡片间距与不挤排版 */
+.devs{gap:12px;margin-bottom:12px}
+.dev .top{gap:11px;min-width:0}
 .dev .top>div:not(.ico){min-width:0}
 .dev .top .chip{flex:none}
-.kv{grid-template-columns:44px minmax(0,1fr)}
+.kv{grid-template-columns:44px minmax(0,1fr);gap:6px 10px}
 .kv>*{min-width:0;overflow-wrap:anywhere}
 
-/* 底栏：扁平 */
-#dock{margin:0 10px 10px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--base) 92%,#fff 4%);border:1px solid var(--l-line);backdrop-filter:none;box-shadow:0 -8px 24px rgba(0,0,0,.35)}
-#dock button{border-radius:8px;font-size:10.5px;letter-spacing:0;padding:6px 0 4px}
-#dock button.on{background:rgba(255,255,255,.07);box-shadow:none}
-#dock button.on svg{filter:none}
+/* 底栏：悬浮磨砂胶囊 */
+#dock{margin:0 12px 12px;padding:5px;border-radius:16px;background:var(--l-bg2);border:1px solid var(--l-line2);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);box-shadow:0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08)}
+#dock button{border-radius:11px;font-size:10.5px;letter-spacing:0;padding:6px 0 4px}
+#dock button.on{background:color-mix(in srgb,var(--acc) 16%,rgba(255,255,255,.06));color:var(--acc);box-shadow:none}
+#dock button.on svg{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--acc) 45%,transparent))}
 
 /* 侧边栏 / 弹窗 / 提示 */
-nav{background:var(--l-bg2);border:1px solid var(--l-line);border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.6);backdrop-filter:none}
-nav .ng{letter-spacing:0;font-size:11px;font-weight:600}
-nav button{border-radius:6px;padding:6px 10px;font-size:13px}
-nav button.on{background:rgba(255,255,255,.08);box-shadow:none}
-.toast{border-radius:8px;background:var(--l-bg2);backdrop-filter:none}
-dialog{border-radius:12px;background:var(--l-bg2);backdrop-filter:none}
+nav{background:var(--l-bg2);border:1px solid var(--l-line2);border-radius:18px;box-shadow:0 22px 54px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.08);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%)}
+nav .ng{letter-spacing:.04em;font-size:10.5px;font-weight:600;color:var(--faint)}
+nav button{border-radius:10px;padding:7px 10px;font-size:13px;transition:background .15s,color .15s}
+nav button:hover{background:rgba(255,255,255,.07)}
+nav button.on{background:color-mix(in srgb,var(--acc) 15%,rgba(255,255,255,.06));color:var(--text);font-weight:600;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 30%,transparent)}
+.toast{border-radius:12px;background:var(--l-bg2);border:1px solid var(--l-line2);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 12px 32px rgba(0,0,0,.5)}
+dialog{border-radius:18px;background:var(--l-bg2);border:1px solid var(--l-line2);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);box-shadow:0 24px 60px rgba(0,0,0,.65)}
 
-/* 手机：再紧凑一点，防止横向溢出 */
+/* 星枢 V3 Bento 驾驶舱双卡头 */
+.ctl-bento{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:12px}
+.ctl-bento .cb-card{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.ctl-bento .cb-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ctl-bento .cb-ico{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 14%,rgba(255,255,255,.05));border:1px solid color-mix(in srgb,var(--acc) 28%,transparent);flex:none}
+.ctl-bento .cb-title{font-size:14px;font-weight:700;color:var(--text)}
+.ctl-bento .cb-sub{font-size:11.5px;color:var(--faint);line-height:1.45}
+.ctl-bento .cb-acts{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:auto}
+
+/* 扩展生态 · V3 Apple Bento 实时直控工作台（0 层跳转直接操作） */
+.eco-bento-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-bottom:12px}
+.eco-bento-card{padding:15px 16px;display:flex;flex-direction:column;gap:11px}
+.eco-bh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.eco-bh b{font-size:14px;font-weight:700;color:var(--text)}
+.eco-media{display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:13px;background:rgba(255,255,255,.045);border:1px solid var(--l-line)}
+.eco-media img{width:38px;height:38px;border-radius:10px;object-fit:cover;flex:none;background:rgba(255,255,255,.06);border:1px solid var(--l-line)}
+.eco-mctrls{display:flex;align-items:center;gap:5px;flex:none}
+.eco-mctrls button{width:30px;height:30px;border-radius:999px;border:1px solid var(--l-line2);background:rgba(255,255,255,.06);color:var(--text);display:grid;place-items:center;cursor:pointer;transition:background .15s,border-color .15s,transform .12s}
+.eco-mctrls button:hover{background:rgba(255,255,255,.14);border-color:color-mix(in srgb,var(--acc) 45%,transparent)}
+.eco-mctrls button.pri{background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 78%,#fff));color:#0b0d17;border-color:transparent}
+.eco-apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.eco-app{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 6px;border-radius:11px;background:rgba(255,255,255,.045);border:1px solid var(--l-line);color:var(--text);font:inherit;font-size:12px;cursor:pointer;transition:background .15s,border-color .15s,transform .12s;min-width:0}
+.eco-app:hover{background:rgba(255,255,255,.10);border-color:color-mix(in srgb,var(--acc) 40%,var(--l-line2));transform:translateY(-1px)}
+.eco-app img{width:18px;height:18px;border-radius:5px;object-fit:cover;flex:none}
+.eco-app span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eco-metric{display:flex;align-items:baseline;gap:10px;padding:10px 12px;border-radius:13px;background:rgba(255,255,255,.045);border:1px solid var(--l-line)}
+.eco-metric .em-big{font:700 24px/1.1 var(--mono);color:var(--acc);letter-spacing:.02em}
+.eco-metric .em-sub{font-size:12px;color:var(--dim);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eco-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:11px}
+.eco-card{padding:14px 15px;border-radius:16px;background:var(--l-bg);border:1px solid var(--l-line);backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);box-shadow:0 8px 22px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.07);display:flex;flex-direction:column;gap:9px;transition:border-color .18s,transform .18s}
+.eco-card:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--l-line2));transform:translateY(-1px)}
+.eco-stat{font-size:12px;color:var(--text);padding:6px 9px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid var(--l-line);display:flex;align-items:center;justify-content:space-between;gap:6px}
+.eco-perms{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 9px;border-radius:10px;background:rgba(6,8,16,.32);border:1px solid var(--l-line);font-size:11px;line-height:1.4}
+.eco-perms .ep-lbl{color:var(--acc);font-weight:600;flex:none}
+.eco-perms .ep-tag{padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--l-line);color:var(--dim)}
+@media (max-width:520px){ .eco-apps{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
+/* 控制台 / 交互台 · V3 Bento 指挥台样式 */
+.con-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}
+.con-kpi{padding:11px 13px;border-radius:15px;background:var(--l-bg);border:1px solid var(--l-line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 8px 22px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.07);display:flex;flex-direction:column;gap:3px}
+.con-kpi .ck-k{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--faint)}
+.con-kpi .ck-v{font-size:14.5px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.con-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-bottom:12px}
+.con-grid .card{margin-bottom:0}
+#console .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:8px}
+#console .tile{padding:11px 12px;border-radius:13px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:rgba(255,255,255,.04);border:1px solid var(--l-line);transition:background .15s,border-color .15s,transform .14s}
+#console .tile:hover:not(:disabled){background:rgba(255,255,255,.09);border-color:color-mix(in srgb,var(--acc) 45%,var(--l-line2));transform:translateY(-1px)}
+#console .tile .t-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc) 12%,rgba(255,255,255,.04));border:1px solid color-mix(in srgb,var(--acc) 24%,var(--l-line))}
+#console .tile span{font-size:12.5px;font-weight:600;color:var(--text);line-height:1.25}
+#console .tile small{font-size:11px;color:var(--faint);line-height:1.3}
+
+/* 手机：紧凑防溢出 */
 @media (max-width:560px){
-  main{padding:2px 10px 16px}
-  .card{padding:11px 12px}
+  main{padding:2px 10px 18px}
+  .card{padding:12px 13px;border-radius:16px}
   .h{font-size:12.5px}
   .btn{height:30px}
   .w3 .btn,.sl3 .btn{flex:0 0 auto}
@@ -113,16 +180,15 @@ section.on{animation:none}
 .awmore summary{padding:6px 0 2px;font-size:12px}
 @media (max-width:560px){.awr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px}.awr span[style*="flex:1"]{display:none}.awr b{min-width:0}.awr .faint{grid-column:2 / 5;justify-self:end}main .awr select{width:100%;max-width:none}.awr .btn{padding:0 9px}}
 
-/* 平板横屏：设备卡片最少 380px 宽（三列太挤就两列），卡片里一行一项不挤 */
+/* 平板横屏：设备卡片最少 380px 宽 */
 @media (min-width:760px){ .devs{grid-template-columns:repeat(auto-fill,minmax(380px,1fr))} }
 .dev .acts .btn{flex:0 0 auto}
-.kv{gap:6px 10px}
 main{padding-bottom:28px}
 
-/* 二级导航：管理（设备 / 控制 / 连接 / 无线 ADB）、自律（今天 / 统计） */
-#subnav{display:flex;gap:2px;margin:0 12px 8px;padding:3px;border-radius:8px;background:color-mix(in srgb,var(--base) 88%,#fff 3%);border:1px solid var(--l-line);overflow-x:auto;scrollbar-width:none;flex:none}
+/* 二级导航：磨砂胶囊分段栏 */
+#subnav{display:flex;gap:3px;margin:0 12px 10px;padding:4px;border-radius:12px;background:var(--l-bg);border:1px solid var(--l-line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);overflow-x:auto;scrollbar-width:none;flex:none}
 #subnav::-webkit-scrollbar{display:none}
-#subnav button{flex:1;min-width:max-content;border:0;background:none;color:var(--dim);font:inherit;font-size:13px;padding:6px 14px;border-radius:6px;cursor:pointer;white-space:nowrap}
+#subnav button{flex:1;min-width:max-content;border:0;background:none;color:var(--dim);font:inherit;font-size:13px;padding:6px 14px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
 #subnav button:hover{color:var(--text)}
-#subnav button.on{background:rgba(255,255,255,.08);color:var(--text);font-weight:600}
+#subnav button.on{background:color-mix(in srgb,var(--acc) 16%,rgba(255,255,255,.08));color:var(--text);font-weight:600}
 @media (min-width:760px){ #subnav{align-self:center;width:min(560px,calc(100% - 24px))} }

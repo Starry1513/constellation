@@ -2,163 +2,918 @@
 <title>群星学习</title>
 <link rel="icon" href="/icons/starry.ico" sizes="any"><link rel="icon" type="image/png" href="/icons/starry_512.png">
 <style>
-:root{--bg:#0d1020;--card:#161a30;--line:#2a3050;--tx:#e8ebf7;--mu:#8f97b8;--acc:#ffd98a;--st:#7ee8b0;--sl:#ff8a8a;--ne:#5d6588}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1d2450,transparent),var(--bg);color:var(--tx);font:14.5px/1.55 system-ui,"Microsoft YaHei",sans-serif;min-height:100vh}
-header{display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:rgba(13,16,32,.92);backdrop-filter:blur(8px);z-index:5}
-h1{font-size:16px;font-weight:500;margin:0}.sp{flex:1}
-nav button{margin-right:4px}
-button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px 11px}
-button{cursor:pointer}button:hover{border-color:var(--acc)}button.on{border-color:var(--acc);color:var(--acc)}
-input,textarea{background:#0f1226}
-main{max-width:980px;margin:0 auto;padding:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
-.h{display:flex;align-items:center;gap:8px;font-weight:500;margin-bottom:8px}.mu{color:var(--mu)}.sm{font-size:12.5px}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.tile{background:#0f1226;border-radius:10px;padding:8px 12px}.tile b{display:block;font-size:22px;font-weight:500}
-.st{color:var(--st)}.sl{color:var(--sl)}.ne{color:var(--mu)}
-.chart{display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid var(--line);padding-top:6px}
-.col{flex:1;display:flex;flex-direction:column-reverse;height:100%;cursor:default;position:relative}.col i{display:block;width:100%}
-.col:hover::after{content:attr(data-t);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#000c;padding:2px 6px;border-radius:6px;font-size:11px;white-space:nowrap}
-.axis{display:flex;gap:3px;font-size:10.5px;color:var(--mu)}.axis span{flex:1;text-align:center}
-.wk .col{cursor:pointer}
-.bar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:#0f1226;margin:5px 0}.bar i{display:block}
-.row{display:flex;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid #20253f}.row:last-child{border:0}.row .g{flex:1;min-width:0}
-.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
-.chip{font-size:11.5px;border-radius:6px;padding:0 6px;border:1px solid var(--line)}
-.ttl{color:var(--mu);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tl{max-height:420px;overflow:auto}
-.mini{display:flex;height:18px;gap:1px;margin:6px 0}.mini i{flex:1;display:flex;flex-direction:column-reverse}.mini b{display:block}
-details summary{cursor:pointer;color:var(--mu);margin-top:6px}
-.it{display:flex;gap:6px;align-items:center;margin:5px 0}.it input[type=text]{flex:1}
-#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000d;padding:6px 14px;border-radius:10px;display:none;z-index:9}
-table{width:100%;border-collapse:collapse}td{padding:4px 6px;border-bottom:1px solid #20253f;vertical-align:top}
-@media(max-width:640px){.tiles{grid-template-columns:repeat(2,1fr)}}
+/* 群星学习 · V4 星空玻璃看板（24h 色带 + 分时柱/均线 + 环比心流 KPI + 84天热力图 + 多端对比 + 就地改判，零第三方库、零 Emoji） */
+:root{--bg:#060812;--card:rgba(16,20,38,.74);--card2:rgba(22,27,50,.84);--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);--tx:#eef1fb;--mu:#8f98b8;--acc:#ffd98a;--st:#6ee7b7;--sl:#fb7185;--ne:#818cf8;--cy:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(900px 520px at 78% -12%,rgba(124,92,255,.22),transparent 68%),radial-gradient(700px 440px at 14% 8%,rgba(56,189,248,.12),transparent 65%),var(--bg);color:var(--tx);font:13.5px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","PingFang SC","Segoe UI Variable Text","Noto Sans SC",system-ui,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
+header{display:flex;gap:10px;align-items:center;padding:11px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:rgba(8,11,22,.84);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);z-index:20}
+h1{font-size:15.5px;font-weight:700;margin:0;display:flex;align-items:center;gap:7px;letter-spacing:.02em}.sp{flex:1}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+button,select,input,textarea{font:inherit;color:var(--tx);background:rgba(255,255,255,.06);border:1px solid var(--line2);border-radius:10px;padding:0 11px;font-size:12.5px;transition:background .15s,border-color .15s,transform .12s}
+button{cursor:pointer;height:29px;display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+button:hover:not(:disabled){background:rgba(255,255,255,.11);border-color:rgba(255,217,138,.42)}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.36;cursor:default}
+button.on{background:linear-gradient(135deg,rgba(255,217,138,.22),rgba(255,217,138,.10));border-color:rgba(255,217,138,.5);color:var(--acc);font-weight:600}
+button.sm{height:25px;padding:0 9px;font-size:11.5px;border-radius:8px}
+button.xs{height:22px;padding:0 7px;font-size:11px;border-radius:7px}
+select,input{height:30px;background:rgba(6,8,16,.48)}
+textarea{background:rgba(6,8,16,.48);padding:7px 10px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:rgba(255,217,138,.7);box-shadow:0 0 0 3px rgba(255,217,138,.16)}
+main{max-width:1060px;margin:0 auto;padding:14px 14px 28px;overflow-x:hidden}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px;backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%);box-shadow:0 10px 28px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.07)}
+.h{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;margin-bottom:10px;flex-wrap:wrap;row-gap:6px}.mu{color:var(--mu)}.sm{font-size:12px}.num{font-variant-numeric:tabular-nums}
+.st{color:var(--st)}.sl{color:var(--sl)}.ne{color:var(--ne)}.cy{color:var(--cy)}.acc{color:var(--acc)}
 
-/* 嵌在群星「统计」格里：去掉自己的标题栏和背景，透明叠在群星背景上 */
+/* 顶栏嵌入导航条 & 隐身底座同步胶囊 */
+.embed-bar{display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(20px)}
+html.embed .embed-bar{display:flex}
+.sync-pill{display:inline-flex;align-items:center;gap:6px;height:25px;padding:0 10px;border-radius:999px;font-size:11.5px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--mu);cursor:pointer;transition:border-color .15s,background .15s}
+.sync-pill:hover{background:rgba(255,255,255,.1);border-color:rgba(255,217,138,.4)}
+.sync-pill i{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.sync-pill.ok i{background:var(--st);box-shadow:0 0 8px rgba(110,231,183,.7)}
+.sync-pill.warn{color:var(--acc);border-color:rgba(255,217,138,.36);background:rgba(255,217,138,.08)}
+.sync-pill.warn i{background:var(--acc);box-shadow:0 0 8px rgba(255,217,138,.8)}
+
+/* 本地洞察横条 */
+.insight-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:9px 14px;margin-bottom:12px;border-radius:14px;background:linear-gradient(90deg,rgba(255,217,138,.10),rgba(110,231,183,.06) 55%,rgba(16,20,38,.72));border:1px solid rgba(255,217,138,.22);font-size:12.5px}
+.insight-dot{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px rgba(255,217,138,.8);flex:none}
+.insight-sep{color:rgba(255,255,255,.22)}
+
+/* 顶部 4 格 KPI（含环比 Delta 徽章） */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{position:relative;overflow:hidden;background:rgba(255,255,255,.038);border:1px solid var(--line);border-radius:14px;padding:12px 13px;display:flex;flex-direction:column;gap:4px;transition:border-color .15s,background .15s}
+.tile.click{cursor:pointer}.tile.click:hover{background:rgba(255,255,255,.065);border-color:rgba(255,217,138,.36)}
+.tile::before{content:'';position:absolute;left:0;top:0;right:0;height:2px;background:var(--tc,rgba(255,255,255,.15));opacity:.9}
+.tile .tk{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mu)}
+.tile .tv{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin-top:2px}
+.tile b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.015em;line-height:1.15}
+.tile .ts{font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.delta{font-size:10.5px;font-weight:600;padding:1px 6px;border-radius:999px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.delta.good{color:var(--st);background:rgba(110,231,183,.12);border:1px solid rgba(110,231,183,.28)}
+.delta.bad{color:var(--sl);background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.28)}
+.delta.flat{color:var(--mu);background:rgba(255,255,255,.06);border:1px solid var(--line)}
+
+/* 24h 连续色带时间轴（Ribbon） */
+.ribbon-box{margin-bottom:13px;padding:10px 12px 8px;border-radius:13px;background:rgba(6,8,18,.44);border:1px solid var(--line)}
+.ribbon-head{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:11.5px;color:var(--mu)}
+.ribbon-track{position:relative;height:22px;border-radius:7px;background:rgba(255,255,255,.045);overflow:hidden;border:1px solid rgba(255,255,255,.06)}
+.rseg{position:absolute;top:0;bottom:0;cursor:pointer;transition:filter .12s,transform .12s}
+.rseg:hover{filter:brightness(1.22);z-index:3}
+.rseg.study{background:linear-gradient(180deg,rgba(110,231,183,.92),rgba(52,211,153,.78))}
+.rseg.slack{background:linear-gradient(180deg,rgba(251,113,133,.92),rgba(244,63,94,.78))}
+.rseg.neutral{background:linear-gradient(180deg,rgba(129,140,248,.72),rgba(99,102,241,.58))}
+.rnow{position:absolute;top:0;bottom:0;width:1.5px;background:var(--acc);box-shadow:0 0 6px var(--acc);pointer-events:none;z-index:4}
+.ribbon-ticks{display:flex;justify-content:space-between;font-size:10px;color:#747e9e;margin-top:4px;font-variant-numeric:tabular-nums}
+
+/* SVG 图表 + 悬浮十字准星 */
+.freq-wrap{position:relative;width:100%}
+.freq-svg{display:block;width:100%;height:auto;overflow:visible;user-select:none}
+.freq-leg{display:flex;gap:11px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:11.5px;color:var(--mu)}
+.freq-leg span{display:inline-flex;align-items:center;gap:5px}
+.freq-leg i{display:inline-block;width:11px;height:3px;border-radius:99px}
+.freq-leg i.box{width:9px;height:9px;border-radius:3px}
+.freq-leg i.dash{height:0;border-top:2px dashed var(--acc);background:none}
+.col-hit{fill:transparent;cursor:pointer;transition:fill .1s}
+.col-hit:hover{fill:rgba(255,255,255,.055)}
+.wk-hit{fill:transparent;cursor:pointer;transition:fill .1s}
+.wk-hit:hover{fill:rgba(255,217,138,.08)}
+
+/* 公共磨砂玻璃浮层 Tooltip */
+#chart-tip{position:fixed;display:none;pointer-events:none;z-index:999;min-width:160px;max-width:290px;padding:8px 11px;border-radius:12px;background:rgba(10,13,26,.95);border:1px solid rgba(255,217,138,.32);box-shadow:0 12px 32px rgba(0,0,0,.6);backdrop-filter:blur(16px);font-size:11.5px;line-height:1.5;color:var(--tx)}
+#chart-tip .tt-h{font-weight:700;color:var(--acc);margin-bottom:4px;font-variant-numeric:tabular-nums}
+#chart-tip .tt-r{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#chart-tip .tt-l{display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chart-tip .tt-v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#chart-tip .tt-s{color:var(--mu);font-size:11px;margin-top:3px;word-break:break-word}
+
+/* 分类细分 + 迷你环图 + 多设备对比 */
+.split2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.split2 .card{margin-bottom:0}
+.work-flex{display:flex;gap:14px;align-items:center}
+.donut-box{position:relative;width:108px;height:108px;flex:none}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.donut-center b{font-size:14px;font-variant-numeric:tabular-nums;line-height:1.15}
+.donut-center span{font-size:10px;color:var(--mu)}
+.work-list{flex:1;min-width:0}
+.bar{display:flex;height:9px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06);margin:6px 0}.bar i{display:block}
+.cat-row{display:grid;grid-template-columns:10px minmax(84px,1.05fr) minmax(60px,1.35fr) auto;gap:8px;align-items:center;padding:6px 6px;margin:0 -6px;border-radius:9px;border-bottom:1px solid rgba(255,255,255,.045);cursor:pointer;transition:background .12s,box-shadow .12s}
+.cat-row:last-child{border-bottom:0}
+.cat-row:hover{background:rgba(255,255,255,.055)}
+.cat-row.sel{background:rgba(255,217,138,.12);box-shadow:inset 0 0 0 1px rgba(255,217,138,.36)}
+.cat-track{position:relative;height:7px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
+.cat-fill{height:100%;border-radius:999px;transition:width .25s ease}
+.dev-split{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.dev-row{display:grid;grid-template-columns:minmax(78px,auto) minmax(70px,1fr) auto;gap:9px;align-items:center;padding:6px 6px;margin:0 -6px;border-radius:9px;cursor:pointer;transition:background .12s,box-shadow .12s}
+.dev-row:hover{background:rgba(255,255,255,.055)}
+.dev-row.sel{background:rgba(255,217,138,.12);box-shadow:inset 0 0 0 1px rgba(255,217,138,.36)}
+.dev-bar{display:flex;height:7px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06)}
+
+/* 应用与网页行（Plausible 风格行内比例底条 + 就地改判） */
+.app-row{position:relative;border-radius:10px;margin:2px -6px;padding:7px 8px;overflow:hidden;transition:background .12s}
+.app-row:hover{background:rgba(255,255,255,.035)}
+.app-bg{position:absolute;left:0;top:2px;bottom:2px;border-radius:9px;pointer-events:none;transition:width .25s ease}
+.app-in{position:relative;z-index:1;display:flex;gap:8px;align-items:center}
+.app-in .g{flex:1;min-width:0;overflow:hidden;overflow-wrap:anywhere}
+.qc-bar{position:relative;z-index:1;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:7px;padding-top:7px;border-top:1px dashed rgba(255,255,255,.12)}
+.qc-bar input{height:24px;font-size:11.5px;width:118px;padding:0 8px}
+
+/* 84天（12周）GitHub / Wakapi 风格学习热力图 */
+.hm-wrap{display:flex;gap:8px;align-items:flex-start;overflow-x:auto;padding-bottom:2px}
+.hm-wd{display:grid;grid-template-rows:repeat(7,14px);gap:4px;font-size:10px;color:#747e9e;padding-top:16px;flex:none}
+.hm-wd span{line-height:14px}
+.hm-cols{display:grid;grid-auto-flow:column;gap:4px}
+.hm-col{display:flex;flex-direction:column;gap:4px}
+.hm-m{height:12px;font-size:10px;color:#747e9e;line-height:12px;white-space:nowrap}
+.hm-cell{width:14px;height:14px;border-radius:3.5px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.05);cursor:pointer;transition:transform .1s,border-color .12s}
+.hm-cell:hover{transform:scale(1.18);border-color:rgba(255,217,138,.7);z-index:2}
+.hm-cell.lv1{background:rgba(110,231,183,.22);border-color:rgba(110,231,183,.28)}
+.hm-cell.lv2{background:rgba(110,231,183,.45);border-color:rgba(110,231,183,.5)}
+.hm-cell.lv3{background:rgba(110,231,183,.72);border-color:rgba(110,231,183,.78)}
+.hm-cell.lv4{background:linear-gradient(135deg,#6ee7b7,#ffd98a);border-color:rgba(255,217,138,.85)}
+.hm-cell.fut{opacity:.22;cursor:default;pointer-events:none}
+.hm-cell.cur{box-shadow:0 0 0 1.8px var(--acc)}
+.hm-leg{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--mu)}
+.hm-leg i{width:10px;height:10px;border-radius:2.5px;display:inline-block}
+
+/* 通用列表、标签、表单与旧子页复用样式 */
+.row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.055)}.row:last-child{border:0}.row .g{flex:1;min-width:0;overflow:hidden;overflow-wrap:anywhere}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.chip{font-size:11px;border-radius:999px;padding:1px 8px;background:rgba(255,255,255,.055);border:1px solid var(--line);color:var(--mu);white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.chip.st{color:var(--st);border-color:rgba(110,231,183,.32);background:rgba(110,231,183,.09)}
+.chip.sl{color:var(--sl);border-color:rgba(251,113,133,.32);background:rgba(251,113,133,.09)}
+.chip.ne{color:var(--ne);border-color:rgba(129,140,248,.32);background:rgba(129,140,248,.09)}
+.chip.acc{color:var(--acc);border-color:rgba(255,217,138,.36);background:rgba(255,217,138,.10)}
+.chip.click{cursor:pointer}.chip.click:hover{border-color:rgba(255,217,138,.55)}
+.ttl{color:var(--mu);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl{max-height:420px;overflow:auto}
+.chart{display:flex;align-items:flex-end;gap:4px;height:132px;border-bottom:1px solid var(--line);padding:8px 2px 0}
+.col{flex:1;display:flex;flex-direction:column-reverse;height:100%;cursor:default;position:relative;border-radius:5px 5px 0 0}
+.col i{display:block;width:100%;border-radius:2px}
+.axis{display:flex;gap:4px;font-size:10.5px;color:var(--mu);padding-top:4px}.axis span{flex:1;text-align:center}
+.wk .col{cursor:pointer}
+.mini{display:flex;height:20px;gap:2px;margin:7px 0}.mini i{flex:1;display:flex;flex-direction:column-reverse;background:rgba(255,255,255,.025);border-radius:3px;overflow:hidden}.mini b{display:block}
+details summary{cursor:pointer;color:var(--mu);margin-top:8px;font-size:12.5px}
+.it{display:flex;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap}.it input[type=text]{flex:1;min-width:140px}
+#msg{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:rgba(12,16,32,.95);border:1px solid var(--line2);padding:7px 15px;border-radius:12px;display:none;z-index:1000;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid rgba(255,255,255,.055);vertical-align:top}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:10px;background:rgba(6,8,16,.44);flex:none}
+.seg button{border:0;background:none;height:24px;border-radius:8px;padding:0 10px}
+.seg button.on{background:rgba(255,217,138,.18);color:var(--acc);border:0}
+.date-nav{display:inline-flex;align-items:center;gap:5px;flex:none}
+.dlabel{flex:0 0 auto;text-align:center;white-space:nowrap;font-size:13.5px;padding:0 4px;font-variant-numeric:tabular-nums}
+.dlabel.grow{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ui-ico{width:14px;height:14px;vertical-align:-2px;display:inline-block;object-fit:contain;flex:none}
 html.embed body{background:transparent;min-height:0}
 html.embed header{display:none}
-html.embed main{padding:0 0 8px;max-width:none}
-html.embed .card{background:rgba(12,13,30,.5);backdrop-filter:blur(14px)}
-
-/* 防溢出：按钮不折字，标题行可以换行，日期标签自适应 */
-button{white-space:nowrap}
-.card>.h{flex-wrap:wrap;row-gap:6px}
-.dlabel{flex:1 1 auto;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.seg{display:inline-flex;gap:4px;flex:none}
-.row .g{overflow:hidden}
-.ttl,.row .g{overflow-wrap:anywhere}
-main{overflow-x:hidden}
-
-/* Linear 风（和群星面板一致）：配色不变，细边框、小圆角、紧凑按钮 */
-body{font:13.5px/1.55 Inter,"Segoe UI Variable Text","PingFang SC","Microsoft YaHei UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.card{border-radius:10px;border-color:rgba(255,255,255,.075);padding:12px 14px;margin-bottom:10px}
-html.embed .card{background:color-mix(in srgb,#04040c 88%,#fff 3%);backdrop-filter:none}
-.card>.h{font-size:12.5px;font-weight:600}
-button,select,input,textarea{border-radius:6px;font-size:12.5px;border-color:rgba(255,255,255,.12)}
-button{height:28px;padding:0 10px;background:rgba(255,255,255,.045)}
-button:hover{border-color:rgba(255,255,255,.22)}
-button.on{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22);color:var(--tx)}
-.seg{gap:2px;padding:2px;border:1px solid rgba(255,255,255,.075);border-radius:7px;background:rgba(0,0,0,.25)}
-.seg button{border:0;background:none;height:24px;border-radius:5px}
-.seg button.on{background:rgba(255,255,255,.09)}
-.tile{border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06)}
-.tile b{font-size:20px}
-.row,td{border-color:rgba(255,255,255,.06)}
-.chip{border-radius:5px}
-.dlabel{font-size:13px}
-@media(max-width:640px){.card>.h{gap:6px}.dlabel{flex-basis:0}}
+html.embed main{padding:2px 0 12px;max-width:none}
+html.embed .card{background:rgba(16,20,38,.74);backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%)}
+@media(max-width:680px){
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .work-flex{flex-direction:column;align-items:stretch}
+  .donut-box{margin:0 auto}
+  .card>.h{gap:6px}
+  .cat-row{grid-template-columns:10px minmax(0,1fr) auto}.cat-track{display:none}
+}
 </style></head><body>
-<header><h1>群星学习</h1><nav id="nav"><button data-t="stats">统计</button><button data-t="plan">计划 / 复盘</button><button data-t="list">UP 主名单</button><button data-t="set">设置</button></nav><span class="sp"></span><a href="/" class="mu sm">← 回群星</a></header>
-<main id="main"></main><div id="msg"></div>
+<header>
+  <h1><img class="ui-ico" src="/icons/starry_512.png" alt="" style="width:20px;height:20px;border-radius:5px">群星学习</h1>
+  <nav id="nav">
+    <button data-t="stats"><img class="ui-ico" src="/icons/ui/stats.svg" alt="">统计看板</button>
+    <button data-t="plan"><img class="ui-ico" src="/icons/ui/plan.svg" alt="">计划 / 复盘</button>
+    <button data-t="detail"><img class="ui-ico" src="/icons/ui/ai.svg" alt="">后台分析</button>
+    <button data-t="set"><img class="ui-ico" src="/icons/ui/settings.svg" alt="">设置</button>
+  </nav>
+  <span class="sp"></span>
+  <a href="/" class="mu sm" style="text-decoration:none">← 回群星</a>
+</header>
+<main id="main"></main>
+<div id="chart-tip"></div>
+<div id="msg"></div>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const act=(action,args)=>fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({adapter:'study',action,args:args||{}})}).then(r=>r.json()).then(r=>{if(!r.ok)throw new Error(r.error);return r.result});
 const toast=t=>{const m=$('#msg');m.textContent=t;m.style.display='block';clearTimeout(m._t);m._t=setTimeout(()=>m.style.display='none',2600)};
 const hm=m=>{m=Math.round(m||0);return m<60?m+'分':Math.floor(m/60)+'时'+(m%60?m%60+'分':'')};
+const hmShort=m=>{m=Math.round(Math.abs(m||0));return m<60?m+'m':(m/60>=10?Math.round(m/60)+'h':(m/60).toFixed(1).replace(/\.0$/,'')+'h')};
 const tm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
-const C={study:'var(--st)',slack:'var(--sl)',neutral:'var(--ne)'}, CN={study:'学习',slack:'摸鱼',neutral:'其他'};
+const C={study:'var(--st)',slack:'var(--sl)',neutral:'var(--ne)'}, CN={study:'工作/学习',slack:'摸鱼',neutral:'其他'};
 const addD=(d,n)=>{const [y,m,dd]=d.split('-').map(Number);const x=new Date(y,m-1,dd+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const wd=d=>'日一二三四五六'[new Date(d+'T00:00').getDay()];
 const EMBED=/[?&]embed=1/.test(location.search); if(EMBED) document.documentElement.classList.add('embed');
-let tab=({review:'plan',away:'stats'}[location.hash.slice(1)]||location.hash.slice(1)||'stats'), S={date:null,range:'day'}, P={date:null};
-function go(t){tab=t;history.replaceState(null,'','#'+t);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));draw()}
-document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
-async function draw(){ try{ await ({stats:drawStats,plan:drawPlan,list:drawList,set:drawSet}[tab]||drawStats)() }catch(e){ $('#main').innerHTML=`<div class="card">出错了：${esc(e.message)}</div>` } }
-const stack=(x,max,title)=>`<div class="col" data-t="${esc(title)}">${['study','slack','neutral'].map(k=>`<i style="height:${max?x[k]/max*100:0}%;background:${C[k]}"></i>`).join('')}</div>`;
-const bar3=(o,T)=>`<div class="bar">${['study','slack','neutral'].map(k=>`<i style="width:${T?o[k]/T*100:0}%;background:${C[k]}"></i>`).join('')}</div>`;
 
-// ---------- 统计 ----------
+// 路由兼容：#ai / #list / #weekly 自动落到「后台分析」对应子页
+const rawHash=location.hash.slice(1);
+let DETAIL_SUB=rawHash==='ai'?'ai':rawHash==='list'?'list':rawHash==='weekly'?'weekly':'timeline';
+let tab=({review:'plan',away:'stats',ai:'detail',list:'detail',weekly:'detail'}[rawHash]||rawHash||'stats');
+let S={date:null,range:'day'}, P={date:null};
+let DAY_CHART='bars', WEEK_CHART='bars', FREQ_CAT='study';
+let APP_FILTER='all', SUB_FILTER='', DEV_FILTER='', QC_OPEN=-1;
+let HM_OPEN=true; try{ const v=localStorage.getItem('starry_hm_open'); if(v==='0') HM_OPEN=false; }catch(e){}
+let LAST_STATS=null, LAST_APPS=[];
+
+function go(t, sub){
+  if(t==='ai'||t==='list'||t==='weekly'){ DETAIL_SUB=t; t='detail'; }
+  if(sub) DETAIL_SUB=sub;
+  tab=t; QC_OPEN=-1; hideTip();
+  history.replaceState(null,'','#'+(t==='detail'?DETAIL_SUB:t));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  draw();
+}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+
+// 嵌入模式统一顶栏（解决 embed=1 下进后台分析/计划/设置后回不去的问题）
+function embedNavHtml(rightExtra=''){
+  return `<div class="embed-bar">
+    <span class="seg">
+      <button class="${tab==='stats'?'on':''}" onclick="go('stats')"><img class="ui-ico" src="/icons/ui/stats.svg" alt="">统计看板</button>
+      <button class="${tab==='plan'?'on':''}" onclick="go('plan')"><img class="ui-ico" src="/icons/ui/plan.svg" alt="">计划 / 复盘</button>
+      <button class="${tab==='detail'?'on':''}" onclick="go('detail','${DETAIL_SUB}')"><img class="ui-ico" src="/icons/ui/ai.svg" alt="">后台分析</button>
+      <button class="${tab==='set'?'on':''}" onclick="go('set')"><img class="ui-ico" src="/icons/ui/settings.svg" alt="">设置</button>
+    </span>
+    <span class="sp"></span>
+    ${rightExtra}
+  </div>`;
+}
+
+async function draw(){
+  hideTip();
+  try{
+    await ({stats:drawStats,plan:drawPlan,detail:drawDetail,set:drawSet}[tab]||drawStats)();
+  }catch(e){ $('#main').innerHTML=embedNavHtml()+`<div class="card">出错了：${esc(e.message)}</div>`; }
+}
+const bar3=(o,T)=>`<div class="bar">${['study','slack','neutral'].map(k=>`<i style="width:${T?(o[k]||0)/T*100:0}%;background:${C[k]}"></i>`).join('')}</div>`;
+
+// ---------- 悬浮玻璃 Tooltip（兼容独立页与 embed 自动撑高 iframe） ----------
+function showTip(ev, html){
+  const el=$('#chart-tip'); if(!el) return;
+  el.innerHTML=html; el.style.display='block';
+  const w=el.offsetWidth||200, h=el.offsetHeight||64;
+  let x=ev.clientX+12, y=ev.clientY-h-14;
+  if(x+w>window.innerWidth-10) x=Math.max(10, ev.clientX-w-12);
+  if(y<10) y=ev.clientY+16;
+  el.style.left=x+'px'; el.style.top=y+'px';
+}
+function hideTip(){ const el=$('#chart-tip'); if(el) el.style.display='none'; }
+
+// ---------- Fritsch-Carlson 单调三次样条（无过冲、不跌破 0 轴） ----------
+function monotonePath(pts){
+  const n=pts.length;
+  if(!n) return '';
+  if(n===1) return `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  const dx=[], dy=[], m=[];
+  for(let i=0;i<n-1;i++){ dx.push(pts[i+1][0]-pts[i][0]); dy.push(pts[i+1][1]-pts[i][1]); m.push(dx[i]?dy[i]/dx[i]:0); }
+  const t=[m[0]];
+  for(let i=1;i<n-1;i++){
+    if(m[i-1]*m[i]<=0) t.push(0);
+    else { const w1=dx[i-1]+2*dx[i], w2=2*dx[i-1]+dx[i]; t.push((w1+w2)/(w1/m[i-1]+w2/m[i])); }
+  }
+  t.push(m[n-2]);
+  let d=`M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for(let i=0;i<n-1;i++){
+    const step=dx[i]/3;
+    const c1x=pts[i][0]+step, c1y=pts[i][1]+t[i]*step;
+    const c2x=pts[i+1][0]-step, c2y=pts[i+1][1]-t[i+1]*step;
+    d+=` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${pts[i+1][0].toFixed(1)} ${pts[i+1][1].toFixed(1)}`;
+  }
+  return d;
+}
+
+// ---------- 环比徽章（study 增为绿，slack 减为绿） ----------
+function deltaBadge(cur, base, invert, label){
+  if(base==null || (cur===0 && base===0)) return '';
+  const diff=Math.round((cur||0)-(base||0));
+  if(Math.abs(diff)<2) return `<span class="delta flat" title="${esc(label)}">持平</span>`;
+  const up=diff>0;
+  const good=invert?!up:up;
+  const arrow=up?'↑ +':'↓ −';
+  return `<span class="delta ${good?'good':'bad'}" title="${esc(label)}（基准 ${hm(base)}）">${arrow}${hmShort(diff)}</span>`;
+}
+
+// ---------- 24h 连续色带时间轴（ActivityWatch / Dayflow 风格） ----------
+function renderRibbonHtml(d){
+  const list=d.ribbon||[];
+  const isToday=d.date===d.today;
+  let nowMark='';
+  if(isToday){
+    const now=new Date(), pct=((now.getHours()*60+now.getMinutes())/1440*100);
+    nowMark=`<div class="rnow" style="left:${pct.toFixed(2)}%" title="当前时间 ${tm(Date.now())}"></div>`;
+  }
+  const segsHtml=list.map((b,idx)=>{
+    const left=(b.s/2880*100).toFixed(3);
+    const width=Math.max(0.32, (b.e-b.s)/2880*100).toFixed(3);
+    return `<div class="rseg ${b.cat}" style="left:${left}%;width:${width}%" data-rb="${idx}" onmousemove="tipRibbon(event,${idx})" onmouseleave="hideTip()" onclick="clickRibbon(${idx})"></div>`;
+  }).join('');
+  return `<div class="ribbon-box">
+    <div class="ribbon-head">
+      <span>24h 连续活动色带</span>
+      <span class="sp"></span>
+      <span>${list.length?`共 ${list.length} 个连续段 · 悬停看详情 · 点击筛选`:'当天暂无设备活动记录'}</span>
+    </div>
+    <div class="ribbon-track">${segsHtml}${nowMark}</div>
+    <div class="ribbon-ticks">${[0,3,6,9,12,15,18,21,24].map(h=>`<span>${String(h).padStart(2,'0')}:00</span>`).join('')}</div>
+  </div>`;
+}
+function tipRibbon(ev, idx){
+  const b=LAST_STATS && LAST_STATS.ribbon && LAST_STATS.ribbon[idx]; if(!b) return;
+  const col=b.cat==='study'?'#6ee7b7':b.cat==='slack'?'#fb7185':'#818cf8';
+  const html=`<div class="tt-h">${tm(b.f)} – ${tm(b.t)} · ${hm(b.min)}</div>
+    <div class="tt-r"><span class="tt-l"><span class="dot" style="background:${col}"></span><b>${esc(b.label||'活动')}</b></span><span class="tt-v">${esc(b.dev||'')}</span></div>
+    <div class="tt-s">${esc(b.cls||CN[b.cat]||'')}${b.ti?' · '+esc(b.ti):''}</div>`;
+  showTip(ev, html);
+}
+function clickRibbon(idx){
+  const b=LAST_STATS && LAST_STATS.ribbon && LAST_STATS.ribbon[idx]; if(!b) return;
+  APP_FILTER=b.cat||'all'; DEV_FILTER=b.devId||''; SUB_FILTER='';
+  drawStatsFromCache();
+  toast(`已按「${CN[b.cat]||'全部'}${b.dev?' · '+b.dev:''}」筛选下方应用`);
+}
+
+// ---------- 按天主图 ①：分时堆叠柱图 + 近 7 日均线虚线包络 ----------
+function renderDayBarsSvg(d){
+  const hrs=d.hours||Array.from({length:24},()=>({study:0,slack:0,neutral:0}));
+  const avgH=(d.compare&&d.compare.avg7&&d.compare.avg7.days>0)?d.compare.avg7.hoursStudy:null;
+  const W=720, H=176, PL=32, PR=10, PT=12, PB=22, PW=W-PL-PR, PH=H-PT-PB;
+  const colW=PW/24, barW=Math.max(8, colW*0.58);
+  const maxBar=Math.max(20, ...hrs.map(h=>h.study+h.slack+h.neutral), ...(avgH||[0]));
+  const yMax=Math.min(60, Math.ceil(maxBar/15)*15 || 30);
+  const yOf=v=>PT+PH-(Math.min(yMax,Math.max(0,v))/yMax)*PH;
+  const grid=[0, Math.round(yMax/3), Math.round(yMax*2/3), yMax];
+  let svg=`<svg class="freq-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="24小时分时柱状与7日均值">`;
+  for(const g of grid){
+    const y=yOf(g);
+    svg+=`<line x1="${PL}" y1="${y.toFixed(1)}" x2="${W-PR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.07)" stroke-dasharray="${g?'3 4':'none'}"/>`;
+    svg+=`<text x="${PL-6}" y="${(y+3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#7d86a8">${g}m</text>`;
+  }
+  for(let h=0;h<24;h++){
+    const x=PL+h*colW+(colW-barW)/2;
+    const st=hrs[h].study||0, sl=hrs[h].slack||0, ne=hrs[h].neutral||0;
+    let curY=yOf(0);
+    for(const [val,col] of [[st,'#6ee7b7'],[sl,'#fb7185'],[ne,'#818cf8']]){
+      if(val<=0) continue;
+      const bh=(Math.min(yMax,val)/yMax)*PH;
+      const topY=Math.max(PT, curY-bh);
+      const drawH=Math.max(1.5, curY-topY);
+      svg+=`<rect x="${x.toFixed(1)}" y="${topY.toFixed(1)}" width="${barW.toFixed(1)}" height="${drawH.toFixed(1)}" rx="2.5" fill="${col}" fill-opacity="0.88"/>`;
+      curY=topY;
+    }
+    if(h%3===0) svg+=`<text x="${(PL+h*colW+colW/2).toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="10" fill="#7d86a8">${String(h).padStart(2,'0')}:00</text>`;
+  }
+  if(avgH){
+    const pts=avgH.map((v,h)=>[PL+h*colW+colW/2, yOf(v)]);
+    svg+=`<path d="${monotonePath(pts)}" fill="none" stroke="#ffd98a" stroke-width="1.9" stroke-opacity="0.88" stroke-dasharray="4 3" stroke-linecap="round"/>`;
+  }
+  for(let h=0;h<24;h++){
+    svg+=`<rect class="col-hit" x="${(PL+h*colW).toFixed(1)}" y="${PT}" width="${colW.toFixed(1)}" height="${PH}" onmousemove="tipHour(event,${h})" onmouseleave="hideTip()"/>`;
+  }
+  svg+='</svg>';
+  const leg=`<div class="freq-leg">
+    <span><i class="box" style="background:#6ee7b7"></i>工作/学习</span>
+    <span><i class="box" style="background:#fb7185"></i>摸鱼</span>
+    <span><i class="box" style="background:#818cf8"></i>其他</span>
+    ${avgH?`<span><i class="dash"></i>近 ${d.compare.avg7.days} 日学习均值</span>`:''}
+  </div>`;
+  return `<div class="freq-wrap">${svg}${leg}</div>`;
+}
+function tipHour(ev, h){
+  const d=LAST_STATS; if(!d||!d.hours) return;
+  const x=d.hours[h]||{study:0,slack:0,neutral:0};
+  const avg=(d.compare&&d.compare.avg7&&d.compare.avg7.days>0)?d.compare.avg7.hoursStudy[h]:null;
+  const hStr=`${String(h).padStart(2,'0')}:00 – ${String((h+1)%24).padStart(2,'0')}:00`;
+  const html=`<div class="tt-h">${hStr}</div>
+    <div class="tt-r"><span class="tt-l"><span class="dot" style="background:#6ee7b7"></span>工作/学习</span><span class="tt-v st">${Math.round(x.study)} 分</span></div>
+    <div class="tt-r"><span class="tt-l"><span class="dot" style="background:#fb7185"></span>摸鱼</span><span class="tt-v sl">${Math.round(x.slack)} 分</span></div>
+    <div class="tt-r"><span class="tt-l"><span class="dot" style="background:#818cf8"></span>其他</span><span class="tt-v ne">${Math.round(x.neutral)} 分</span></div>
+    ${avg!=null?`<div class="tt-s">近 ${d.compare.avg7.days} 日同小时学习均值：${Math.round(avg)} 分</div>`:''}`;
+  showTip(ev, html);
+}
+
+// ---------- 按周主图 ①：周一～周日堆叠柱状图 + 日均参考线（点击柱子直达当天） ----------
+function renderWeekBarsSvg(d){
+  const days=d.days||[];
+  const W=720, H=188, PL=42, PR=12, PT=14, PB=30, PW=W-PL-PR, PH=H-PT-PB;
+  const colW=PW/Math.max(1,days.length), barW=Math.min(46, colW*0.48);
+  const maxVal=Math.max(60, ...days.map(x=>(x.tot.study||0)+(x.tot.slack||0)+(x.tot.neutral||0)));
+  const yMax=Math.ceil(maxVal/60)*60;
+  const yOf=v=>PT+PH-(Math.min(yMax,Math.max(0,v))/yMax)*PH;
+  const avgStudy=d.focus&&d.focus.avgStudyMin?d.focus.avgStudyMin:0;
+  const grid=[0, Math.round(yMax/3), Math.round(yMax*2/3), yMax];
+  let svg=`<svg class="freq-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="本周每日对比柱状图">`;
+  for(const g of grid){
+    const y=yOf(g);
+    svg+=`<line x1="${PL}" y1="${y.toFixed(1)}" x2="${W-PR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.07)" stroke-dasharray="${g?'3 4':'none'}"/>`;
+    svg+=`<text x="${PL-6}" y="${(y+3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#7d86a8">${g?hmShort(g):'0'}</text>`;
+  }
+  days.forEach((x,i)=>{
+    const cx=PL+i*colW+colW/2, bx=cx-barW/2;
+    const st=x.tot.study||0, sl=x.tot.slack||0, ne=x.tot.neutral||0;
+    let curY=yOf(0);
+    for(const [val,col] of [[st,'#6ee7b7'],[sl,'#fb7185'],[ne,'#818cf8']]){
+      if(val<=0) continue;
+      const bh=(val/yMax)*PH, topY=Math.max(PT, curY-bh), dh=Math.max(2, curY-topY);
+      svg+=`<rect x="${bx.toFixed(1)}" y="${topY.toFixed(1)}" width="${barW.toFixed(1)}" height="${dh.toFixed(1)}" rx="4" fill="${col}" fill-opacity="${x.date===d.today?'0.96':'0.84'}"/>`;
+      curY=topY;
+    }
+    const isToday=x.date===d.today;
+    svg+=`<text x="${cx.toFixed(1)}" y="${H-14}" text-anchor="middle" font-size="10.5" font-weight="${isToday?'700':'500'}" fill="${isToday?'#ffd98a':'#9aa3c2'}">周${wd(x.date)}</text>`;
+    svg+=`<text x="${cx.toFixed(1)}" y="${H-2}" text-anchor="middle" font-size="9.5" fill="#6f7999">${x.date.slice(5)}</text>`;
+    if(!x.future){
+      svg+=`<rect class="wk-hit" x="${(PL+i*colW).toFixed(1)}" y="${PT}" width="${colW.toFixed(1)}" height="${PH+22}" onmousemove="tipWeekDay(event,${i})" onmouseleave="hideTip()" onclick="jumpToDay('${x.date}')"/>`;
+    }
+  });
+  if(avgStudy>0){
+    const ay=yOf(avgStudy);
+    svg+=`<line x1="${PL}" y1="${ay.toFixed(1)}" x2="${W-PR}" y2="${ay.toFixed(1)}" stroke="#ffd98a" stroke-width="1.5" stroke-dasharray="5 4" stroke-opacity="0.85"/>`;
+    svg+=`<text x="${W-PR-2}" y="${(ay-4).toFixed(1)}" text-anchor="end" font-size="10" fill="#ffd98a">日均学习 ${hm(avgStudy)}</text>`;
+  }
+  svg+='</svg>';
+  const leg=`<div class="freq-leg">
+    <span><i class="box" style="background:#6ee7b7"></i>工作/学习</span>
+    <span><i class="box" style="background:#fb7185"></i>摸鱼</span>
+    <span><i class="box" style="background:#818cf8"></i>其他</span>
+    <span class="sp"></span>
+    <span class="mu">点击任意一天柱子可钻取当天</span>
+  </div>`;
+  return `<div class="freq-wrap">${svg}${leg}</div>`;
+}
+function tipWeekDay(ev, idx){
+  const x=LAST_STATS && LAST_STATS.days && LAST_STATS.days[idx]; if(!x) return;
+  const html=`<div class="tt-h">${x.date.slice(5)} 周${wd(x.date)}${x.date===LAST_STATS.today?'（今天）':''}</div>
+    <div class="tt-r"><span class="tt-l"><span class="dot" style="background:#6ee7b7"></span>工作/学习</span><span class="tt-v st">${hm(x.tot.study)}</span></div>
+    <div class="tt-r"><span class="tt-l"><span class="dot" style="background:#fb7185"></span>摸鱼</span><span class="tt-v sl">${hm(x.tot.slack)}</span></div>
+    <div class="tt-r"><span class="tt-l"><span class="dot" style="background:#818cf8"></span>其他</span><span class="tt-v ne">${hm(x.tot.neutral)}</span></div>
+    ${x.plan&&x.plan.total?`<div class="tt-s">计划完成：${x.plan.done}/${x.plan.total} · 点击进入当天看板</div>`:'<div class="tt-s">点击进入当天看板</div>'}`;
+  showTip(ev, html);
+}
+
+// ---------- 次级对比曲线：近 7 天 0–24 点重叠曲线 / 三类曲线（无过冲单调样条 + 整列悬停十字准星） ----------
+let FREQ_SERIES=[];
+function renderFreqSvg(series){
+  FREQ_SERIES=series;
+  const W=720, H=176, PL=32, PR=10, PT=12, PB=22, PW=W-PL-PR, PH=H-PT-PB;
+  const maxVal=Math.max(20, ...series.flatMap(s=>s.vals));
+  const yMax=Math.min(60, Math.ceil(maxVal/15)*15 || 30);
+  const xOf=h=>PL+(h/23)*PW;
+  const yOf=v=>PT+PH-(Math.min(yMax,Math.max(0,v))/yMax)*PH;
+  const grid=[0, Math.round(yMax/3), Math.round(yMax*2/3), yMax];
+  let svg=`<svg class="freq-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="时间频率对比曲线">`;
+  svg+=`<defs>${series.map((s,i)=>`<linearGradient id="fg_${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${s.color}" stop-opacity="${s.fillOp||0.22}"/><stop offset="100%" stop-color="${s.color}" stop-opacity="0"/></linearGradient>`).join('')}</defs>`;
+  for(const g of grid){
+    const y=yOf(g);
+    svg+=`<line x1="${PL}" y1="${y.toFixed(1)}" x2="${W-PR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.07)" stroke-dasharray="${g?'3 4':'none'}"/>`;
+    svg+=`<text x="${PL-6}" y="${(y+3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#7d86a8">${g}m</text>`;
+  }
+  for(let h=0;h<24;h+=3) svg+=`<text x="${xOf(h).toFixed(1)}" y="${H-5}" text-anchor="middle" font-size="10" fill="#7d86a8">${String(h).padStart(2,'0')}:00</text>`;
+  series.forEach((s,idx)=>{
+    const pts=s.vals.map((v,h)=>[xOf(h), yOf(v)]);
+    const path=monotonePath(pts);
+    if(s.area){
+      const area=`${path} L ${xOf(23).toFixed(1)} ${yOf(0).toFixed(1)} L ${xOf(0).toFixed(1)} ${yOf(0).toFixed(1)} Z`;
+      svg+=`<path d="${area}" fill="url(#fg_${idx})"/>`;
+    }
+    svg+=`<path d="${path}" fill="none" stroke="${s.color}" stroke-width="${s.width||1.8}" stroke-opacity="${s.op||0.85}" stroke-linecap="round" stroke-linejoin="round"${s.dash?` stroke-dasharray="${s.dash}"`:''}/>`;
+  });
+  const step=PW/23;
+  for(let h=0;h<24;h++){
+    const hx=Math.max(PL, xOf(h)-step/2), hw=h===0||h===23?step/2:step;
+    svg+=`<rect class="col-hit" x="${hx.toFixed(1)}" y="${PT}" width="${hw.toFixed(1)}" height="${PH}" onmousemove="tipFreqHour(event,${h})" onmouseleave="hideTip()"/>`;
+  }
+  svg+='</svg>';
+  const leg=`<div class="freq-leg">${series.map(s=>`<span><i style="background:${s.color};opacity:${s.op||0.9}"></i>${esc(s.label)}</span>`).join('')}</div>`;
+  return `<div class="freq-wrap">${svg}${leg}</div>`;
+}
+function tipFreqHour(ev, h){
+  if(!FREQ_SERIES.length) return;
+  const rows=FREQ_SERIES.slice().reverse().map(s=>`<div class="tt-r"><span class="tt-l"><span class="dot" style="background:${s.color};opacity:${s.op||1}"></span>${esc(s.label)}</span><span class="tt-v">${Math.round(s.vals[h]||0)} 分</span></div>`).join('');
+  showTip(ev, `<div class="tt-h">${String(h).padStart(2,'0')}:00 – ${String((h+1)%24).padStart(2,'0')}:00</div>${rows}`);
+}
+function buildCompareCurveHtml(d, mode){
+  const f7=d.freq7||[];
+  if(mode==='cats' && d.hours){
+    return renderFreqSvg([
+      { label:'工作/学习', color:'#6ee7b7', vals:d.hours.map(h=>h.study), width:2.4, op:1, area:true, fillOp:0.22 },
+      { label:'摸鱼', color:'#fb7185', vals:d.hours.map(h=>h.slack), width:2.1, op:0.92, area:true, fillOp:0.15 },
+      { label:'其他', color:'#818cf8', vals:d.hours.map(h=>h.neutral), width:1.6, op:0.78, area:false, dash:'4 3' },
+    ]);
+  }
+  const palette=['#64748b','#7c8db5','#818cf8','#38bdf8','#a78bfa','#ffd98a', '#6ee7b7'];
+  const series=f7.map((day,i)=>{
+    const isLast=i===f7.length-1;
+    const col=isLast ? (FREQ_CAT==='slack'?'#fb7185':FREQ_CAT==='neutral'?'#818cf8':FREQ_CAT==='total'?'#ffd98a':'#6ee7b7') : palette[i%palette.length];
+    const lbl=day.date.slice(5)+' 周'+wd(day.date)+(isLast?'（焦点）':'');
+    return { label:lbl, color:col, vals:day[FREQ_CAT]||day.study||Array(24).fill(0), width:isLast?2.6:1.4, op:isLast?1:0.44, area:isLast, fillOp:0.18 };
+  });
+  if(!series.length) return '<div class="mu sm">暂无足够的历史频率数据</div>';
+  return renderFreqSvg(series);
+}
+
+// ---------- 迷你多色 SVG 环图（工作/学习细分） ----------
+function renderDonutHtml(wb, totalMin){
+  const R=41, C0=2*Math.PI*R;
+  let off=0;
+  const tot=wb.reduce((a,x)=>a+(x.min||0),0)||1;
+  const arcs=wb.map(w=>{
+    const frac=(w.min||0)/tot, len=Math.max(1.5, frac*C0-1.5);
+    const seg=`<circle cx="54" cy="54" r="${R}" fill="none" stroke="${w.color||'#6ee7b7'}" stroke-width="11" stroke-dasharray="${len.toFixed(1)} ${(C0-len).toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 54 54)" stroke-linecap="butt" style="cursor:pointer" data-sub="${esc(w.name)}" onclick="toggleSub(this.dataset.sub)"><title>${esc(w.name)} · ${hm(w.min)} (${w.pct}%)</title></circle>`;
+    off+=frac*C0;
+    return seg;
+  }).join('');
+  return `<div class="donut-box">
+    <svg viewBox="0 0 108 108" width="108" height="108">
+      <circle cx="54" cy="54" r="${R}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="11"/>
+      ${arcs}
+    </svg>
+    <div class="donut-center"><b>${hmShort(totalMin)}</b><span>${wb.length} 细分</span></div>
+  </div>`;
+}
+
+// ---------- 84 天（12 周）GitHub / Wakapi 风格热力图 ----------
+function hmLevel(min){ return min<=0?0:min<30?1:min<90?2:min<180?3:4; }
+function renderHeatmapCard(d){
+  const hmData=d.heatmap;
+  if(!hmData || !hmData.days || !hmData.days.length) return '';
+  const cols=[];
+  for(let c=0;c<hmData.days.length;c+=7) cols.push(hmData.days.slice(c,c+7));
+  let lastM='';
+  const gridHtml=cols.map((wk,ci)=>{
+    const m=wk[0].date.slice(5,7);
+    const mLbl=(m!==lastM)?(Number(m)+'月'):'';
+    lastM=m;
+    const cells=wk.map((x,ri)=>{
+      const idx=ci*7+ri;
+      const lv=x.future?'fut':('lv'+hmLevel(x.study));
+      const cur=x.date===d.date?' cur':'';
+      return `<div class="hm-cell ${lv}${cur}" onmousemove="tipHm(event,${idx})" onmouseleave="hideTip()" ${x.future?'':`onclick="jumpToDay('${x.date}')"`}></div>`;
+    }).join('');
+    return `<div class="hm-col"><span class="hm-m">${mLbl}</span>${cells}</div>`;
+  }).join('');
+  return `<div class="card">
+    <div class="h" style="margin-bottom:${HM_OPEN?'10px':'0'}">
+      <img class="ui-ico" src="/icons/ui/stats.svg" alt="">长期学习热力图（近 ${hmData.weeks} 周）
+      <span class="chip st">连续 ${hmData.streak} 天</span>
+      <span class="chip">累计 ${hm(hmData.totalStudyMin)}</span>
+      <span class="chip">日均 ${hm(hmData.avgDailyMin)}</span>
+      <span class="sp"></span>
+      <span class="hm-leg">少<i style="background:rgba(255,255,255,.06)"></i><i style="background:rgba(110,231,183,.25)"></i><i style="background:rgba(110,231,183,.48)"></i><i style="background:rgba(110,231,183,.75)"></i><i style="background:linear-gradient(135deg,#6ee7b7,#ffd98a)"></i>多</span>
+      <button class="xs" onclick="toggleHm()">${HM_OPEN?'收起':'展开'}</button>
+    </div>
+    ${HM_OPEN?`<div class="hm-wrap"><div class="hm-wd"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span>日</span></div><div class="hm-cols">${gridHtml}</div></div>`:''}
+  </div>`;
+}
+function tipHm(ev, idx){
+  const x=LAST_STATS && LAST_STATS.heatmap && LAST_STATS.heatmap.days && LAST_STATS.heatmap.days[idx]; if(!x||x.future) return;
+  showTip(ev, `<div class="tt-h">${x.date} 周${wd(x.date)}</div>
+    <div class="tt-r"><span class="tt-l"><span class="dot" style="background:#6ee7b7"></span>工作/学习</span><span class="tt-v st">${hm(x.study)}</span></div>
+    <div class="tt-r"><span class="tt-l"><span class="dot" style="background:#fb7185"></span>摸鱼</span><span class="tt-v sl">${hm(x.slack)}</span></div>
+    <div class="tt-s">点击切换到该日看板</div>`);
+}
+function toggleHm(){ HM_OPEN=!HM_OPEN; try{ localStorage.setItem('starry_hm_open', HM_OPEN?'1':'0'); }catch(e){} drawStatsFromCache(); }
+function jumpToDay(ds){ S.range='day'; S.date=ds; SUB_FILTER=''; DEV_FILTER=''; QC_OPEN=-1; go('stats'); window.scrollTo({top:0,behavior:'smooth'}); }
+
+// ---------- 主视图：统计看板 ----------
 async function drawStats(){
-  const d=await act('stats',{date:S.date,range:S.range}); S.date=d.date||S.date; const today=d.today, sub=Object.fromEntries(d.subjects.map(s=>[s.id,s]));
-  const head=`<div class="card"><div class="h"><span class="seg"><button class="${S.range==='day'?'on':''}" onclick="S.range='day';draw()">按天</button><button class="${S.range==='week'?'on':''}" onclick="S.range='week';draw()">按周</button></span>
-    <button onclick="S.date=addD(S.date,${S.range==='week'?-7:-1});draw()">‹</button><b class="dlabel">${S.range==='week'?`${d.from.slice(5)} – ${d.to.slice(5)}`:`${d.date.slice(5)} 周${wd(d.date)}${d.date===today?'（今天）':''}`}</b>
-    <button onclick="S.date=addD(S.date,${S.range==='week'?7:1});draw()" ${(S.range==='week'?d.to>=today:d.date>=today)?'disabled':''}>›</button><button onclick="S.date=null;draw()">今天</button></div></div>`;
-  if(S.range==='week') return drawWeek(d,head,sub);
-  // 离开电脑回来、还没说这段在干啥的
-  const AW=(d.awayAsk||[]).slice().reverse(), sopt=d.subjects.filter(s=>!s.hidden).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
-  const awayCard=AW.length?`<div class="card"><div class="h">离开电脑的时间，在干啥？<span class="sp"></span><span class="mu sm">不选就按「没碰设备不算」</span></div>${AW.map(a=>`<div class="row"><span class="g"><b>${tm(a.f)}–${tm(a.t)}</b> <span class="mu sm">${hm((a.t-a.f)/60000)}</span></span><select id="aw_${a.id}">${sopt}</select><button onclick="awayAns('${a.id}','study')">学习</button><button onclick="awayAns('${a.id}','rest')">休息</button><button onclick="awayAns('${a.id}','skip')">不算</button></div>`).join('')}</div>`:'';
-  const T=d.tot, all=T.study+T.slack+T.neutral, timerSum=Object.values(d.timer).reduce((a,b)=>a+b,0), max=Math.max(30,...d.hours.map(h=>h.study+h.slack+h.neutral));
-  const j=d.journal, jp=j.planAt?`${j.items.filter(x=>x.done).length}/${j.items.length}${j.reviewAt?' · 已复盘':''}`:'没写';
-  let h=head+awayCard+`<div class="card"><div class="tiles"><div class="tile"><span class="mu sm">学习</span><b class="st">${hm(T.study)}</b></div><div class="tile"><span class="mu sm">摸鱼</span><b class="sl">${hm(T.slack)}</b></div><div class="tile"><span class="mu sm">其他</span><b class="ne">${hm(T.neutral)}</b></div><div class="tile"><span class="mu sm">计划</span><b>${jp}</b></div></div>
-   <div class="h" style="margin-top:12px">每小时<span class="sp"></span><span class="mu sm">几台设备合起来：同一时间有设备在摸鱼就算摸鱼</span></div>
-   <div class="chart">${d.hours.map((x,i)=>stack(x,max,`${i}点 · 学 ${hm(x.study)} 鱼 ${hm(x.slack)} 其他 ${hm(x.neutral)}`)).join('')}</div><div class="axis">${d.hours.map((_,i)=>`<span>${i%3?'':i}</span>`).join('')}</div></div>`;
-  const sids=[...new Set([...Object.keys(d.subj),...Object.keys(d.timer)])];
-  h+=`<div class="card"><div class="h">科目<span class="sp"></span><span class="mu sm">计时 = 学习计时记下的；自动 = 按设备活动算的</span></div>${sids.length?sids.map(id=>{const s=sub[id]||{name:'?',color:'#888'};return `<div class="row"><span class="dot" style="background:${s.color}"></span><span class="g">${esc(s.name)}</span><span class="mu sm">计时 ${hm(d.timer[id]||0)}　自动 ${hm(d.subj[id]||0)}</span></div>`}).join(''):'<div class="mu">这天还没有学习记录</div>'}${timerSum?`<div class="mu sm" style="margin-top:4px">计时合计 ${hm(timerSum)}</div>`:''}</div>`;
-  if(!d.devs.length) h+=`<div class="card mu">这天还没有设备活动记录（从这一版开始记）。</div>`;
-  for(const v of d.devs){ const tot=v.study+v.slack+v.neutral, mx=Math.max(1,...v.hours.map(x=>x.study+x.slack+x.neutral));
-    h+=`<div class="card"><div class="h">${esc(v.name)}<span class="sp"></span><span class="sm"><span class="st">学 ${hm(v.study)}</span>　<span class="sl">鱼 ${hm(v.slack)}</span>　<span class="ne">其他 ${hm(v.neutral)}</span></span></div>${bar3(v,tot)}
-    <div class="mini">${v.hours.map(x=>`<i title="">${['study','slack','neutral'].map(k=>`<b style="height:${x[k]/mx*100}%;background:${C[k]}"></b>`).join('')}</i>`).join('')}</div>
-    ${v.top.map(t=>`<div class="row"><span class="dot" style="background:${C[t.cat]}"></span><span class="g">${esc(t.label)} <span class="mu sm">${esc(t.cls||'')}</span>${t.titles.length?`<div class="ttl">${t.titles.map(esc).join(' · ')}</div>`:''}</span><span class="sm">${hm(t.min)}</span></div>`).join('')}
-    <details><summary>时间线（${v.segs.length} 段）</summary><div class="tl">${v.segs.slice().reverse().map(s=>`<div class="row"><span class="mu sm" style="width:92px;flex:none">${tm(s.f)}–${tm(s.t)}</span><span class="dot" style="background:${C[s.cat]}"></span><span class="g">${esc(s.label)}${s.ti?`<div class="ttl" title="${esc(s.ti)}">${esc(s.ti)}</div>`:''}${s.why?`<div class="mu sm">${esc(s.why)}</div>`:''}</span>${s.plat?`<button class="sm" onclick='judge(${JSON.stringify({plat:s.plat,creator:s.cr||'',title:s.ti||''})},"study")'>算学习</button><button class="sm" onclick='judge(${JSON.stringify({plat:s.plat,creator:s.cr||'',title:s.ti||''})},"slack")'>算摸鱼</button>`:''}</div>`).join('')}</div></details></div>`; }
+  const d=LAST_STATS=await act('stats',{date:S.date,range:S.range});
+  S.date=d.date||S.date;
+  QC_OPEN=-1;
+  drawStatsFromCache();
+}
+function toggleSub(name){ SUB_FILTER=(SUB_FILTER===name?'':name); if(SUB_FILTER) APP_FILTER='study'; drawStatsFromCache(); }
+function toggleDev(id){ DEV_FILTER=(DEV_FILTER===id?'':id); drawStatsFromCache(); }
+function clearFilters(){ APP_FILTER='all'; SUB_FILTER=''; DEV_FILTER=''; drawStatsFromCache(); }
+
+function drawStatsFromCache(){
+  const d=LAST_STATS; if(!d) return;
+  hideTip();
+  const today=d.today, isWeek=S.range==='week';
+  const T=isWeek
+    ? { study:d.days.reduce((a,x)=>a+(x.tot.study||0),0), slack:d.days.reduce((a,x)=>a+(x.tot.slack||0),0), neutral:d.days.reduce((a,x)=>a+(x.tot.neutral||0),0) }
+    : d.tot;
+  const all=(T.study||0)+(T.slack||0)+(T.neutral||0);
+  const focusRate=(T.study+T.slack)>0?Math.round(T.study/(T.study+T.slack)*100):0;
+
+  // 隐身底座同步状态胶囊（全绿低调，缺设备/未同步亮星金提醒）
+  const syncInfo=d.syncInfo||{devices:[]};
+  const devsMeta=syncInfo.devices||[];
+  const okDevs=devsMeta.filter(x=>x.ok).length, totDevs=devsMeta.length||1;
+  const syncAllOk=okDevs===totDevs && (!syncInfo.koofr || syncInfo.koofr.ok!==false);
+  const syncTitle=devsMeta.map(x=>`${x.name}: ${x.via} (${x.msg})`).join('\n')+(syncInfo.koofr?'\n云同步: '+(syncInfo.koofr.msg||''):'');
+  const syncPill=`<button class="sync-pill ${syncAllOk?'ok':'warn'}" title="${esc(syncTitle)}\n点击立即同步" onclick="syncNow()"><i></i>${syncAllOk?`${okDevs}/${totDevs} 设备正常`:`待同步 ${okDevs}/${totDevs}`}</button>`;
+
+  const head=embedNavHtml(syncPill)+`<div class="card" style="padding:10px 14px"><div class="h" style="margin:0">
+    <span class="seg"><button class="${!isWeek?'on':''}" onclick="S.range='day';SUB_FILTER='';DEV_FILTER='';draw()">按天</button><button class="${isWeek?'on':''}" onclick="S.range='week';SUB_FILTER='';DEV_FILTER='';draw()">按周</button></span>
+    <span class="date-nav">
+      <button class="sm" onclick="S.date=addD(S.date,${isWeek?-7:-1});draw()" title="${isWeek?'上一周':'前一天'}">‹</button>
+      <b class="dlabel">${isWeek?`${d.from.slice(5)} – ${d.to.slice(5)}`:`${d.date.slice(5)} 周${wd(d.date)}${d.date===today?'（今天）':''}`}</b>
+      <button class="sm" onclick="S.date=addD(S.date,${isWeek?7:1});draw()" ${(isWeek?d.to>=today:d.date>=today)?'disabled':''} title="${isWeek?'下一周':'后一天'}">›</button>
+      <button class="sm" onclick="S.date=null;draw()">今天</button>
+    </span>
+    <span class="sp"></span>
+    ${!EMBED?syncPill:''}
+    <button class="sm on" onclick="go('detail','timeline')"><img class="ui-ico" src="/icons/ui/ai.svg" alt="">后台分析 →</button>
+  </div></div>`;
+
+  // 离开电脑回来待选段（仅按天）
+  let awayCard='';
+  if(!isWeek){
+    const AW=(d.awayAsk||[]).slice().reverse(), sopt=(d.subjects||[]).filter(s=>!s.hidden).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');
+    if(AW.length) awayCard=`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/plan.svg" alt="">离开电脑的时间，在干啥？<span class="sp"></span><span class="mu sm">不选则按空闲忽略</span></div>${AW.map(a=>`<div class="row"><span class="g"><b>${tm(a.f)}–${tm(a.t)}</b> <span class="mu sm">${hm((a.t-a.f)/60000)}</span></span><select id="aw_${a.id}">${sopt}</select><button class="sm" onclick="awayAns('${a.id}','study')">工作/学习</button><button class="sm" onclick="awayAns('${a.id}','rest')">其他</button><button class="sm" onclick="awayAns('${a.id}','skip')">不算</button></div>`).join('')}</div>`;
+  }
+
+  // 一句话本地实时洞察条
+  const insList=d.insights||[];
+  const insightBar=insList.length?`<div class="insight-bar"><span class="insight-dot"></span>${insList.map(esc).join('<span class="insight-sep">·</span>')}</div>`:'';
+
+  // 1. 顶部 4 格 KPI（环比 + 深度心流 + 坚持与计划）
+  const cmp=d.compare||{}, baseStudy=isWeek?(cmp.prevTot&&cmp.prevTot.study):((cmp.avg7&&cmp.avg7.days>0)?cmp.avg7.study:(cmp.prevTot&&cmp.prevTot.study));
+  const baseSlack=isWeek?(cmp.prevTot&&cmp.prevTot.slack):((cmp.avg7&&cmp.avg7.days>0)?cmp.avg7.slack:(cmp.prevTot&&cmp.prevTot.slack));
+  const baseLbl=isWeek?'较上周':((cmp.avg7&&cmp.avg7.days>0)?`较近 ${cmp.avg7.days} 日均值`:'较昨日');
+  const foc=d.focus||{};
+  const focSub=isWeek
+    ? `日均 ${hm(foc.avgStudyMin||0)} · 打断 ${foc.interrupts||0} 次${foc.peakHour!=null?` · 峰 ${foc.peakHour}点`:''}`
+    : `${foc.longestSpan?`${tm(foc.longestSpan.f)}–${tm(foc.longestSpan.t)} · `:''}打断 ${foc.interrupts||0} 次${foc.peakHour!=null?` · 峰 ${foc.peakHour}点`:''}`;
+  const hmInfo=d.heatmap||{streak:0,bestStreak:0,activeDays:0,avgDailyMin:0};
+  const pp=d.planProgress, wg=d.weekGoals;
+  const kpi4SubParts=[];
+  if(pp&&pp.total) kpi4SubParts.push((isWeek?'周计划 ':'今日计划 ')+`${pp.done}/${pp.total}`);
+  if(wg&&wg.totalPct!=null) kpi4SubParts.push(`周目标 ${wg.totalPct}%`);
+  if(!kpi4SubParts.length) kpi4SubParts.push(`近12周日均 ${hm(hmInfo.avgDailyMin)}`);
+
+  let h=head+awayCard+insightBar+`<div class="card"><div class="tiles">
+    <div class="tile" style="--tc:var(--st)">
+      <span class="tk"><img class="ui-ico" src="/icons/ui/study.svg" alt="">工作 / 学习</span>
+      <div class="tv"><b class="st">${hm(T.study)}</b>${deltaBadge(T.study,baseStudy,false,baseLbl)}</div>
+      <span class="ts">专注率 ${focusRate}% · ${(d.workBreakdown||[]).length} 个细分</span>
+    </div>
+    <div class="tile" style="--tc:var(--sl)">
+      <span class="tk"><img class="ui-ico" src="/icons/ui/island.svg" alt="">摸鱼</span>
+      <div class="tv"><b class="sl">${hm(T.slack)}</b>${deltaBadge(T.slack,baseSlack,true,baseLbl)}</div>
+      <span class="ts">占比 ${all?Math.round(T.slack/all*100):0}% · 其他 ${hm(T.neutral)}</span>
+    </div>
+    <div class="tile" style="--tc:var(--cy)">
+      <span class="tk"><img class="ui-ico" src="/icons/ui/core.svg" alt="">深度心流</span>
+      <div class="tv"><b class="cy">${foc.longestMin?hm(foc.longestMin):'—'}</b>${foc.deepBlocks?`<span class="delta good" title="单段连续学习 ≥25 分钟的深度专注块，占总学习 ${foc.deepPct||0}%">${foc.deepBlocks} 段深度</span>`:''}</div>
+      <span class="ts">${esc(focSub)}</span>
+    </div>
+    <div class="tile click" style="--tc:var(--acc)" onclick="go('plan')" title="点击进入计划与复盘">
+      <span class="tk"><img class="ui-ico" src="/icons/ui/plan.svg" alt="">坚持与目标</span>
+      <div class="tv"><b class="acc">${hmInfo.streak?`连续 ${hmInfo.streak} 天`:`活跃 ${hmInfo.activeDays} 天`}</b>${hmInfo.bestStreak?`<span class="delta flat">最长 ${hmInfo.bestStreak}天</span>`:''}</div>
+      <span class="ts">${esc(kpi4SubParts.join(' · '))}</span>
+    </div>
+  </div></div>`;
+
+  // 2. 主图表卡片（按天：24h 色带 + 分时柱/7日均线 + 可切 7天重叠/三类曲线；按周：每日堆叠柱 + 可切 7天对比曲线）
+  let mainChartBody='', mainChartTitle='', mainChartCtrl='';
+  if(!isWeek){
+    mainChartTitle=DAY_CHART==='bars'?'今日节奏与分时分布（0–24 点）':(DAY_CHART==='days'?'近 7 天分时重叠对比（0–24 点）':'今日三类趋势曲线（0–24 点）');
+    mainChartCtrl=`<span class="seg">
+      <button class="${DAY_CHART==='bars'?'on':''}" onclick="DAY_CHART='bars';drawStatsFromCache()">柱图 + 均线</button>
+      <button class="${DAY_CHART==='days'?'on':''}" onclick="DAY_CHART='days';drawStatsFromCache()">7天对比</button>
+      <button class="${DAY_CHART==='cats'?'on':''}" onclick="DAY_CHART='cats';drawStatsFromCache()">三类曲线</button>
+    </span>`+(DAY_CHART==='days'?`<span class="seg">
+      <button class="${FREQ_CAT==='study'?'on':''}" onclick="FREQ_CAT='study';drawStatsFromCache()">工作/学习</button>
+      <button class="${FREQ_CAT==='slack'?'on':''}" onclick="FREQ_CAT='slack';drawStatsFromCache()">摸鱼</button>
+      <button class="${FREQ_CAT==='total'?'on':''}" onclick="FREQ_CAT='total';drawStatsFromCache()">总活跃</button>
+    </span>`:'');
+    mainChartBody=renderRibbonHtml(d)+(DAY_CHART==='bars'?renderDayBarsSvg(d):buildCompareCurveHtml(d,DAY_CHART));
+  } else {
+    mainChartTitle=WEEK_CHART==='bars'?'本周每日时间分布（周一 – 周日）':'本周 7 天分时对比曲线（0–24 点）';
+    mainChartCtrl=`<span class="seg">
+      <button class="${WEEK_CHART==='bars'?'on':''}" onclick="WEEK_CHART='bars';drawStatsFromCache()">每日对比</button>
+      <button class="${WEEK_CHART==='days'?'on':''}" onclick="WEEK_CHART='days';drawStatsFromCache()">7天分时对比</button>
+    </span>`+(WEEK_CHART==='days'?`<span class="seg">
+      <button class="${FREQ_CAT==='study'?'on':''}" onclick="FREQ_CAT='study';drawStatsFromCache()">工作/学习</button>
+      <button class="${FREQ_CAT==='slack'?'on':''}" onclick="FREQ_CAT='slack';drawStatsFromCache()">摸鱼</button>
+      <button class="${FREQ_CAT==='total'?'on':''}" onclick="FREQ_CAT='total';drawStatsFromCache()">总活跃</button>
+    </span>`:'');
+    mainChartBody=WEEK_CHART==='bars'?renderWeekBarsSvg(d):buildCompareCurveHtml(d,'days');
+  }
+  h+=`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/stats.svg" alt="">${mainChartTitle}<span class="sp"></span>${mainChartCtrl}</div>${mainChartBody}</div>`;
+
+  // 3. 中部双栏 Bento：左「工作/学习细分（多色环图 + 目标 + 点击筛选）」，右「三大类占比 + 多端设备对比（点击筛选）」
+  const wb=d.workBreakdown||[];
+  const bigRows=[
+    { name:'工作 / 学习', cat:'study', min:T.study, pct:all?Math.round(T.study/all*100):0, desc:wb.length?wb.slice(0,4).map(x=>x.name).join(' · '):'开发 · 英语 · 课程' },
+    { name:'摸鱼', cat:'slack', min:T.slack, pct:all?Math.round(T.slack/all*100):0, desc:'视频 · 社媒 · 小说 · 游戏 · 购物（不细分）' },
+    { name:'其他', cat:'neutral', min:T.neutral, pct:all?Math.round(T.neutral/all*100):0, desc:'沟通 · 浏览器 · 工具 · 系统' },
+  ];
+  const devsList=d.devs||[];
+  h+=`<div class="split2" style="margin-bottom:12px">
+    <div class="card">
+      <div class="h"><img class="ui-ico" src="/icons/ui/study.svg" alt="">工作 / 学习细分<span class="sp"></span>${SUB_FILTER?`<button class="xs on" onclick="toggleSub('')">${esc(SUB_FILTER)} ×</button>`:`<span class="chip st">${hm(T.study)}</span>`}</div>
+      ${wb.length?`<div class="work-flex">${renderDonutHtml(wb,T.study)}<div class="work-list">${wb.map(w=>{
+        const sel=SUB_FILTER===w.name?' sel':'';
+        const goalTxt=isWeek&&w.goalMin?` <span class="mu">/ ${hmShort(w.goalMin)}</span>`:'';
+        return `<div class="cat-row${sel}" data-sub="${esc(w.name)}" onclick="toggleSub(this.dataset.sub)" title="点击筛选「${esc(w.name)}」相关应用">
+          <span class="dot" style="background:${w.color||'#6ee7b7'}"></span>
+          <span style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.name)}</span>
+          <div class="cat-track"><div class="cat-fill" style="width:${w.pct}%;background:${w.color||'#6ee7b7'}"></div></div>
+          <span class="sm num" style="white-space:nowrap">${hm(w.min)}${goalTxt} <span class="mu">${w.pct}%</span></span>
+        </div>`;
+      }).join('')}</div></div>`:'<div class="mu sm">暂无工作/学习记录，开始编程、背词或上课时会自动归类到这里。</div>'}
+    </div>
+    <div class="card">
+      <div class="h"><img class="ui-ico" src="/icons/ui/mesh.svg" alt="">结构与多端对比<span class="sp"></span><span class="mu sm">合计 ${hm(all)}</span></div>
+      ${bar3(T, all)}
+      ${bigRows.map(r=>`<div class="cat-row${APP_FILTER===r.cat&&!SUB_FILTER?' sel':''}" onclick="APP_FILTER=(APP_FILTER==='${r.cat}'?'all':'${r.cat}');SUB_FILTER='';drawStatsFromCache()">
+        <span class="dot" style="background:${C[r.cat]}"></span>
+        <div style="min-width:0"><div style="font-weight:600">${r.name}</div><div class="mu" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${r.desc}</div></div>
+        <div class="cat-track"><div class="cat-fill" style="width:${r.pct}%;background:${C[r.cat]}"></div></div>
+        <span class="sm num" style="white-space:nowrap">${hm(r.min)} <span class="mu">${r.pct}%</span></span>
+      </div>`).join('')}
+      ${devsList.length?`<div class="dev-split">
+        <div class="mu" style="font-size:11px;margin-bottom:4px;display:flex;justify-content:space-between"><span>按设备分布（点击筛选应用）</span>${DEV_FILTER?`<a href="#" style="color:var(--acc);text-decoration:none" onclick="toggleDev('');return false">显示全部设备</a>`:''}</div>
+        ${devsList.map(dv=>{
+          const dt=(dv.study||0)+(dv.slack||0)+(dv.neutral||0)||1;
+          const sel=DEV_FILTER===dv.id?' sel':'';
+          return `<div class="dev-row${sel}" data-dev="${esc(dv.id)}" onclick="toggleDev(this.dataset.dev)" title="点击仅看 ${esc(dv.name)} 的应用记录">
+            <b style="font-size:12.5px;white-space:nowrap">${esc(dv.name)}</b>
+            <div class="dev-bar"><i style="width:${(dv.study||0)/dt*100}%;background:var(--st)"></i><i style="width:${(dv.slack||0)/dt*100}%;background:var(--sl)"></i><i style="width:${(dv.neutral||0)/dt*100}%;background:var(--ne)"></i></div>
+            <span class="sm num" style="white-space:nowrap"><span class="st">${hmShort(dv.study)}</span> · <span class="sl">${hmShort(dv.slack)}</span></span>
+          </div>`;
+        }).join('')}
+      </div>`:''}
+    </div>
+  </div>`;
+
+  // 4. 应用与网页记录（行内比例底条 + 多条件联动筛选 + 一键就地改判）
+  const rawApps=isWeek?(d.top||[]):(d.apps||[]);
+  const apps=rawApps.filter(a=>{
+    if(APP_FILTER!=='all' && a.cat!==APP_FILTER) return false;
+    if(SUB_FILTER && a.sub!==SUB_FILTER) return false;
+    if(DEV_FILTER && a.devId!==DEV_FILTER) return false;
+    return true;
+  });
+  LAST_APPS=apps.slice(0,24);
+  const maxAppMin=Math.max(1, ...LAST_APPS.map(a=>a.min||0));
+  const activeDevName=DEV_FILTER?((devsList.find(x=>x.id===DEV_FILTER)||{}).name||DEV_FILTER):'';
+  const hasFilter=APP_FILTER!=='all'||!!SUB_FILTER||!!DEV_FILTER;
+
+  h+=`<div class="card">
+    <div class="h">
+      <img class="ui-ico" src="/icons/ui/tablet.svg" alt="">应用与网页记录（${apps.length}）
+      ${SUB_FILTER?`<span class="chip acc click" onclick="toggleSub('')">细分：${esc(SUB_FILTER)} ×</span>`:''}
+      ${DEV_FILTER?`<span class="chip acc click" onclick="toggleDev('')">设备：${esc(activeDevName)} ×</span>`:''}
+      ${hasFilter?`<button class="xs" onclick="clearFilters()">清除筛选</button>`:''}
+      <span class="sp"></span>
+      <span class="seg">
+        <button class="${APP_FILTER==='all'?'on':''}" onclick="APP_FILTER='all';SUB_FILTER='';drawStatsFromCache()">全部</button>
+        <button class="${APP_FILTER==='study'?'on':''}" onclick="APP_FILTER='study';drawStatsFromCache()">工作/学习</button>
+        <button class="${APP_FILTER==='slack'?'on':''}" onclick="APP_FILTER='slack';SUB_FILTER='';drawStatsFromCache()">摸鱼</button>
+        <button class="${APP_FILTER==='neutral'?'on':''}" onclick="APP_FILTER='neutral';SUB_FILTER='';drawStatsFromCache()">其他</button>
+      </span>
+    </div>
+    ${LAST_APPS.length?LAST_APPS.map((a,i)=>{
+      const tagCls=a.cat==='study'?'st':a.cat==='slack'?'sl':'ne';
+      const bgCol=a.cat==='study'?'rgba(110,231,183,.09)':a.cat==='slack'?'rgba(251,113,133,.09)':'rgba(129,140,248,.09)';
+      const subLabel=a.cat==='slack'?'摸鱼':(a.cls||CN[a.cat]||'其他');
+      const barPct=Math.max(3, Math.round((a.min||0)/maxAppMin*100));
+      const isVid=!!a.plat;
+      const qcHtml=QC_OPEN===i?`<div class="qc-bar">
+        <span class="mu sm">就地改判：</span>
+        ${!isVid?`<input type="text" id="qc_sub_${i}" value="${esc(a.sub||'开发')}" placeholder="学习细分（如 开发/英语）">`:''}
+        <button class="xs ${a.cat==='study'?'on':''}" onclick="doQuickCls(${i},'study')">工作/学习</button>
+        <button class="xs ${a.cat==='slack'?'on':''}" onclick="doQuickCls(${i},'slack')">摸鱼</button>
+        ${!isVid?`<button class="xs ${a.cat==='neutral'?'on':''}" onclick="doQuickCls(${i},'neutral')">其他</button>`:''}
+        <span class="sp"></span>
+        <button class="xs" onclick="QC_OPEN=-1;drawStatsFromCache()">取消</button>
+      </div>`:'';
+      return `<div class="app-row">
+        <div class="app-bg" style="width:${barPct}%;background:${bgCol}"></div>
+        <div class="app-in">
+          <span class="dot" style="background:${C[a.cat]||C.neutral}"></span>
+          <div class="g">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <b style="font-size:13px">${esc(a.label)}</b>
+              <span class="chip ${tagCls}">${esc(subLabel)}</span>
+              <span class="chip">${esc(a.dev||'')}</span>
+            </div>
+            ${(a.titles&&a.titles.length)?`<div class="ttl">${a.titles.slice(0,2).map(esc).join(' · ')}</div>`:''}
+          </div>
+          <span class="sm num" style="white-space:nowrap;font-weight:600">${hm(a.min)}</span>
+          <button class="xs" onclick="QC_OPEN=(QC_OPEN===${i}?-1:${i});drawStatsFromCache()">改判</button>
+        </div>
+        ${qcHtml}
+      </div>`;
+    }).join(''):'<div class="mu sm">该筛选下暂无应用或网页记录。</div>'}
+    <div style="margin-top:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span class="mu sm">完整逐段流水、DeepSeek 规则调优、UP 主名单与周度 AI 复盘在后台分析中管理</span>
+      <button class="sm" onclick="go('detail','timeline')">打开后台分析 →</button>
+    </div>
+  </div>`;
+
+  // 5. 长期坚持热力图（近 12 周，点任意一天跳转）
+  h+=renderHeatmapCard(d);
+
   $('#main').innerHTML=h;
+}
+
+async function doQuickCls(idx, catVal){
+  const a=LAST_APPS[idx]; if(!a) return;
+  const subEl=$('#qc_sub_'+idx);
+  const payload={
+    cat: catVal,
+    subcat: subEl ? subEl.value.trim() : '',
+    label: a.label,
+    pkg: a.pkg || '',
+    url: a.url || '',
+    plat: a.plat || '',
+    creator: a.cr || '',
+    title: (a.titles && a.titles[0]) || ''
+  };
+  try{
+    const r=await act('quickClassify', payload);
+    toast((r&&r.msg)||'已改判并同步');
+    QC_OPEN=-1;
+    await drawStats();
+  }catch(e){ toast(e.message); }
+}
+
+async function syncNow(){
+  toast('正在拉取并同步全部设备与规则…');
+  try{
+    await act('usageRefresh').catch(()=>{});
+    const m=await act('koofrSync').catch(e=>e.message);
+    toast(typeof m==='string'?m:'同步完成');
+    draw();
+  }catch(e){ toast(e.message); }
 }
 async function awayAns(id,kind){ try{ toast(await act('awayAnswer',{id,kind,sid:kind==='study'?$('#aw_'+id).value:undefined})); draw() }catch(e){ toast(e.message) } }
 async function judge(o,verdict){ try{ toast(await act('judgeSeg',Object.assign(o,{verdict}))+(o.creator?'（这个 UP 主以后都这样算）':'')); draw() }catch(e){ toast(e.message) } }
-function drawWeek(d,head,sub){
-  const max=Math.max(30,...d.days.map(x=>x.tot.study+x.tot.slack+x.tot.neutral)), sum=k=>d.days.reduce((a,x)=>a+x.tot[k],0);
-  let h=head+`<div class="card" id="wkrep"><div class="h">本周复盘<span class="sp"></span><span class="mu sm" id="wkat"></span><button onclick="wkMake('${d.from}')">重新生成</button></div><div id="wkbody" class="mu sm">读取中…</div></div><div class="card"><div class="tiles"><div class="tile"><span class="mu sm">学习</span><b class="st">${hm(sum('study'))}</b></div><div class="tile"><span class="mu sm">摸鱼</span><b class="sl">${hm(sum('slack'))}</b></div><div class="tile"><span class="mu sm">其他</span><b class="ne">${hm(sum('neutral'))}</b></div><div class="tile"><span class="mu sm">计划完成</span><b>${d.days.filter(x=>x.plan).map(x=>x.plan.done+'/'+x.plan.total).join(' ')||'—'}</b></div></div>
-   <div class="chart wk" style="margin-top:12px">${d.days.map(x=>`<div class="col" data-t="${x.date.slice(5)} · 学 ${hm(x.tot.study)} 鱼 ${hm(x.tot.slack)}" onclick="S.range='day';S.date='${x.date}';draw()">${['study','slack','neutral'].map(k=>`<i style="height:${x.tot[k]/max*100}%;background:${C[k]}"></i>`).join('')}</div>`).join('')}</div>
-   <div class="axis">${d.days.map(x=>`<span>周${wd(x.date)}<br>${x.date.slice(5)}</span>`).join('')}</div><div class="mu sm">点柱子看那一天</div></div>`;
-  const sids=[...new Set([...Object.keys(d.subj),...Object.keys(d.timer)])];
-  h+=`<div class="card"><div class="h">科目</div>${sids.map(id=>{const s=sub[id]||{name:'?',color:'#888'};return `<div class="row"><span class="dot" style="background:${s.color}"></span><span class="g">${esc(s.name)}</span><span class="mu sm">计时 ${hm(d.timer[id]||0)}　自动 ${hm(d.subj[id]||0)}</span></div>`}).join('')||'<div class="mu">没有</div>'}</div>`;
-  h+=`<div class="card"><div class="h">每台设备</div>${d.devs.map(v=>{const T=v.study+v.slack+v.neutral;return `<div class="row"><span style="width:130px">${esc(v.name)}</span><span class="g">${bar3(v,T)}</span><span class="sm"><span class="st">${hm(v.study)}</span> / <span class="sl">${hm(v.slack)}</span></span></div>`}).join('')||'<div class="mu">没有</div>'}</div>`;
-  h+=`<div class="card"><div class="h">这一周最常用</div>${d.top.map(t=>`<div class="row"><span class="dot" style="background:${C[t.cat]}"></span><span class="g">${esc(t.label)} <span class="mu sm">${esc(t.dev)}</span></span><span class="sm">${hm(t.min)}</span></div>`).join('')}</div>`;
+
+// ---------- 后台详细分析（设备完整时间线 / AI 自动分类 / UP 主名单 / 周度深度复盘） ----------
+async function drawDetail(){
+  const subBar=embedNavHtml()+`<div class="card" style="padding:10px 14px"><div class="h" style="margin:0">
+    <button class="sm" onclick="go('stats')">← 统计看板</button>
+    <img class="ui-ico" src="/icons/ui/ai.svg" alt="">后台详细分析
+    <span class="sp"></span>
+    <span class="seg">
+      <button class="${DETAIL_SUB==='timeline'?'on':''}" onclick="go('detail','timeline')">设备与时间线</button>
+      <button class="${DETAIL_SUB==='ai'?'on':''}" onclick="go('detail','ai')">AI 分类与规则</button>
+      <button class="${DETAIL_SUB==='list'?'on':''}" onclick="go('detail','list')">UP 主名单</button>
+      <button class="${DETAIL_SUB==='weekly'?'on':''}" onclick="go('detail','weekly')">周度复盘</button>
+    </span>
+  </div></div>`;
+  if(DETAIL_SUB==='ai') return drawAi(subBar);
+  if(DETAIL_SUB==='list') return drawList(subBar);
+  if(DETAIL_SUB==='weekly') return drawWeeklyDetail(subBar);
+
+  const d=await act('stats',{date:S.date,range:'day'}); S.date=d.date||S.date;
+  let h=subBar+`<div class="card" style="padding:10px 14px"><div class="h" style="margin:0">
+    <button class="sm" onclick="S.date=addD(S.date,-1);draw()">‹ 前一天</button>
+    <b class="dlabel grow">${d.date.slice(5)} 周${wd(d.date)} · 全设备逐段流水</b>
+    <button class="sm" onclick="S.date=addD(S.date,1);draw()" ${d.date>=d.today?'disabled':''}>后一天 ›</button>
+  </div></div>`;
+  if(!d.devs.length) h+=`<div class="card mu sm">这天还没有设备活动记录。</div>`;
+  for(const v of d.devs){
+    const tot=v.study+v.slack+v.neutral, mx=Math.max(1,...v.hours.map(x=>x.study+x.slack+x.neutral));
+    h+=`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/tablet.svg" alt="">${esc(v.name)}<span class="sp"></span><span class="sm"><span class="st">工/学 ${hm(v.study)}</span>　<span class="sl">摸鱼 ${hm(v.slack)}</span>　<span class="ne">其他 ${hm(v.neutral)}</span></span></div>${bar3(v,tot)}
+    <div class="mini">${v.hours.map(x=>`<i>${['study','slack','neutral'].map(k=>`<b style="height:${x[k]/mx*100}%;background:${C[k]}"></b>`).join('')}</i>`).join('')}</div>
+    ${v.top.map(t=>`<div class="row"><span class="dot" style="background:${C[t.cat]}"></span><span class="g">${esc(t.label)} <span class="chip">${esc(t.cat==='slack'?'摸鱼':(t.cls||'其他'))}</span>${t.titles.length?`<div class="ttl">${t.titles.map(esc).join(' · ')}</div>`:''}</span><span class="sm num">${hm(t.min)}</span></div>`).join('')}
+    <details><summary>完整时间线（${v.segs.length} 段）</summary><div class="tl">${v.segs.slice().reverse().map(s=>`<div class="row"><span class="mu sm num" style="width:92px;flex:none">${tm(s.f)}–${tm(s.t)}</span><span class="dot" style="background:${C[s.cat]}"></span><span class="g">${esc(s.label)}${s.ti?`<div class="ttl" title="${esc(s.ti)}">${esc(s.ti)}</div>`:''}${s.why?`<div class="mu sm">${esc(s.why)}</div>`:''}</span>${s.plat?`<button class="sm" onclick='judge(${JSON.stringify({plat:s.plat,creator:s.cr||'',title:s.ti||''})},"study")'>算学习</button><button class="sm" onclick='judge(${JSON.stringify({plat:s.plat,creator:s.cr||'',title:s.ti||''})},"slack")'>算摸鱼</button>`:''}</div>`).join('')}</div></details></div>`;
+  }
+  $('#main').innerHTML=h;
+}
+
+const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.*)$/gm,'<b>$1</b>').replace(/\n/g,'<br>');
+async function drawWeeklyDetail(subBar){
+  const d=await act('stats',{date:S.date,range:'week'});
+  const max=Math.max(30,...d.days.map(x=>x.tot.study+x.tot.slack+x.tot.neutral));
+  let h=subBar+`<div class="card" id="wkrep"><div class="h"><img class="ui-ico" src="/icons/ui/stats.svg" alt="">本周深度复盘（${d.from.slice(5)} – ${d.to.slice(5)}）<span class="sp"></span><span class="mu sm" id="wkat"></span><button class="sm" onclick="wkMake('${d.from}')">重新生成</button></div><div id="wkbody" class="mu sm">读取中…</div></div>
+    <div class="card"><div class="h">每日对比</div><div class="chart wk">${d.days.map(x=>`<div class="col" title="${x.date.slice(5)} · 工/学 ${hm(x.tot.study)} 鱼 ${hm(x.tot.slack)}" onclick="jumpToDay('${x.date}')">${['study','slack','neutral'].map(k=>`<i style="height:${x.tot[k]/max*100}%;background:${C[k]}"></i>`).join('')}</div>`).join('')}</div><div class="axis">${d.days.map(x=>`<span>周${wd(x.date)}<br>${x.date.slice(5)}</span>`).join('')}</div></div>`;
   $('#main').innerHTML=h;
   wkLoad(d.from);
 }
-// 每周复盘：周日 21 点自动生成（电脑没开就下次开机补），这里也能手动生成
-const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.*)$/gm,'<b>$1</b>').replace(/\n/g,'<br>');
 async function wkLoad(mon){ try{ const r=await act('weekly',{date:mon}), b=$('#wkbody'); if(!b) return;
-  if(!r.rep){ b.innerHTML='这周的复盘还没生成（每周日 21 点自动生成）。<button onclick="wkMake(\''+mon+'\')">现在生成</button>'; return; }
+  if(!r.rep){ b.innerHTML='这周的复盘还没生成（每周日 21 点自动生成）。<button class="sm" onclick="wkMake(\''+mon+'\')">现在生成</button>'; return; }
   const n=r.rep.n; $('#wkat').textContent=new Date(r.rep.at).toLocaleString().slice(0,16)+' 生成';
-  b.className=''; b.innerHTML=`<div class="tiles" style="margin-bottom:10px"><div class="tile"><span class="mu sm">从 ${n.all.from.slice(5)} 起累计学习</span><b class="st">${hm(n.all.tot.study)}</b></div><div class="tile"><span class="mu sm">累计摸鱼</span><b class="sl">${hm(n.all.tot.slack)}</b></div><div class="tile"><span class="mu sm">本周比上周学习</span><b>${n.tot.study>=n.prev.study?'+':'−'}${hm(Math.abs(n.tot.study-n.prev.study))}</b></div><div class="tile"><span class="mu sm">本周比上周摸鱼</span><b>${n.tot.slack>=n.prev.slack?'+':'−'}${hm(Math.abs(n.tot.slack-n.prev.slack))}</b></div></div>
-    <div style="line-height:1.7">${md(r.rep.ai||r.rep.plain)}</div>${r.rep.ai?`<details><summary>数字版</summary><div class="sm" style="line-height:1.7">${md(r.rep.plain)}</div></details>`:'<div class="mu sm" style="margin-top:6px">（填了 DeepSeek key 会多一段 AI 点评和下周建议）</div>'}
-    ${r.list.length>1?`<details><summary>以前的周复盘（${r.list.length}）</summary>${r.list.map(m=>`<div class="row"><a href="#" onclick="S.date='${m}';draw();return false">${m.slice(5)} 那一周</a></div>`).join('')}</details>`:''}`;
+  b.className=''; b.innerHTML=`<div class="tiles" style="margin-bottom:10px"><div class="tile" style="--tc:var(--st)"><span class="tk">累计工作/学习</span><b class="st">${hm(n.all.tot.study)}</b></div><div class="tile" style="--tc:var(--sl)"><span class="tk">累计摸鱼</span><b class="sl">${hm(n.all.tot.slack)}</b></div><div class="tile" style="--tc:var(--acc)"><span class="tk">较上周学习</span><b>${n.tot.study>=n.prev.study?'+':'−'}${hm(Math.abs(n.tot.study-n.prev.study))}</b></div><div class="tile" style="--tc:var(--ne)"><span class="tk">较上周摸鱼</span><b>${n.tot.slack>=n.prev.slack?'+':'−'}${hm(Math.abs(n.tot.slack-n.prev.slack))}</b></div></div>
+    <div style="line-height:1.7">${md(r.rep.ai||r.rep.plain)}</div>${r.rep.ai?`<details><summary>数字版</summary><div class="sm" style="line-height:1.7">${md(r.rep.plain)}</div></details>`:'<div class="mu sm" style="margin-top:6px">（填了 DeepSeek Key 会自动附带 AI 点评与建议）</div>'}
+    ${r.list.length>1?`<details><summary>历史周复盘（${r.list.length}）</summary>${r.list.map(m=>`<div class="row"><a href="#" style="color:var(--acc)" onclick="S.date='${m}';draw();return false">${m.slice(5)} 那一周</a></div>`).join('')}</details>`:''}`;
  }catch(e){ const b=$('#wkbody'); if(b) b.textContent='读不到：'+e.message; } }
-async function wkMake(mon){ const b=$('#wkbody'); if(b) b.textContent='正在整理这一周、让 AI 写点评…（十几秒）'; try{ await act('weeklyMake',{date:mon}); wkLoad(mon); }catch(e){ toast(e.message) } }
+async function wkMake(mon){ const b=$('#wkbody'); if(b) b.textContent='正在整理这一周、生成复盘…'; try{ await act('weeklyMake',{date:mon}); wkLoad(mon); }catch(e){ toast(e.message) } }
 
 // ---------- 计划 / 复盘 ----------
 async function drawPlan(){
   const r=await act('journalGet',{date:P.date}); P.date=r.j.date; const j=r.j, today=r.today, subs=r.subjects;
   const opt=sel=>`<option value="">（不挂科目）</option>`+subs.map(s=>`<option value="${s.id}" ${s.id===sel?'selected':''}>${esc(s.name)}</option>`).join('');
   const label=P.date===today?'今天':P.date===addD(today,1)?'明天':P.date.slice(5)+' 周'+wd(P.date);
-  let h=`<div class="card"><div class="h">${label}的计划<span class="sp"></span><button onclick="P.date=addD(P.date,-1);draw()">‹</button><button onclick="P.date=null;draw()">今天</button><button onclick="P.date=addD(r_today,1);draw()">明天</button><button onclick="P.date=addD(P.date,1);draw()" ${P.date>=addD(today,1)?'disabled':''}>›</button></div>`;
-  window.r_today=today;
-  const editing=!j.planAt||P.edit;
+  let h=embedNavHtml()+`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/plan.svg" alt="">${label}的计划<span class="sp"></span><button class="sm" onclick="P.date=addD(P.date,-1);draw()">‹</button><button class="sm" onclick="P.date=null;draw()">今天</button><button class="sm" onclick="P.date=addD('${today}',1);draw()">明天</button><button class="sm" onclick="P.date=addD(P.date,1);draw()" ${P.date>=addD(today,1)?'disabled':''}>›</button></div>`;
+  const editing=P.edit||!j.planAt;
   if(editing){
-    const its=(j.items.length?j.items:[{text:''},{text:''},{text:''}]);
-    h+=`<div class="mu sm">写 1–8 件要做的事，每件可以挂一个科目（复盘时会显示这个科目当天记了多久）</div><div id="pitems">${its.map(it=>`<div class="it"><input type="text" maxlength="80" value="${esc(it.text)}" placeholder="要做的事"><select>${opt(it.sid)}</select></div>`).join('')}</div>
-     <button onclick="addItem()">＋ 一件</button> <button class="on" onclick="savePlan()">保存计划</button>${j.planAt?` <button onclick="P.edit=false;draw()">取消</button>`:''}`;
+    const list=j.items.length?j.items:[{text:'',sid:null},{text:'',sid:null},{text:'',sid:null}];
+    h+=`<div class="mu sm">写几件具体要完成的事（可以提前一天晚上写明天的）</div><div id="pitems">${list.map((it,i)=>`<div class="it"><input type="text" value="${esc(it.text)}" placeholder="第 ${i+1} 件，比如：刷 3 道算法题 / 背完欧路生词"><select>${opt(it.sid)}</select></div>`).join('')}</div>
+     <div class="it"><button class="sm" onclick="addItem()">+ 加一件</button><span class="sp"></span>${j.planAt?`<button class="sm" onclick="P.edit=false;draw()">取消</button>`:''}<button class="sm on" onclick="savePlan()">保存计划</button></div>`;
   } else {
-    h+=j.items.map((it,i)=>{const s=subs.find(x=>x.id===it.sid);return `<div class="it"><input type="checkbox" ${it.done?'checked':''} onchange="tog(${i},this.checked)" style="width:auto"><span style="flex:1;${it.done?'text-decoration:line-through;color:var(--mu)':''}">${esc(it.text)}</span>${s?`<span class="chip">${esc(s.name)} · 今天 ${hm(r.timer[s.id]||0)}</span>`:''}</div>${it.reason?`<div class="mu sm" style="margin-left:26px">没完成：${esc(it.reason)}</div>`:''}`}).join('')+
-      `<div style="margin-top:8px"><button onclick="P.edit=true;draw()">改计划</button></div>`;
+    h+=j.items.map((it,i)=>`<div class="row"><input type="checkbox" ${it.done?'checked':''} onchange="tog(${i},this.checked)" style="width:auto"><span class="g" style="${it.done?'text-decoration:line-through;color:var(--mu)':''}">${esc(it.text)}</span>${it.reason?`<span class="mu sm">未完：${esc(it.reason)}</span>`:''}</div>`).join('');
+    h+=`<div class="it" style="margin-top:8px"><span class="mu sm">${j.items.filter(x=>x.done).length}/${j.items.length} 完成</span><span class="sp"></span><button class="sm" onclick="P.edit=true;draw()">改计划</button></div>`;
   }
   h+='</div>';
-  if(j.planAt && P.date<=today){
-    h+=`<div class="card" id="review"><div class="h">复盘${j.reviewAt?' <span class="chip">已复盘 '+tm(j.reviewAt)+'（可以改）</span>':''}</div><div class="mu sm">逐条标完成 / 没完成，没完成的必须写原因</div>
-     ${j.items.map((it,i)=>`<div class="it"><span style="flex:1">${esc(it.text)}</span><select id="rv${i}" onchange="document.getElementById('rr${i}').style.display=this.value==='1'?'none':''"><option value="1" ${it.done?'selected':''}>完成</option><option value="0" ${it.done?'':'selected'}>没完成</option></select></div><input type="text" id="rr${i}" maxlength="160" placeholder="为什么没完成" value="${esc(it.reason)}" style="width:100%;${it.done?'display:none':''}">`).join('')}
-     <textarea id="rimp" rows="2" maxlength="300" placeholder="明天想改进的地方（可以不写）" style="width:100%;margin-top:8px">${esc(j.improve)}</textarea><button class="on" onclick="saveReview(${j.items.length})">提交复盘</button></div>`;
+  if(j.planAt&&P.date<=today){
+    h+=`<div class="card" id="review"><div class="h">晚间复盘<span class="sp"></span><span class="mu sm">${j.reviewAt?'已复盘（可修改）':'没完成的要写一下原因'}</span></div>
+     ${j.items.map((it,i)=>`<div class="it"><span class="g">${esc(it.text)}</span><select id="rv${i}" style="width:auto"><option value="1" ${it.done?'selected':''}>完成了</option><option value="0" ${it.done?'':'selected'}>没完成</option></select><input type="text" id="rr${i}" value="${esc(it.reason||'')}" placeholder="没完成的原因（必填）"></div>`).join('')}
+     <textarea id="rimp" rows="2" maxlength="300" placeholder="明天想改进的地方（可选）" style="width:100%;margin-top:8px">${esc(j.improve)}</textarea><div class="it"><span class="sp"></span><button class="sm on" onclick="saveReview(${j.items.length})">提交复盘</button></div></div>`;
   }
-  h+=`<div class="card"><div class="h">最近</div>${r.recent.map(x=>`<div class="row"><span style="width:110px">${x.date===addD(today,1)?'明天':x.date.slice(5)+' 周'+wd(x.date)}</span><span class="g mu sm">${x.p?`完成 ${x.p.done}/${x.p.total}${x.p.reviewed?' · 已复盘':(x.date<today?' · <b style="color:var(--acc)">没复盘</b>':'')}`:'没写计划'}</span><button onclick="P.date='${x.date}';P.edit=false;draw()">${x.p&&!x.p.reviewed&&x.date<today?'补复盘':'看'}</button></div>`).join('')}</div>`;
+  h+=`<div class="card"><div class="h">最近</div>${r.recent.map(x=>`<div class="row"><span style="width:110px">${x.date===addD(today,1)?'明天':x.date.slice(5)+' 周'+wd(x.date)}</span><span class="g mu sm">${x.p?`完成 ${x.p.done}/${x.p.total}${x.p.reviewed?' · 已复盘':(x.date<today?' · <b style="color:var(--acc)">没复盘</b>':'')}`:'没写计划'}</span><button class="sm" onclick="P.date='${x.date}';P.edit=false;draw()">${x.p&&!x.p.reviewed&&x.date<today?'补复盘':'看'}</button></div>`).join('')}</div>`;
   $('#main').innerHTML=h;
   if(location.hash==='#review'){ const e=$('#review'); if(e) e.scrollIntoView(); }
 }
@@ -167,42 +922,140 @@ async function savePlan(){ const items=[...document.querySelectorAll('#pitems .i
 async function tog(i,done){ try{ await act('toggle',{date:P.date,i,done}); draw() }catch(e){ toast(e.message) } }
 async function saveReview(n){ const marks=Array.from({length:n},(_,i)=>({done:$('#rv'+i).value==='1',reason:$('#rr'+i).value})); try{ await act('review',{date:P.date,marks,improve:$('#rimp').value}); toast('复盘好啦'); draw() }catch(e){ toast(e.message) } }
 
-// ---------- UP 主名单 ----------
-async function drawList(){
-  const r=await act('watchList'); const subs=r.subjects;
-  const V={study:'学习',slack:'摸鱼',mixed:'看具体视频'};
-  let h=`<div class="card"><div class="h">UP 主名单<span class="sp"></span><span class="mu sm">每个 UP 主只判一次；不在名单里的、或者「看具体视频」的，再看标题</span></div>${r.aiErr?`<div class="sl sm">${esc(r.aiErr)}</div>`:''}${r.queue?`<div class="mu sm">AI 还有 ${r.queue} 个在排队</div>`:''}
-   <div class="it"><select id="np"><option value="bili">B站</option><option value="yt">YouTube</option><option value="xhs">小红书</option><option value="ins">Instagram</option><option value="tiktok">TikTok</option><option value="douyin">抖音</option></select><input type="text" id="nn" placeholder="UP 主名字（和平台上显示的一样）"><select id="nv"><option value="study">学习</option><option value="slack">摸鱼</option><option value="mixed">看具体视频</option></select><button onclick="addCr()">加进名单</button></div>
+// ---------- UP 主名单（后台子页） ----------
+async function drawList(subBar=''){
+  const r=await act('watchList');
+  const V={study:'工作/学习',slack:'摸鱼',mixed:'看具体视频'};
+  let h=subBar+`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/media.svg" alt="">UP 主名单<span class="sp"></span><span class="mu sm">摸鱼不细分；学习视频可归入工作/学习</span></div>${r.aiErr?`<div class="sl sm">${esc(r.aiErr)}</div>`:''}${r.queue?`<div class="mu sm">后台 AI 还有 ${r.queue} 个在排队</div>`:''}
+   <div class="it"><select id="np"><option value="bili">B站</option><option value="yt">YouTube</option><option value="xhs">小红书</option><option value="ins">Instagram</option><option value="tiktok">TikTok</option><option value="douyin">抖音</option></select><input type="text" id="nn" placeholder="UP 主名字（和平台上显示的一样）"><select id="nv"><option value="study">工作/学习</option><option value="slack">摸鱼</option><option value="mixed">看具体视频</option></select><button class="sm on" onclick="addCr()">加进名单</button></div>
    <table>${r.creators.map(c=>`<tr><td style="width:70px" class="mu sm">${esc(c.platName)}</td><td><b>${esc(c.name)}</b> <span class="chip">${c.verdict?V[c.verdict]+(c.subject?' · '+esc(c.subject):''):'待判定'}</span> <span class="mu sm">${c.by==='me'?'你定的':c.by==='capture'?'收过笔记':c.by==='ai'?'AI：'+esc(c.reason||''):''}</span>${c.titles.length?`<div class="ttl">${c.titles.map(esc).join(' · ')}</div>`:''}</td>
-     <td style="white-space:nowrap">${['study','slack','mixed'].map(v=>`<button class="sm ${c.verdict===v?'on':''}" onclick='setCr(${JSON.stringify(c.key)},"${v}")'>${V[v]}</button>`).join(' ')} <button class="sm" onclick='setCr(${JSON.stringify(c.key)},"delete")'>删</button></td></tr>`).join('')||'<tr><td class="mu">还没见过 UP 主。看视频时群星会自动记下来。</td></tr>'}</table></div>`;
-  h+=`<div class="card"><div class="h">按标题判过的视频<span class="sp"></span><span class="mu sm">最近 80 条</span></div><table>${r.titles.map(t=>`<tr><td class="sm">${esc(t.title)} <span class="mu">${esc(t.creator||'')}</span><div class="mu sm">${t.by==='me'?'你改的':'AI：'+esc(t.reason||'')}</div></td><td style="white-space:nowrap"><button class="sm ${t.verdict==='study'?'on':''}" onclick='setTi(${JSON.stringify(t.key)},"study")'>学习</button> <button class="sm ${t.verdict==='slack'?'on':''}" onclick='setTi(${JSON.stringify(t.key)},"slack")'>摸鱼</button></td></tr>`).join('')||'<tr><td class="mu">还没有</td></tr>'}</table></div>`;
+     <td style="white-space:nowrap">${['study','slack','mixed'].map(v=>`<button class="sm ${c.verdict===v?'on':''}" onclick='setCr(${JSON.stringify(c.key)},"${v}")'>${V[v]}</button>`).join(' ')} <button class="sm" onclick='setCr(${JSON.stringify(c.key)},"delete")'>删</button></td></tr>`).join('')||'<tr><td class="mu sm">还没见过 UP 主。看视频时群星会自动记下来。</td></tr>'}</table></div>`;
+  h+=`<div class="card"><div class="h">按标题判过的视频<span class="sp"></span><span class="mu sm">最近 80 条</span></div><table>${r.titles.map(t=>`<tr><td class="sm">${esc(t.title)} <span class="mu">${esc(t.creator||'')}</span><div class="mu sm">${t.by==='me'?'你改的':'AI：'+esc(t.reason||'')}</div></td><td style="white-space:nowrap"><button class="sm ${t.verdict==='study'?'on':''}" onclick='setTi(${JSON.stringify(t.key)},"study")'>工作/学习</button> <button class="sm ${t.verdict==='slack'?'on':''}" onclick='setTi(${JSON.stringify(t.key)},"slack")'>摸鱼</button></td></tr>`).join('')||'<tr><td class="mu sm">还没有</td></tr>'}</table></div>`;
   $('#main').innerHTML=h;
 }
 async function setCr(key,verdict){ try{ toast(await act('setCreator',{key,verdict})); draw() }catch(e){ toast(e.message) } }
 async function setTi(key,verdict){ try{ toast(await act('setTitle',{key,verdict})); draw() }catch(e){ toast(e.message) } }
 async function addCr(){ const name=$('#nn').value.trim(); if(!name) return toast('写一下名字'); try{ toast(await act('setCreator',{plat:$('#np').value,name,verdict:$('#nv').value})); draw() }catch(e){ toast(e.message) } }
 
+function openAutoInspect(){ AI_FILTER='unclassified'; go('detail','ai'); }
+// ---------- AI 自动分类与规则（后台子页；保存后自动跨设备同步） ----------
+let AI_FILTER='all', AI_DATA=null;
+async function drawAi(subBar=''){
+  const d=AI_DATA=await act('aiScan',{days:7,includeProjects:true});
+  const subs=d.subjects||[];
+  const list=(d.items||[]).filter(x=>{
+    if(AI_FILTER==='unclassified') return !!(x.current&&x.current.unclassified);
+    if(AI_FILTER==='projects') return x.kind==='project';
+    if(AI_FILTER==='analyzed') return !!x.ai;
+    return true;
+  });
+  const subOpts=(sel)=>`<option value="">不绑科目</option>`+subs.map(s=>`<option value="${esc(s.id)}" ${sel===s.id?'selected':''}>${esc(s.name)}</option>`).join('');
+  let h=subBar+`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/ai.svg" alt="">后台自动分类与自定义规则<span class="sp"></span>
+    <span class="chip">${d.hasKey?'DeepSeek 后台就绪 · '+esc(d.model):'未配 DeepSeek Key'}</span>
+    <button class="sm" onclick="aiAskBatch(false)" ${d.hasKey?'':'disabled'}><img class="ui-ico" src="/icons/ui/ai.svg" alt="">后台分析 12 条</button>
+    <button class="sm on" onclick="aiSaveSelected()"><img class="ui-ico" src="/icons/ui/save.svg" alt="">保存已勾选规则</button></div>
+    <div class="mu sm">工作/学习支持细分（开发 / 英语 / 课程 / 面试刷题 / 文档资料 / AI 辅助），摸鱼自动合并为整类；保存的规则会自动通过 Koofr 同步到你所有设备。${d.hasKey?'':' <a href="/keys" target="_blank" style="color:var(--acc)">去填 DeepSeek Key →</a>'}</div>
+    <div class="it" style="margin-top:8px">
+      <button class="sm ${AI_FILTER==='all'?'on':''}" onclick="AI_FILTER='all';draw()">全部 (${d.items.length})</button>
+      <button class="sm ${AI_FILTER==='unclassified'?'on':''}" onclick="AI_FILTER='unclassified';draw()">仅看待细分 (${(d.items||[]).filter(x=>x.current&&x.current.unclassified).length})</button>
+      <button class="sm ${AI_FILTER==='projects'?'on':''}" onclick="AI_FILTER='projects';draw()">项目与配置</button>
+      <button class="sm ${AI_FILTER==='analyzed'?'on':''}" onclick="AI_FILTER='analyzed';draw()">已有 AI 建议</button>
+    </div></div>`;
+
+  h+=`<div class="card"><div class="h">近期应用 / 网页 / 项目（${list.length}）</div>`;
+  if(!list.length){ h+='<div class="mu sm">当前筛选下没有条目，全部已归类。</div>'; }
+  else {
+    h+=list.map((it,i)=>{
+      const ai=it.ai||{};
+      const catDef=ai.cat||it.current.cat||'neutral';
+      const subDef=catDef==='slack'?'':(ai.subcat||(it.current.cls.includes(' > ')?it.current.cls.split(' > ').pop():''));
+      const kwDef=ai.keyword||it.pkg||it.name;
+      return `<div style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)" data-airow="${i}" data-id="${esc(it.id)}">
+        <div class="it" style="margin:0 0 4px 0">
+          <input type="checkbox" class="ai-chk" style="width:auto" ${it.ai?'checked':''}>
+          <b>${esc(it.name)}</b>
+          <span class="chip">${it.kind==='project'?'项目':it.kind==='web'?'网页':it.kind==='app'?'App':'窗口'}</span>
+          ${it.minutes?`<span class="mu sm">${it.minutes} 分钟</span>`:''}
+          <span class="mu sm">当前：${esc(it.current.cls)}</span>
+          <span class="sp"></span>
+          <button class="sm" onclick='aiAskOne(${JSON.stringify(it.id)})' ${d.hasKey?'':'disabled'}>问 AI</button>
+        </div>
+        <div class="mu sm" style="margin:2px 0 6px 22px;word-break:break-all">${esc(it.sample)}</div>
+        ${ai.what?`<div class="sm" style="margin:0 0 6px 22px;color:var(--acc)"><img class="ui-ico" src="/icons/ui/ai.svg" alt="">DeepSeek：${esc(ai.what)}</div>`:''}
+        <div class="it" style="margin:0 0 0 22px">
+          <select class="ai-cat" style="width:auto"><option value="study" ${catDef==='study'?'selected':''}>工作/学习</option><option value="slack" ${catDef==='slack'?'selected':''}>摸鱼（不细分）</option><option value="neutral" ${catDef==='neutral'?'selected':''}>其他</option></select>
+          <input type="text" class="ai-sub" value="${esc(subDef)}" placeholder="工作/学习细分（如：开发 / 英语 / 课程）" style="max-width:190px">
+          <select class="ai-sid" style="width:auto">${subOpts(ai.sid||it.current.sid||'')}</select>
+          <input type="text" class="ai-kw" value="${esc(kwDef)}" placeholder="匹配关键词" style="max-width:170px">
+          <button class="sm on" onclick="aiSaveOne(this)">保存</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  h+='</div>';
+
+  const rules=d.rules||[];
+  h+=`<div class="card"><div class="h">已生效的自定义规则（${rules.length}）<span class="sp"></span><span class="mu sm">高优先级 · 自动多端同步</span></div>
+    <table>${rules.map(r=>`<tr><td><b>${esc(r.cat==='slack'?'摸鱼':(r.name||[]).join(' > '))}</b> <span class="chip">${esc(r.keyword||r.regex)}</span>${r.what?`<div class="mu sm">${esc(r.what)}</div>`:''}</td><td style="width:60px;text-align:right"><button class="sm" onclick='aiDelRule(${JSON.stringify(r.id||'')},${r.idx})'>删</button></td></tr>`).join('')||'<tr><td class="mu sm">还没有自定义规则；内置规则已覆盖开发、英语、课程、摸鱼与其他。</td></tr>'}</table></div>`;
+  $('#main').innerHTML=h;
+}
+async function aiAskBatch(force){
+  toast('正在后台调用 DeepSeek 分析…');
+  try{ const r=await act('aiAsk',{force:!!force}); toast(r.msg||'分析完成'); draw(); }catch(e){ toast(e.message); }
+}
+async function aiAskOne(id){
+  toast('正在问 DeepSeek…');
+  try{ const r=await act('aiAsk',{ids:[id],force:true}); toast(r.msg||'分析完成'); draw(); }catch(e){ toast(e.message); }
+}
+function collectAiRow(row){
+  const id=row.dataset.id;
+  const item=(AI_DATA&&AI_DATA.items||[]).find(x=>x.id===id)||{};
+  const catVal=row.querySelector('.ai-cat').value;
+  return {
+    cat: catVal,
+    subcat: catVal==='slack'?'':row.querySelector('.ai-sub').value.trim(),
+    sid: catVal==='study'?(row.querySelector('.ai-sid').value||null):null,
+    keyword: row.querySelector('.ai-kw').value.trim(),
+    what: (item.ai&&item.ai.what)||''
+  };
+}
+async function aiSaveOne(btn){
+  const row=btn.closest('[data-airow]'); const rule=collectAiRow(row);
+  if(!rule.keyword) return toast('关键词不能为空');
+  try{ const r=await act('aiSaveRules',{rules:[rule]}); toast(r.msg||'已保存并同步'); draw(); }catch(e){ toast(e.message); }
+}
+async function aiSaveSelected(){
+  const rows=[...document.querySelectorAll('[data-airow]')].filter(r=>r.querySelector('.ai-chk').checked);
+  if(!rows.length) return toast('先勾选要保存的条目');
+  const rules=rows.map(collectAiRow).filter(r=>r.keyword);
+  try{ const r=await act('aiSaveRules',{rules}); toast(r.msg||'已保存并同步'); draw(); }catch(e){ toast(e.message); }
+}
+async function aiDelRule(id,idx){
+  try{ const r=await act('aiDeleteRule',{id:id||undefined,idx}); toast(r.msg||'已删除'); draw(); }catch(e){ toast(e.message); }
+}
+
 // ---------- 设置 ----------
 async function drawSet(){
   const [w,jg]=await Promise.all([act('watchList'),act('journalGet',{})]); const J=jg.set;
-  let h=`<div class="card"><div class="h">视频判定</div>
+  let h=embedNavHtml()+`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/media.svg" alt="">视频判定</div>
    <label class="it"><input type="checkbox" style="width:auto" ${w.englishCounts?'checked':''} onchange="act('watchSet',{englishCounts:this.checked}).then(toast)"> 英文原声的视频（vlog、访谈…）也算「英语」</label>
-   <label class="it"><input type="checkbox" style="width:auto" ${w.ai?'checked':''} onchange="act('watchSet',{ai:this.checked}).then(toast)"> 新 UP 主 / 新标题交给 DeepSeek 判一次（只发平台、UP 主名、标题）</label>
-   <div class="mu sm">电脑浏览器里能读到 UP 主，要装油猴脚本：<a href="/marks/starry-watch.user.js" style="color:var(--acc)">群星 · 在看什么</a>（平板 Firefox 也能装）；看 YouTube 推荐装二合一嵌入式工作台：<a href="/marks/starry-youtube.user.js" style="color:var(--acc)">群星学习 · YouTube 嵌入式工作台</a>（双语字幕/问 AI/收表达/计时/刷词卡全嵌进页面）。安卓 App 里的视频，群星从系统的「正在播放」里读标题和作者。</div></div>`;
-  h+=`<div class="card"><div class="h">早计划、晚复盘</div><div class="it">早上提醒 <input type="time" id="jp" value="${J.planAt}" style="width:auto"> 晚上复盘 <input type="time" id="jr" value="${J.reviewAt}" style="width:auto"> <label><input type="checkbox" id="jn" style="width:auto" ${J.notify?'checked':''}> 提醒</label> <button onclick="act('journalSet',{planAt:$('#jp').value,reviewAt:$('#jr').value,notify:$('#jn').checked}).then(toast).catch(e=>toast(e.message))">保存</button></div><div class="mu sm">到点弹电脑通知，并推到平板、手机（和单词复习用同一组设备）</div></div>`;
-  h+=`<div class="card"><div class="h">Koofr 云端同步<span class="sp"></span><button onclick="act('koofrSync').then(t=>{toast(t);draw()}).catch(e=>toast(e.message))">立即同步</button></div><div class="mu sm">所有学习数据（科目、计时、设备时间线、计划复盘、周报、UP 主名单）都会自动双向同步到 Koofr「群星/学习/」。任何设备进入此页会自动拉取最新云端数据。</div><div class="sm ${w.koofr&&w.koofr.ok?'st':'mu'}" style="margin-top:6px">${esc((w.koofr&&w.koofr.msg)||'未同步')}${w.koofr&&w.koofr.at?' · '+tm(w.koofr.at):''}</div></div>`;
-  h+=`<div class="card"><div class="h">安卓 App 使用记录<span class="sp"></span><button onclick="act('usageRefresh').then(t=>{toast(t);draw()})">现在读一次</button></div><div class="mu sm">不用装 ActivityWatch：群星每 5 分钟经 adb 读一次安卓系统自己记的使用记录（最近 24 小时每个 App 的前台时间），群星关着的时候也能补上。设备要连着 adb。</div>
-   ${w.devices.map(d=>{const a=w.aw[d.id]||{};return `<div class="row"><span style="width:160px">${esc(d.name)}</span><span class="g sm ${a.ok?'st':'mu'}">${esc(a.msg||'还没读过（adb 没连上）')}</span></div>`}).join('')}
-   <div class="mu sm" style="margin-top:6px">没碰设备：3 分钟起摸鱼和其他不算、也不计时；10 分钟起学习也不算（电脑看键鼠，安卓看屏幕触摸）。</div></div>`;
+   <label class="it"><input type="checkbox" style="width:auto" ${w.ai?'checked':''} onchange="act('watchSet',{ai:this.checked}).then(toast)"> 新 UP 主 / 新标题交给 DeepSeek 后台自动判一次</label>
+   <div class="mu sm">电脑浏览器支持自动读取真实网页域名与标题；看 YouTube 推荐装 <a href="/marks/starry-youtube.user.js" style="color:var(--acc)">群星学习 · YouTube 嵌入式工作台</a>，普通视频站可装 <a href="/marks/starry-watch.user.js" style="color:var(--acc)">群星 · 在看什么</a>。</div></div>`;
+  h+=`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/plan.svg" alt="">早计划、晚复盘</div><div class="it">早上提醒 <input type="time" id="jp" value="${J.planAt}" style="width:auto"> 晚上复盘 <input type="time" id="jr" value="${J.reviewAt}" style="width:auto"> <label><input type="checkbox" id="jn" style="width:auto" ${J.notify?'checked':''}> 提醒</label> <button class="sm on" onclick="act('journalSet',{planAt:$('#jp').value,reviewAt:$('#jr').value,notify:$('#jn').checked}).then(toast).catch(e=>toast(e.message))">保存</button></div></div>`;
+  h+=`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/mesh.svg" alt="">多设备 WebDAV 云同步<span class="sp"></span><button class="sm" onclick="openWebdavCfg()">配置 WebDAV</button><button class="sm on" onclick="syncNow()">立即同步</button></div><div class="mu sm">科目、自定义分类规则、计时记录、全设备应用/网页时间线、计划复盘与 UP 主名单，支持 Koofr / 坚果云 / Nextcloud / 自定义 WebDAV，每 10 分钟自动双向同步。</div><div class="sm ${w.koofr&&w.koofr.ok?'st':'mu'}" style="margin-top:6px">${esc((w.koofr&&w.koofr.msg)||'未同步')}${w.koofr&&w.koofr.at?' · '+tm(w.koofr.at):''}</div></div>`;
+  h+=`<div class="card"><div class="h"><img class="ui-ico" src="/icons/ui/tablet.svg" alt="">安卓设备应用记录同步<span class="sp"></span><button class="sm" onclick="act('usageRefresh').then(t=>{toast(t);draw()})">现在读一次</button></div><div class="mu sm">每 5 分钟经 ADB 或星链读取安卓系统使用记录（最近 24 小时～7 天），关电脑期间也能自动补全。</div>
+   ${w.devices.map(d=>{const a=w.aw[d.id]||{};return `<div class="row"><span style="width:160px">${esc(d.name)}</span><span class="g sm ${a.ok?'st':'mu'}">${esc(a.msg||'等待连接后自动补读')}</span></div>`}).join('')}
+   <div class="mu sm" style="margin-top:6px">空闲过滤：3 分钟不碰设备不计摸鱼/其他，10 分钟不碰不计工作/学习。</div></div>`;
   $('#main').innerHTML=h;
 }
+function openWebdavCfg(){ if(window.parent&&window.parent!==window){ try{ window.parent.postMessage({starryOpenSettings:'webdav'},'*'); return; }catch(e){} } location.href='/?tab=settings#webdav-card'; }
 function pullCloud(force){ act('koofrPull',{force:!!force}).then(r=>{ if(r&&r.changed) draw(); }).catch(()=>{}); }
 go(tab);
 pullCloud(true);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) pullCloud(false); });
-setInterval(()=>{ if(tab==='stats'&&(!S.date||S.date===new Date().toISOString().slice(0,10))&&!document.querySelector('details[open]')) draw() },60e3);
+setInterval(()=>{ if(tab==='stats'&&QC_OPEN<0&&(!S.date||(LAST_STATS&&S.date===LAST_STATS.today))&&!document.querySelector('details[open]')) draw() },60e3);
 
 // 嵌在群星里时：把自己的高度报给外面（内容变了就报）
 if(EMBED&&window.parent!==window){ const rep=()=>{ try{ parent.postMessage({starryStatsH:document.documentElement.scrollHeight},'*') }catch(e){} };
   new ResizeObserver(rep).observe(document.body); document.addEventListener('toggle',()=>setTimeout(rep,30),true); setInterval(rep,2000); }
-</script></body></html>
+</script><script src="/android-koofr.js"></script></body></html>

@@ -28,3 +28,29 @@ test('发现新的未配对可连接星链设备时发一次通知，不重复�
   slAdapter.checkNewConnectable();
   assert.equal(toasts.length, 1);
 });
+
+test('收到微信私信通知时正常同步到电脑并分类展示，不附带桌面回复动作', () => {
+  const slAdapter = new StarlinkAdapter();
+  slAdapter.hub = { cfg: { port: 8787 }, state: {} };
+  slAdapter.push = () => {};
+  const toasts = [];
+  slAdapter.toast = (title, body, url, opts) => toasts.push({ title, body, url, opts });
+
+  slAdapter.onNotif(
+    { id: 'x9sl', name: 'OPPO Find X9 Ultra' },
+    {
+      id: 'wx-1',
+      appName: '微信',
+      package: 'com.tencent.mm',
+      title: '张三',
+      text: '在吗',
+      time: Date.now(),
+      requestReplyId: 'rid-123'
+    }
+  );
+
+  assert.equal(toasts.length, 1);
+  assert.match(toasts[0].title, /OPPO Find X9 Ultra.*微信/);
+  assert.equal(toasts[0].opts, undefined);
+  assert.equal(slAdapter.actions().notifReply, undefined);
+});

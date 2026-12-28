@@ -56,11 +56,18 @@ class ReachAdapter extends Adapter {
 
   macs(d) { return [d.mac, this.learned[d.id] && this.learned[d.id].mac].filter(Boolean).map(m => String(m).toLowerCase().replace(/-/g, ':')); }
 
-  lanCandidates(devId) {
+  liveLanCandidates(devId) {
     const c = [];
     const ep = this.hub.get(devId, 'tailscale', 'endpoint'); // Tailscale 直连时看到的对端真实地址
     if (ep) c.push(String(ep).replace(/:\d+$/, ''));
+    const slAddr = this.hub.get(devId, 'starlink', 'address');
+    if (slAddr && !/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(slAddr) && slAddr !== '127.0.0.1') c.push(slAddr);
     for (const h of this.hints[devId] || []) c.push(h);
+    return [...new Set(c)];
+  }
+
+  lanCandidates(devId) {
+    const c = [...this.liveLanCandidates(devId)];
     const d = this.hub.device(devId), macs = d ? this.macs(d) : [];
     for (const [ip, mac] of Object.entries(this.arp || {})) if (macs.includes(mac)) c.push(ip);
     if (this.learned[devId] && this.learned[devId].lan) c.push(this.learned[devId].lan);
@@ -98,7 +105,7 @@ class ReachAdapter extends Adapter {
   async refreshAll() {
     try { this.arp = await arpTable(); } catch (e) { this.arp = {}; }
     await this.lanScan(lanNets());
-    const ctx = { hub: this.hub, lanNets: lanNets(), lanCandidates: id => this.lanCandidates(id), learn: (id, ip) => this.learn(id, ip), seen: (id, ip) => Date.now() - (this.seen[id + '@' + ip] || 0) < 90000 };
+    const ctx = { hub: this.hub, lanNets: lanNets(), lanCandidates: id => this.lanCandidates(id), liveLanCandidates: id => this.liveLanCandidates(id), learn: (id, ip) => this.learn(id, ip), seen: (id, ip) => Date.now() - (this.seen[id + '@' + ip] || 0) < 90000 };
     await Promise.all(this.hub.devices.filter(d => !d.self && (d.reach || []).length).map(async d => {
       const chans = await Promise.all(d.reach.map(async ch => {
         const p = provider(ch.via);

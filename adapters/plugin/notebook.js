@@ -978,27 +978,27 @@ class NotebookAdapter extends Adapter {
     clearTimeout(this.kT); this.kT = setTimeout(() => this.koofrFlush().catch(e => { this.koofr = { ok: false, msg: e.message, at: Date.now() }; }), 6000);
   }
   async koofrFlush() {
-    const sl = this.hub.adapter('starlink');
-    if (!sl || !sl.koofrCfg || !sl.koofrCfg()) { this.koofr = { ok: false, msg: '没配置 Koofr（凭据和群星链接共用）' }; return; }
+    const webdav = require('../../lib/koofr');
+    const cfg = webdav.readCfg(this.hub.root);
+    if (!cfg) { this.koofr = { ok: false, msg: '未配置 WebDAV（请在设置里配置）' }; return; }
     const ids = [...this.dirty]; this.dirty.clear();
     const mk = new Set();
-    const mkcol = async p => { if (mk.has(p)) return; mk.add(p); await sl.dav('MKCOL', p); };
     for (const id of ids) {
       const it = this.items.find(x => x.id === id); if (!it || it.draft) continue;
       const P = PLATFORMS[it.platform] || PLATFORMS.web;
       const dir = ['群星', '英语笔记', P.name, safeName(it.author || '未知作者')];
-      for (let i = 1; i <= dir.length; i++) await mkcol(dir.slice(0, i).join('/'));
+      await webdav.ensureDirs(this.hub.root, [dir.join('/')], mk);
       const rel = dir.join('/') + '/' + new Date(it.at).toISOString().slice(0, 10) + ' ' + safeName(it.title) + ' ' + it.id.slice(-4) + '.md';
-      if (it.koofrPath && it.koofrPath !== rel) await sl.dav('DELETE', it.koofrPath).catch(() => {});
-      const r = await sl.dav('PUT', rel, Buffer.from(this.md(it), 'utf8'));
-      if (r.status >= 300) throw new Error('Koofr PUT ' + r.status);
+      if (it.koofrPath && it.koofrPath !== rel) await webdav.dav(this.hub.root, 'DELETE', it.koofrPath).catch(() => {});
+      const r = await webdav.dav(this.hub.root, 'PUT', rel, Buffer.from(this.md(it), 'utf8'));
+      if (r.status >= 300) throw new Error('WebDAV PUT ' + r.status);
       it.koofrPath = rel; it.koofrAt = Date.now();
     }
     // 汇总一份「情景库.md」：所有视频里的情景按类型放一起
-    await mkcol('群星'); await mkcol('群星/英语笔记');
-    await sl.dav('PUT', '群星/英语笔记/情景库.md', Buffer.from(this.scenesMd(), 'utf8')).catch(() => {});
+    await webdav.ensureDirs(this.hub.root, ['群星/英语笔记'], mk);
+    await webdav.dav(this.hub.root, 'PUT', '群星/英语笔记/情景库.md', Buffer.from(this.scenesMd(), 'utf8')).catch(() => {});
     this.save();
-    this.koofr = { ok: true, msg: '已同步到 Koofr「群星/英语笔记」', at: Date.now() };
+    this.koofr = { ok: true, msg: '已同步到 WebDAV 英语笔记', at: Date.now() };
   }
 
   // ---------- 类型 / 清单 ----------

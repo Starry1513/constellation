@@ -9,6 +9,8 @@ const { run, launch, exists } = require('../../lib/run');
 const path = require('path');
 const { Wadb, serialOfName } = require('../../lib/wadb');
 const { AppSync } = require('../../lib/appsync');
+const MAC = process.platform === 'darwin';
+const mac = MAC ? require('../../lib/mac') : null;
 
 const isTsIp = ip => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(String(ip || ''));
 const isUsbSerial = s => !!s && !/:\d+$/.test(s) && !/_adb-tls-connect/.test(s);
@@ -277,6 +279,11 @@ class AdbAdapter extends Adapter {
           const target = m[1] + ':5555';
           const cr = (await this.adbConnect(target, 10000)).out.trim();
           msgs.push('同局域网无线 ADB ' + target + ' → ' + cr);
+          if (/connected to|already connected/i.test(cr)) {
+            this.wifiSerial[device] = target;
+            this.wifiVia[device] = 'lan';
+            if (!this.serial[device]) { this.serial[device] = target; this.via[device] = 'lan'; }
+          }
         } else {
           msgs.push('手机没连 Wi-Fi（未读到 wlan0 IP）');
         }
@@ -285,20 +292,102 @@ class AdbAdapter extends Adapter {
           const target = tsIp + ':5555';
           const cr = (await this.adbConnect(target, 10000)).out.trim();
           msgs.push('Tailscale 无线 ADB ' + target + ' → ' + cr);
+          if (!this.wifiSerial[device] && /connected to|already connected/i.test(cr)) {
+            this.wifiSerial[device] = target;
+            this.wifiVia[device] = 'tailscale';
+            if (!this.serial[device]) { this.serial[device] = target; this.via[device] = 'tailscale'; }
+          }
         }
         this.hub.poll().catch(() => {});
         return msgs.join('\n');
       },
       // 无线 ADB
-      wadbPair: async ({ addr, code }) => this.w.pair(String(addr || '').trim(), String(code || '').trim()),
+      wadbPair: async ({ device, addr, code }) => this.w.pair(String(addr || '').trim(), String(code || '').trim(), device),
       wadbAdd: async (o) => this.w.addDevice(o),
       wadbQr: async () => this.w.qrStart(),
       wadbQrStop: async () => this.w.qrStop(),
       wadbSet: async (o) => this.w.setDevice(o),
+      // 直接连接指定无线调试地址（支持完整 ip:port 或仅 5 位端口号自动补当前设备 IP）
+      wadbConnect: async ({ device, addr }) => {
+        const target = this.w.resolveAddr(device, addr);
+        if (!/^[\d.]+:\d+$/.test(target)) throw new Error('请输入无线调试的 IP:端口（或先选设备后直接输入 5 位端口）');
+        const r = (await this.adbConnect(target, 10000)).out.trim();
+        this.w.L(`手动无线连接 ${target} → ${r}`);
+        if (!/connected to|already connected/i.test(r)) throw new Error('连接失败：' + (r || '无响应'));
+        const ip = target.replace(/:\d+$/, '');
+        if (device) {
+          const d = this.hub.device(device), sn = d && this.w.serialOf(d);
+          if (sn && !isTsIp(ip)) { this.w.db.known[sn] = { ip, at: Date.now() }; this.w.save(); }
+          if (!isTsIp(ip)) this.hub.hint(device, ip);
+          this.wifiSerial[device] = target;
+          this.wifiVia[device] = isTsIp(ip) ? 'tailscale' : 'lan';
+          if (!this.serial[device]) { this.serial[device] = target; this.via[device] = this.wifiVia[device]; }
+        }
+        this.hub.poll().catch(() => {});
+        return '无线 ADB 已连接 ' + target;
+      },
+      // 一键无线 ADB 连群星 Link：先确保无线 ADB 连通（支持传入端口/地址、有线开启 5555、已有通道直连或端口扫描），再经无线 ADB 隧道建立群星 Link
+      wadbLink: async ({ device, addr }) => {
+        const d = this.hub.device(device);
+        if (!d || !d.adb) throw new Error('这台设备没有配置 adb');
+        const sl = this.hub.adapter('starlink');
+        if (!sl || !sl.connectVia) throw new Error('群星链接适配器未加载');
+        const msgs = [];
+        if (addr && String(addr).trim()) {
+          msgs.push(await this.actions().wadbConnect({ device, addr }));
+        } else if (!this.wifiSerial[device]) {
+          if (this.usbSerial[device]) {
+            msgs.push(await this.actions().enableWifi({ device }));
+          } else {
+            const mdns = await this.mdns();
+            let linked = null;
+            for (const ch of this.hub.routes(device).filter(c => c.via !== 'usb' && c.via !== 'wadb')) {
+              const t = this.targets(d, ch, mdns).find(x => /^[\w.-]+:\d+$/.test(x));
+              if (!t) continue;
+              const r = (await this.adbConnect(t, 8000)).out.trim();
+              if (/connected to|already connected/i.test(r)) {
+                linked = t;
+                this.wifiSerial[device] = t;
+                this.wifiVia[device] = ch.via;
+                if (!this.serial[device]) { this.serial[device] = t; this.via[device] = ch.via; }
+                msgs.push('无线 ADB 已连接 ' + t);
+                break;
+              }
+            }
+            if (!linked) {
+              const sn = this.w.serialOf(d);
+              const ip = this.w.liveIp(d) || (sn && this.w.db.known[sn] && this.w.db.known[sn].ip);
+              if (sn && ip) {
+                const found = await this.w.scanFor(d, sn, ip);
+                if (found) {
+                  this.wifiSerial[device] = found;
+                  this.wifiVia[device] = isTsIp(ip) ? 'tailscale' : 'lan';
+                  if (!this.serial[device]) { this.serial[device] = found; this.via[device] = this.wifiVia[device]; }
+                  msgs.push('已扫到并连上无线 ADB ' + found);
+                }
+              }
+            }
+          }
+        }
+        if (!this.wifiSerial[device]) {
+          throw new Error('无线 ADB 尚未连上：请在手机「开发者选项 → 无线调试」打开开关，填入当前端口号再点「一键连星链」（首次需先配对）');
+        }
+        const slMsg = await sl.connectVia(device, 'wadb', { forceReplace: true });
+        msgs.push(slMsg);
+        this.hub.poll().catch(() => {});
+        return msgs.join('；');
+      },
       wadbScan: async ({ device }) => {
         const d = this.hub.device(device), sn = d && this.w.serialOf(d); if (!sn) throw new Error('这台设备没有序列号');
-        const k = this.w.db.known[sn]; if (!k) throw new Error('还不知道这台设备的内网 IP（它在家里开过一次无线调试，群星就会记住）');
-        const a = await this.w.scanFor(d, sn, k.ip); return a ? '扫到并连上了 ' + a : '没扫到，看日志';
+        const live = this.w.liveIp(d);
+        if (live && (!this.w.db.known[sn] || this.w.db.known[sn].ip !== live)) {
+          this.w.db.known[sn] = { ip: live, at: Date.now() };
+          this.w.save();
+        }
+        const k = this.w.db.known[sn];
+        const ip = live || (k && k.ip);
+        if (!ip) throw new Error('还不知道这台设备的内网 IP（连一次星链或在同局域网开一次无线调试，群星就会记住）');
+        const a = await this.w.scanFor(d, sn, ip); return a ? '扫到并连上了 ' + a : '没扫到，看日志';
       },
       appsRefresh: async () => { await this.apps.refresh(); return '已重新读取各设备的 App 和电脑上的 APK'; },
       appInstall: async ({ device, pkg }) => this.apps.install(device, pkg),
@@ -370,15 +459,31 @@ class AdbAdapter extends Adapter {
         if (/Error|does not exist/.test(r.out)) throw new Error('设备上还没装群星信标：' + r.out.trim().split('\n').pop());
         return '已写入并启动信标';
       },
-      // 打开 scrcpy 投屏窗口
+      // 打开 scrcpy 投屏窗口（保持常亮，不自动熄屏）
       mirror: async ({ device }) => {
         const s = this.need(device);
         if (!exists(this.scrcpy)) throw new Error('找不到 scrcpy.exe：' + this.scrcpy);
         const d = this.hub.device(device);
-        const args = ['-s', s, '--window-title', '群星 · ' + (d ? d.name : device), '--stay-awake', '--turn-screen-off'];
+        const args = ['-s', s, '--window-title', '群星 · ' + (d ? d.name : device), '--stay-awake'];
         if (this.via[device] && this.via[device] !== 'lan' && this.via[device] !== 'usb') args.push('--video-bit-rate=4M', '--max-size=1600'); // 跨网络时降一点码率更稳
-        launch(this.scrcpy, args, path.dirname(this.scrcpy));
+        const pid = launch(this.scrcpy, args, path.dirname(this.scrcpy));
+        if (MAC && mac && pid) mac.bringPidToFront(pid);
         return '投屏窗口已打开';
+      },
+      // 单应用独立虚拟屏投屏（scrcpy --new-display --start-app=<pkg>，不抢占手机主屏幕）
+      mirrorApp: async ({ device, pkg, size, name }) => {
+        const s = this.need(device);
+        if (!exists(this.scrcpy)) throw new Error('找不到 scrcpy：' + this.scrcpy);
+        const cleanPkg = String(pkg || '').trim();
+        if (!/^[a-zA-Z0-9._-]+$/.test(cleanPkg)) throw new Error('无效的应用包名：' + cleanPkg);
+        const d = this.hub.device(device);
+        const label = String(name || '').trim() || cleanPkg;
+        const disp = /^\d+x\d+(?:\/\d+)?$/.test(String(size || '')) ? String(size) : '1080x1920/320';
+        const args = ['-s', s, '--new-display=' + disp, '--start-app=' + cleanPkg, '--window-title', `群星单窗 · ${label} (${d ? d.name : device})`, '--stay-awake', '--no-vd-system-decorations'];
+        if (this.via[device] && this.via[device] !== 'lan' && this.via[device] !== 'usb') args.push('--video-bit-rate=4M');
+        const pid = launch(this.scrcpy, args, path.dirname(this.scrcpy));
+        if (MAC && mac && pid) mac.bringPidToFront(pid);
+        return `已为 ${label} 打开独立窗口（不占手机主屏）`;
       },
       // 在设备上打开一个链接
       openUrl: async ({ device, url }) => {

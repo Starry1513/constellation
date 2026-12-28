@@ -5,11 +5,33 @@
 //   ③ 无障碍没开、只有 adb → 退回 adb 的 input / screencap（只能按坐标，读不了控件）
 const Adapter = require('../../lib/adapter');
 const net = require('net');
+const os = require('os');
 const { run } = require('../../lib/run');
+const mac = require('../../lib/mac');
 
 const KEYS = { back: 'input keyevent 4', home: 'input keyevent 3', recents: 'input keyevent 187', notifications: 'cmd statusbar expand-notifications', quick: 'cmd statusbar expand-settings', power: 'input keyevent 26', lock: 'input keyevent 223' };
+const NOTIF_COMP = 'com.starry.link/com.starry.link.android.NotifListener';
+const CTL_COMP = 'com.starry.link/com.starry.link.android.Ctl';
 // 先把它从列表里拿掉再加回去：服务被系统杀过两次会被标成「崩溃」不再自动绑定，重新写一次设置就会重新绑定
-const ENABLE = `C=com.starry.link/com.starry.link.android.Ctl; cur=$(settings get secure enabled_accessibility_services); [ "$cur" = null ] && cur=; rest=$(echo "$cur" | tr ':' '\\n' | grep -v -x "$C" | paste -sd: -); settings put secure enabled_accessibility_services "$rest"; sleep 1; settings put secure enabled_accessibility_services "\${rest:+$rest:}$C"; settings put secure accessibility_enabled 1; pm grant com.starry.link android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo ok`;
+const ENABLE = `C=${CTL_COMP}; cur=$(settings get secure enabled_accessibility_services); [ "$cur" = null ] && cur=; rest=$(echo "$cur" | tr ':' '\\n' | grep -v -x "$C" | paste -sd: -); settings put secure enabled_accessibility_services "$rest"; sleep 1; settings put secure enabled_accessibility_services "\${rest:+$rest:}$C"; settings put secure accessibility_enabled 1; pm grant com.starry.link android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo ok`;
+
+// 单条 adb shell 批量探测手机端 6 项核心权限（< 300ms）
+const PHONE_PERM_PROBE = [
+  'echo "A11Y_EN=$(settings get secure accessibility_enabled 2>/dev/null)"',
+  'echo "A11Y_SVCS=$(settings get secure enabled_accessibility_services 2>/dev/null)"',
+  'echo "NOTIF=$(settings get secure enabled_notification_listeners 2>/dev/null)"',
+  'echo "WSS=$(dumpsys package com.starry.link 2>/dev/null | grep "WRITE_SECURE_SETTINGS:" | head -n 1)"',
+  'echo "WCLIP=$(appops get com.starry.link WRITE_CLIPBOARD 2>&1 | head -n 1)"',
+  'echo "RCLIP=$(appops get com.starry.link READ_CLIPBOARD 2>&1 | head -n 1)"',
+  'echo "SENS=$(appops get com.starry.link RECEIVE_SENSITIVE_NOTIFICATIONS 2>&1 | head -n 1)"',
+  'echo "CLIPD=$(pgrep -f starry_clipd 2>/dev/null | head -n 1)"',
+  'echo "IDLE=$(dumpsys deviceidle whitelist 2>/dev/null | grep com.starry.link | head -n 1)"',
+  'echo "WADB_EN=$(settings get global adb_wifi_enabled 2>/dev/null)"',
+  'echo "WADB_TIME=$(settings get global adb_allowed_connection_time 2>/dev/null)"',
+  'echo "ROOT=$(su -c id 2>/dev/null | head -n 1)"',
+  'echo "SHIZUKU=$(pm path moe.shizuku.privileged.api 2>/dev/null | head -n 1)"',
+  'echo "KEEPER=$(su -c "ls -d /data/adb/modules/adb_wifi_keeper 2>/dev/null" 2>/dev/null | head -n 1)"'
+].join('; ');
 
 class CtlAdapter extends Adapter {
   constructor() { super('ctl', ['control']); }
@@ -132,6 +154,147 @@ class CtlAdapter extends Adapter {
     return out;
   }
 
+  // 挑一台默认安卓设备（优先在线 ADB / 星链）
+  resolveAndroidDevice(device) {
+    if (device) return this.hub.device(device);
+    const list = (this.hub.devices || []).filter(d => !d.self && d.type !== 'pc' && !/:/.test(d.id));
+    return list.find(d => this.serial(d.id)) || list.find(d => this.st[d.id] && this.st[d.id].sl) || list[0] || null;
+  }
+
+  async inspectPhonePerms(device) {
+    const d = this.resolveAndroidDevice(device);
+    if (!d) throw new Error('未找到可检测的安卓设备');
+    const devId = d.id;
+    const serial = this.serial(devId);
+    const st = this.st[devId] || {};
+    const sl = this.sl();
+    const slOnline = !!(sl && sl.linkOnline && sl.linkOnline(devId));
+    const via = this.adbVia(devId) || (slOnline ? 'starlink' : null);
+
+    if (!serial) {
+      // ADB 离线时优雅降级：展示星链/无障碍已知状态，并引导在同页连接无线 ADB
+      const a11ySt = st.svc === true ? 'ok' : (st.svc === false ? 'fail' : 'warn');
+      const items = [
+        {
+          id: 'a11y',
+          name: '无障碍控制（群星 · 星链控制）',
+          status: a11ySt,
+          detail: st.svc === true ? '星链控制服务运行中（经星链直连）' : (st.svc === false ? '无障碍服务未开启，请先连无线 ADB 一键开启或在手机系统设置打开' : 'ADB 离线，无法读取详细开关状态'),
+          fixable: false
+        },
+        {
+          id: 'wss',
+          name: '系统安全设置（WRITE_SECURE_SETTINGS）',
+          status: 'warn',
+          detail: '需要无线 / 有线 ADB 在线才能检测与授权（授权后支持无障碍被杀自愈）',
+          fixable: false
+        },
+        {
+          id: 'clip',
+          name: '剪贴板读写与后台守护（starry_clipd）',
+          status: 'warn',
+          detail: '需要无线 / 有线 ADB 在线才能检测剪贴板权限与守护进程',
+          fixable: false
+        },
+        {
+          id: 'notif',
+          name: '通知使用权与敏感通知（验证码 / 私信）',
+          status: 'warn',
+          detail: '需要无线 / 有线 ADB 在线才能检测通知监听与敏感通知权限',
+          fixable: false
+        },
+        {
+          id: 'battery',
+          name: '后台保活（电池优化白名单）',
+          status: 'warn',
+          detail: '需要无线 / 有线 ADB 在线才能检测电池优化白名单',
+          fixable: false
+        },
+        {
+          id: 'wadb',
+          name: '无线调试与免过期保活',
+          status: 'fail',
+          detail: slOnline ? '星链在线，但当前未连 ADB；可在下方「无线 ADB」一键连接并检测全部权限' : '当前未连 ADB，请先在下方「无线 ADB」完成配对或连接',
+          fixable: false
+        }
+      ];
+      return {
+        device: devId,
+        name: d.name,
+        adbOnline: false,
+        slOnline,
+        via,
+        checkedAt: Date.now(),
+        root: false,
+        shizuku: false,
+        keeper: false,
+        summary: {
+          ok: items.filter(x => x.status === 'ok').length,
+          warn: items.filter(x => x.status === 'warn').length,
+          fail: items.filter(x => x.status === 'fail').length,
+          total: items.length
+        },
+        items
+      };
+    }
+
+    const r = await this.adb(['-s', serial, 'shell', PHONE_PERM_PROBE], 15000);
+    const parsed = CtlAdapter.parsePhonePerms(r.out || '', { svcLive: st.svc });
+    return Object.assign({
+      device: devId,
+      name: d.name,
+      adbOnline: true,
+      slOnline,
+      serial,
+      via,
+      checkedAt: Date.now()
+    }, parsed);
+  }
+
+  async repairPhonePerms(device, only) {
+    const d = this.resolveAndroidDevice(device);
+    if (!d) throw new Error('未找到可修复的安卓设备');
+    const devId = d.id;
+    const serial = this.serial(devId);
+    if (!serial) throw new Error(`${d.name} 未连接 ADB，请先在下方「无线 ADB」连上后再一键修复`);
+    const target = only ? String(only) : 'all';
+    const done = [];
+
+    if (target === 'all' || target === 'a11y') {
+      const r = await this.adb(['-s', serial, 'shell', ENABLE], 20000);
+      if (/ok/.test(r.out || '')) done.push('无障碍控制');
+      if (this.st[devId]) this.st[devId].chk = 0;
+    }
+    if (target === 'all' || target === 'wss') {
+      await this.adb(['-s', serial, 'shell', 'pm grant com.starry.link android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo ok'], 12000);
+      done.push('WRITE_SECURE_SETTINGS');
+    }
+    if (target === 'all' || target === 'clip') {
+      await this.adb(['-s', serial, 'shell', 'appops set com.starry.link WRITE_CLIPBOARD allow 2>/dev/null; appops set com.starry.link READ_CLIPBOARD allow 2>/dev/null; echo ok'], 12000);
+      try {
+        if (this.hub.adapter('clip')) await this.hub.action('clip', 'fixPhoneClip', { device: devId });
+      } catch (e) {}
+      done.push('剪贴板读写与守护');
+    }
+    if (target === 'all' || target === 'notif') {
+      await this.adb(['-s', serial, 'shell', `cmd notification allow_listener ${NOTIF_COMP} 2>/dev/null; appops set com.starry.link RECEIVE_SENSITIVE_NOTIFICATIONS allow 2>/dev/null; echo ok`], 12000);
+      done.push('通知使用权与敏感通知');
+    }
+    if (target === 'all' || target === 'battery') {
+      await this.adb(['-s', serial, 'shell', 'dumpsys deviceidle whitelist +com.starry.link 2>/dev/null; echo ok'], 12000);
+      done.push('电池优化白名单');
+    }
+    if (target === 'all' || target === 'wadb') {
+      await this.adb(['-s', serial, 'shell', 'settings put global adb_allowed_connection_time 0 2>/dev/null; settings put global adb_enabled 1 2>/dev/null; settings put global adb_wifi_enabled 1 2>/dev/null; echo ok'], 12000);
+      done.push('无线调试免过期');
+    }
+
+    const report = await this.inspectPhonePerms(devId);
+    const msg = `${d.name} 已修复：${done.join('、')}（${report.summary.ok}/${report.summary.total} 项正常）`;
+    this.L(msg);
+    return { message: msg, report };
+  }
+
   actions() {
     const X = op => async ({ device, ...a }) => { const r = await this.exec(device, op, a); this.L(device + ' ' + op + ' → ' + r.via); return r; };
     return {
@@ -145,9 +308,142 @@ class CtlAdapter extends Adapter {
         if (this.st[device]) this.st[device].chk = 0;
         return '已打开星链控制（手机上要装群星链接 0.6.0 以上）';
       },
+      // Mac 本机权限检测（Mac 端星枢顶部卡片）
+      macPerms: async () => {
+        if (mac.MAC) return mac.checkPerms(this.hub);
+        // Windows / 其他桌面平台的兜底诊断
+        const adbOk = !!this.hub.tool('adb');
+        const items = [
+          { id: 'hub', name: '群星中台服务', status: 'ok', detail: `${process.platform} · ${os.hostname()} 运行中` },
+          { id: 'tools', name: '本机 ADB 工具链', status: adbOk ? 'ok' : 'fail', detail: adbOk ? 'adb 已就绪' : '未找到 adb' }
+        ];
+        return {
+          platform: process.platform,
+          host: os.hostname(),
+          checkedAt: Date.now(),
+          summary: { ok: items.filter(x => x.status === 'ok').length, warn: 0, fail: items.filter(x => x.status === 'fail').length, total: items.length },
+          items
+        };
+      },
+      openMacPerm: async ({ key }) => mac.openPermSettings(key),
+      // 手机本机权限检测（手机端星枢顶部卡片，也可在 Mac 端抽查指定手机）
+      phonePerms: async ({ device } = {}) => this.inspectPhonePerms(device),
+      fixPhonePerms: async ({ device, only } = {}) => this.repairPhonePerms(device, only),
     };
   }
 }
+
+// 解析单条 adb shell 手机权限探测输出 → 6 项标准化体检清单
+CtlAdapter.parsePhonePerms = function (raw, ctx = {}) {
+  const kv = {};
+  for (const line of String(raw || '').split(/\r?\n/)) {
+    const idx = line.indexOf('=');
+    if (idx <= 0) continue;
+    kv[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+  }
+  const a11yEn = kv.A11Y_EN === '1';
+  const a11yHas = (kv.A11Y_SVCS || '').includes(CTL_COMP);
+  const a11yOk = a11yEn && a11yHas;
+
+  const wssOk = /granted=true/i.test(kv.WSS || '');
+
+  const wclipOk = /\ballow\b/i.test(kv.WCLIP || '');
+  const rclipOk = /\ballow\b/i.test(kv.RCLIP || '');
+  const clipdPid = /^\d+/.test(kv.CLIPD || '') ? kv.CLIPD.match(/^\d+/)[0] : '';
+  const clipStatus = (wclipOk && rclipOk && clipdPid) ? 'ok' : ((wclipOk && rclipOk) ? 'warn' : 'fail');
+
+  const notifHas = (kv.NOTIF || '').includes(NOTIF_COMP);
+  const sensOk = /\ballow\b/i.test(kv.SENS || '');
+  const notifStatus = (notifHas && sensOk) ? 'ok' : (notifHas ? 'warn' : 'fail');
+
+  const batteryOk = (kv.IDLE || '').includes('com.starry.link');
+
+  const wadbEn = kv.WADB_EN === '1';
+  const wadbNeverExpire = kv.WADB_TIME === '0';
+  const hasRoot = /uid=0\b/.test(kv.ROOT || '');
+  const hasShizuku = /^package:/i.test(kv.SHIZUKU || '');
+  const hasKeeper = /adb_wifi_keeper/.test(kv.KEEPER || '');
+  const wadbStatus = (wadbEn && wadbNeverExpire) ? 'ok' : (wadbEn || wadbNeverExpire ? 'warn' : 'fail');
+
+  const envTags = [
+    wadbEn ? '无线调试已开' : '无线调试未开',
+    wadbNeverExpire ? '配对永不过期' : '未设免 7 天过期',
+    hasRoot ? (hasKeeper ? 'Root 守护已装' : 'Root 可用') : null,
+    hasShizuku ? 'Shizuku 已装' : null
+  ].filter(Boolean);
+
+  const items = [
+    {
+      id: 'a11y',
+      name: '无障碍控制（群星 · 星链控制）',
+      status: a11yOk ? 'ok' : 'fail',
+      detail: a11yOk
+        ? (ctx.svcLive === false ? '系统已勾选，正在等待服务重新绑定（可点修复重拉）' : '已开启：支持星链免 ADB 读屏、点按与中文输入')
+        : '未开启：仅能用基础 ADB 坐标点击，无法读控件树与星链操控',
+      fixable: true
+    },
+    {
+      id: 'wss',
+      name: '系统安全设置（WRITE_SECURE_SETTINGS）',
+      status: wssOk ? 'ok' : 'fail',
+      detail: wssOk
+        ? '已授权：无障碍被杀或切网后手机可自动自愈恢复'
+        : '未授权：授予后无需连电脑即可自愈无障碍与免 Root 无线调试保活',
+      fixable: true
+    },
+    {
+      id: 'clip',
+      name: '剪贴板读写与后台守护（starry_clipd）',
+      status: clipStatus,
+      detail: clipStatus === 'ok'
+        ? `读写均已放行 · 守护进程运行中（PID ${clipdPid}），支持自动同步剪贴板`
+        : (wclipOk && rclipOk
+          ? '读写权限已放行，但 starry_clipd 守护未运行（点修复自动拉起）'
+          : `剪贴板权限缺失（写：${wclipOk ? '允许' : '拒绝'} / 读：${rclipOk ? '允许' : '拒绝'}）`),
+      fixable: true
+    },
+    {
+      id: 'notif',
+      name: '通知使用权与敏感通知（验证码 / 私信）',
+      status: notifStatus,
+      detail: notifStatus === 'ok'
+        ? '通知监听与敏感通知（OTP 验证码）均已放行'
+        : (notifHas
+          ? '通知监听已开，但敏感通知受限（可能导致手机验证码被系统隐藏）'
+          : '未开启通知使用权：电脑无法接收和回复手机通知'),
+      fixable: true
+    },
+    {
+      id: 'battery',
+      name: '后台保活（电池优化白名单）',
+      status: batteryOk ? 'ok' : 'warn',
+      detail: batteryOk
+        ? '已加入系统电池优化白名单，息屏与后台连接更稳定'
+        : '未加入电池优化白名单：锁屏或久放后台容易被系统杀掉断连',
+      fixable: true
+    },
+    {
+      id: 'wadb',
+      name: '无线调试与免过期保活',
+      status: wadbStatus,
+      detail: envTags.join(' · '),
+      fixable: true
+    }
+  ];
+
+  return {
+    root: hasRoot,
+    shizuku: hasShizuku,
+    keeper: hasKeeper,
+    summary: {
+      ok: items.filter(x => x.status === 'ok').length,
+      warn: items.filter(x => x.status === 'warn').length,
+      fail: items.filter(x => x.status === 'fail').length,
+      total: items.length
+    },
+    items
+  };
+};
 
 // 控件列表 → 给人 / AI 看的文字：每行一个，[可点] 文字 (id) @中心坐标
 CtlAdapter.uiText = function (r) {

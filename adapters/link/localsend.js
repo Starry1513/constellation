@@ -30,7 +30,7 @@ class LocalSendAdapter extends Adapter {
   info() { return { alias: this.alias, version: '2.1', deviceModel: 'Windows', deviceType: 'desktop', fingerprint: this.fp, port: PORT, protocol: 'https', download: false }; }
   L(m) { const d = new Date(); this.logs.push(d.toTimeString().slice(0, 8) + ' ' + m); if (this.logs.length > 80) this.logs.splice(0, 30); }
   save() { try { fs.writeFileSync(this.dbFile + '.tmp', JSON.stringify(this.db, null, 1)); fs.renameSync(this.dbFile + '.tmp', this.dbFile); } catch (e) {} }
-  toast(t, b, u) { const s = this.hub.adapter('starlink'); if (s && s.toast) try { s.toast(t, b, u); } catch (e) {} }
+  toast(t, b, u, opts) { const s = this.hub.adapter('starlink'); if (s && s.toast) try { s.toast(t, b, u, opts); } catch (e) {} }
   push() { setTimeout(() => this.hub.poll().catch(() => {}), 50); }
 
   addPeer(o, ip) {
@@ -114,7 +114,13 @@ class LocalSendAdapter extends Adapter {
       const ans = await new Promise(ok => {
         this.pending[pid] = { id: pid, alias: name, fp, ip, files: list.map(f => ({ name: f.name, size: f.size })), text: isText(list) ? list[0].preview : null, at: Date.now(), ok };
         const port = (this.hub && this.hub.cfg && this.hub.cfg.port) || 8787;
-        this.toast('LocalSend · ' + name, '想发来 ' + what + '（点开去「连接」里接收）', `http://127.0.0.1:${port}/#starlink`);
+        this.toast('LocalSend · ' + name, '想发来 ' + what, `http://127.0.0.1:${port}/#starlink`, {
+          category: 'starry.localsend',
+          actions: {
+            once: { adapter: 'localsend', action: 'answer', args: { id: pid, ans: 'once' } },
+            no: { adapter: 'localsend', action: 'answer', args: { id: pid, ans: 'no' } }
+          }
+        });
         this.push();
         setTimeout(() => ok('timeout'), WAIT_MS);
       });

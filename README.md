@@ -28,10 +28,10 @@
 - **智能学习 / 摸鱼时间统计**：实时统计每日学习与摸鱼时长，基于浏览器窗口标题自动分类；刷 B 站时能针对具体 UP 主细粒度分析（学习/知识类 UP 主归入学习，娱乐类 UP 主归入摸鱼）；离开电脑较久返回时自动弹出通知询问离线去向，支持自由选择归类（去别处学习、摸鱼、吃饭等）
 - Windows 专用的小功能在 Mac 上默认关掉：实时字幕、Wallpaper Engine、平板模块、定位、维护
 
-## 接口(给 Starry Hub 界面用)
-- `GET  /api/state`   —— 当前完整状态快照(JSON)
-- `GET  /api/stream`  —— SSE 实时推送,状态一变就推
-- `POST /api/action`  —— `{ "adapter":"adb","action":"shell","args":{"device":"pad","cmd":"..."} }`
+## 接口
+- **面板内部接口**：`GET /api/state`（快照）、`GET /api/stream`（SSE 推送）、`POST /api/action`（适配器动作）
+- **对外统一总线（Device Mesh API `v1`）**：面向外部工具、脚本、独立小 App 与 AI 的 4 条标准管道（`/v1/devices`、`/v1/events`、`/v1/capabilities` + `/v1/devices/:id/invoke`、`/v1/devices/:id/screen` + `/v1/devices/:id/files`），详见 [docs/API-v1.md](docs/API-v1.md)
+- **MCP 接口**：Streamable HTTP（`POST /mcp`）与本机 Stdio 桥接，详见 [docs/MCP.md](docs/MCP.md)
 
 ## 结构
 ```
@@ -55,4 +55,4 @@ adapters/
 2. config.json 的 adapters 里加 `"xxx": true`。
 3. 完事 —— hub 和界面不用改。
 
-路线图见项目蓝图 constellation-blueprint.md。
+架构分层、UI 演进规划与对外总线设计见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。

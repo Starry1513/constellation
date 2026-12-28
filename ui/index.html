@@ -167,7 +167,7 @@ input[type=range]{width:140px;accent-color:var(--acc)}
 .colors button{width:24px;height:24px;border-radius:50%;border:2px solid transparent;cursor:pointer}
 .colors button.on{border-color:#fff;box-shadow:0 0 12px currentColor}
 .muted{color:var(--faint);font-size:12px}
-.toast{position:fixed;left:50%;bottom:18px;transform:translate(-50%,16px);opacity:0;pointer-events:none;transition:.25s;padding:10px 15px;border-radius:13px;font-size:13px;max-width:min(92vw,520px);white-space:pre-wrap;z-index:9;background:rgba(20,26,48,.86);border:1px solid var(--edge);backdrop-filter:blur(14px)}
+.toast{position:fixed;left:50%;bottom:82px;transform:translate(-50%,16px);opacity:0;pointer-events:none;transition:.25s;padding:10px 15px;border-radius:13px;font-size:13px;max-width:min(92vw,520px);white-space:pre-wrap;z-index:9998;background:rgba(20,26,48,.92);border:1px solid var(--edge);backdrop-filter:blur(14px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .toast.err{border-color:rgba(255,138,138,.5)}
 dialog{border:1px solid var(--edge);border-radius:16px;padding:16px;width:min(92vw,420px);color:var(--text);background:rgba(18,22,42,.92);backdrop-filter:blur(20px)}
@@ -251,6 +251,37 @@ html.sp-logo header .logo{visibility:hidden}
 .wsw.on{color:var(--text)}.wsw.on i{background:color-mix(in srgb,var(--acc) 60%,transparent)}.wsw.on i::after{left:15px;background:#fff}
 .wdbadge{font-size:11px;border-radius:8px;padding:0 7px;border:1px solid var(--edge);color:var(--dim);margin-left:auto}
 .wdbadge.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+.wdbadge.warn{color:#ffd98a;border-color:rgba(255,217,138,.4)}
+.wdbadge.err{color:#ff7b7b;border-color:rgba(255,123,123,.4)}
+.wd-presets{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}
+.wd-preset{background:rgba(255,255,255,.045);border:1px solid var(--edge);color:var(--dim);border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer;transition:.16s;font-family:inherit}
+.wd-preset:hover{color:var(--text);border-color:rgba(255,255,255,.22)}
+.wd-preset.on{color:var(--text);background:color-mix(in srgb,var(--acc) 22%,transparent);border-color:color-mix(in srgb,var(--acc) 55%,transparent)}
+.wd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 10px;margin:8px 0 6px}
+.wd-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.wd-field.full{grid-column:1/-1}
+.wd-field label{font-size:11.5px;color:var(--dim)}
+.wd-field input,.wd-field select{width:100%;height:34px;padding:5px 10px;font-size:13px}
+.wd-pass-wrap{display:flex;gap:6px;align-items:center}
+.wd-pass-wrap input{flex:1}
+.wd-hint{font-size:11.5px;color:var(--dim);margin:2px 0 6px;line-height:1.45}
+.wd-feedback{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.5;background:rgba(255,255,255,.035);border:1px solid var(--edge);color:var(--dim);display:none}
+.wd-feedback.show{display:block}
+.wd-feedback.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent);background:color-mix(in srgb,var(--ok) 9%,transparent)}
+.wd-feedback.err{color:#ff8a8a;border-color:rgba(255,123,123,.38);background:rgba(255,123,123,.08)}
+.wd-mods{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.07);font-size:11.5px;color:var(--dim)}
+@media(max-width:640px){.wd-grid{grid-template-columns:1fr}}
+.perm-row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.07)}
+.perm-row:first-child{border-top:0;padding-top:2px}
+.perm-dot{width:8px;height:8px;border-radius:50%;flex:none;margin-top:6px;background:rgba(255,255,255,.25)}
+.perm-dot.ok{background:var(--ok);box-shadow:0 0 8px color-mix(in srgb,var(--ok) 55%,transparent)}
+.perm-dot.warn{background:#ffd98a;box-shadow:0 0 8px rgba(255,217,138,.45)}
+.perm-dot.fail{background:#ff7b7b;box-shadow:0 0 8px rgba(255,123,123,.45)}
+.perm-body{flex:1;min-width:0}
+.perm-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.perm-head b{font-size:13px;font-weight:600}
+.perm-desc{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.45;word-break:break-word}
+.perm-act{flex:none;display:flex;gap:6px;align-items:center}
 
 /* 学习记录：几点到几点在干啥 */
 .srec{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}.srec:last-child{border:0}
@@ -279,6 +310,85 @@ main select option{background:#141632;color:var(--text)}
 .sln .x{margin-left:auto;padding:1px 8px}
 .slc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:6px;margin-bottom:6px;align-items:center}
 html.is-mobile [data-pc]{display:none!important}
+/* 安卓灵动岛（默认贴顶边隐藏，悬停或点击自动滑出） */
+#island-wrap{position:fixed;top:0;left:50%;transform:translateX(-50%) translateY(-28px);z-index:9990;display:none;flex-direction:column;align-items:center;padding-top:4px;pointer-events:auto;font-family:system-ui,-apple-system,"PingFang SC",sans-serif;transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .2s}
+#island-wrap.show{display:flex}
+#island-wrap:hover,#island-wrap.open{transform:translateX(-50%) translateY(6px)}
+#island-wrap::after{content:"";display:block;width:48px;height:4px;border-radius:99px;background:var(--isl-col,#FB7299);opacity:.78;margin-top:4px;transition:opacity .2s}
+#island-wrap:hover::after,#island-wrap.open::after{opacity:0;height:0;margin-top:0}
+#island-pill{display:flex;align-items:center;gap:8px;background:rgba(10,12,20,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 8px 5px 11px;box-shadow:0 10px 30px rgba(0,0,0,.48);cursor:pointer;max-width:min(420px,88vw);transition:transform .22s cubic-bezier(.22,1,.36,1),border-color .2s}
+#island-pill:hover{transform:scale(1.02);border-color:rgba(255,217,138,.45)}
+#island-eq{display:inline-flex;align-items:flex-end;gap:2px;height:12px;width:12px;flex-shrink:0}
+#island-eq i{display:block;width:2.5px;border-radius:2px;background:var(--isl-col,#FB7299);height:4px}
+#island-wrap.playing #island-eq i:nth-child(1){animation:ieq .7s infinite ease-in-out}
+#island-wrap.playing #island-eq i:nth-child(2){animation:ieq .55s .15s infinite ease-in-out}
+#island-wrap.playing #island-eq i:nth-child(3){animation:ieq .65s .3s infinite ease-in-out}
+@keyframes ieq{0%,100%{height:3px}50%{height:12px}}
+#island-ptitle{font-size:12.5px;font-weight:500;color:#f3f5ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+#island-pdev{font-size:10.5px;color:#9aa3c4;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:99px;flex-shrink:0}
+#island-pbtn{border:0;background:rgba(255,255,255,.12);color:#fff;width:24px;height:24px;border-radius:50%;cursor:pointer;display:grid;place-items:center;font-size:11px;flex-shrink:0}
+#island-pbtn:hover{background:rgba(255,217,138,.28);color:#ffd98a}
+#island-card{display:none;margin-top:6px;width:min(360px,92vw);background:rgba(12,14,24,.95);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:13px 15px;box-shadow:0 18px 48px rgba(0,0,0,.62);color:#eef1ff}
+#island-wrap.open #island-card{display:block;animation:ipop .22s cubic-bezier(.22,1,.36,1)}
+#clip-island{position:fixed;top:10px;left:50%;transform:translateX(-50%) translateY(-110px) scale(.86);opacity:0;pointer-events:none;z-index:9995;display:flex;align-items:center;gap:10px;max-width:min(368px,calc(100vw - 24px));min-width:min(280px,calc(100vw - 24px));padding:9px 10px 9px 11px;border-radius:28px;background:rgba(13,16,23,.95);border:1px solid rgba(251,114,153,.52);box-shadow:0 12px 32px rgba(0,0,0,.52),0 0 0 1px rgba(255,255,255,.05) inset;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);color:#f6f8fc;font-family:system-ui,-apple-system,"PingFang SC",sans-serif;transition:transform .28s cubic-bezier(.22,1.2,.36,1),opacity .22s}
+#clip-island.show{transform:translateX(-50%) translateY(0) scale(1);opacity:1;pointer-events:auto}
+#clip-island .ci-ico{width:34px;height:34px;border-radius:9px;object-fit:cover;flex:none;background:#1a1e29}
+#clip-island .ci-txt{flex:1;min-width:0}
+#clip-island .ci-t{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#clip-island .ci-s{font-size:11px;color:#a9b4c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+#clip-island .ci-go{flex:none;border:0;border-radius:16px;padding:6px 12px;background:#FB7299;color:#fff;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+#clip-island .ci-go:active{transform:scale(.95)}
+#clip-island .ci-x{flex:none;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#e6ecf8;font-size:15px;line-height:1;display:grid;place-items:center;cursor:pointer}
+/* 开发者 / 完整测试模式（仅作用于星枢）：默认隐藏说明书与测试调试面板，一开全部回归 */
+html:not(.dev-mode) [data-dev="1"]{display:none !important}
+html:not(.dev-mode) .wadb-drawer:not(.open){display:none !important}
+html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !important}
+/* 星枢状态胶囊 */
+.cb-pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid var(--edge);cursor:pointer;transition:background .15s,border-color .15s}
+.cb-pill:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.24)}
+.cb-pill.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 38%,transparent);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.cb-pill.warn{color:var(--relay);border-color:color-mix(in srgb,var(--relay) 42%,transparent);background:color-mix(in srgb,var(--relay) 12%,transparent)}
+.cb-pill.err{color:#ff7b7b;border-color:rgba(255,123,123,.42);background:rgba(255,123,123,.12)}
+@keyframes ipop{from{opacity:0;transform:translateY(-6px) scale(.96)}to{opacity:1;transform:none}}
+.isl-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11.5px;color:#9aa3c4}
+.isl-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.08);color:#fff;font-weight:500}
+.isl-title{font-size:14px;font-weight:600;color:#fff;line-height:1.35;word-break:break-word}
+.isl-sub{font-size:12px;color:#9aa3c4;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.isl-ctrls{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 10px}
+.isl-cbtn{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#fff;width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:15px;display:grid;place-items:center}
+.isl-cbtn:hover{border-color:rgba(255,217,138,.55);background:rgba(255,255,255,.12)}
+.isl-cbtn.main{width:44px;height:44px;font-size:18px;background:var(--isl-col,#FB7299);border-color:transparent;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.isl-vol{display:flex;align-items:center;gap:8px;margin-top:4px}
+.isl-vol input[type=range]{flex:1;accent-color:var(--isl-col,#FB7299);cursor:pointer}
+.isl-foot{display:flex;gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.08)}
+.isl-foot button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#cbd5f5;border-radius:9px;padding:6px 8px;font-size:11.5px;cursor:pointer;white-space:nowrap}
+.isl-foot button:hover{border-color:rgba(255,217,138,.45);color:#ffd98a}
+.isl-foot button.isl-pri{background:rgba(99,102,241,.24);border-color:rgba(129,140,248,.42);color:#e0e7ff}
+.isl-foot button.isl-ok{background:rgba(16,185,129,.22);border-color:rgba(52,211,153,.4);color:#d1fae5}
+.isl-sec{margin-top:9px;padding-top:9px;border-top:1px solid rgba(255,255,255,.08)}
+.isl-sech{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#9aa3c4;margin-bottom:6px;gap:8px}
+.isl-sech span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cbd5f5;max-width:210px}
+.isl-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.isl-apps button{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:#e2e8f0;border-radius:9px;padding:5px 7px;font-size:11.5px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.isl-apps button:hover{border-color:rgba(255,217,138,.45);color:#ffd98a;background:rgba(255,255,255,.1)}
+.isl-appimg{width:17px;height:17px;border-radius:4px;object-fit:cover;flex-shrink:0;display:block;border:1px solid rgba(255,255,255,.15)}
+.isl-pimg{width:18px;height:18px;border-radius:5px;object-fit:cover;flex-shrink:0;display:block;border:1px solid rgba(255,255,255,.16)}
+.isl-svg{width:14px;height:14px;flex-shrink:0;display:block}
+.ui-ico{width:15px;height:15px;vertical-align:-2.5px;display:inline-block;object-fit:contain;flex-shrink:0}
+.ui-ico-lg{width:20px;height:20px;display:inline-block;object-fit:contain;flex-shrink:0}
+#nav .ng{display:flex;align-items:center;gap:6px}
+#nav button{display:flex;align-items:center;gap:8px;width:100%;text-align:left}
+#nav button .ntxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nav button .ntag{font-size:10.5px;color:var(--muted);padding:1px 6px;border-radius:99px;border:1px solid var(--edge);flex-shrink:0}
+.eco-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.eco-card{padding:13px 14px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--edge);display:flex;flex-direction:column;gap:8px;transition:border-color .18s,transform .18s}
+.eco-card:hover{border-color:rgba(255,217,138,.45);transform:translateY(-1px)}
+.eco-top{display:flex;align-items:center;gap:9px}
+.eco-icon{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--edge);display:grid;place-items:center;flex-shrink:0}
+.eco-badge{font-size:10.5px;padding:1px 7px;border-radius:99px;border:1px solid var(--edge);color:var(--muted)}
+.eco-badge.v1{color:#8ad8ff;border-color:rgba(138,216,255,.35)}
+.eco-badge.svc{color:#ffd98a;border-color:rgba(255,217,138,.35)}
+.eco-badge.in{color:#7ee8b0;border-color:rgba(126,232,176,.35)}
 </style>
 <script>if(window.StarryNative||/StarryHubAndroid|Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))document.documentElement.classList.add('is-mobile');</script>
 <link rel="stylesheet" href="linear.css">
@@ -333,7 +443,9 @@ html.is-mobile [data-pc]{display:none!important}
   document.addEventListener('DOMContentLoaded',function(){
     if(!document.querySelector('header .logo')){ sp.remove(); H.classList.remove('sp-cover','sp-logo'); return; }
     tryPlay();
+    setTimeout(play,1200);   // 安卓 WebView 预加载时 visibilityState 可能延迟切到 visible，兜底防卡死在启动遮罩
   });
+  if(document.readyState!=='loading') setTimeout(play,300);
   document.addEventListener('visibilitychange',function(){ if(document.readyState!=='loading') tryPlay(); });
   // 托盘程序打开面板时会发 'shown'
   try{ window.chrome.webview.addEventListener('message',function(e){ if(e.data==='shown'&&document.readyState!=='loading') play(); }); }catch(e){}
@@ -342,6 +454,62 @@ html.is-mobile [data-pc]{display:none!important}
 })();
 </script>
 <div id="wall"></div><div id="tint"></div><div id="neb"></div><canvas id="sky"></canvas>
+<div id="clip-island" role="region" aria-label="B站链接快捷跳转灵动岛">
+  <img id="ci-ico" class="ci-ico" src="/icons/apps/tv.danmaku.bili.png" alt="B站">
+  <div class="ci-txt" onclick="islOpenClipLink()" style="cursor:pointer">
+    <div class="ci-t" id="ci-title">检测到 B站链接</div>
+    <div class="ci-s" id="ci-sub">点击直接跳转哔哩哔哩</div>
+  </div>
+  <button class="ci-go" id="ci-go" onclick="islOpenClipLink()">打开 B站</button>
+  <button class="ci-x" onclick="islDismissClipLink()" title="收起">×</button>
+</div>
+<div id="island-wrap" data-pc="1">
+  <div id="island-pill" onclick="islToggle()" title="点击展开群星灵动岛（媒体控制 · 跨端接力 · 单应用窗口）">
+    <span id="island-eq"><i></i><i></i><i></i></span>
+    <img id="island-picon" class="isl-pimg" src="/icons/starry_512.png" alt="">
+    <span id="island-ptitle">群星灵动岛</span>
+    <span id="island-pdev"></span>
+    <button id="island-pbtn" onclick="event.stopPropagation();islPillAct()" title="播放 / 暂停"></button>
+  </div>
+  <div id="island-card">
+    <div class="isl-top">
+      <span class="isl-badge" id="isl-app"><img class="isl-appimg" src="/icons/starry_512.png" alt=""><span>群星灵动岛</span></span>
+      <span id="isl-dev"></span>
+      <span style="flex:1"></span>
+      <span id="isl-state"></span>
+      <button style="border:0;background:transparent;color:#9aa3c4;cursor:pointer;display:grid;place-items:center;padding:2px" onclick="islToggle(false)" title="收起"><svg class="isl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div id="isl-media-box">
+      <div class="isl-title" id="isl-title">—</div>
+      <div class="isl-sub" id="isl-artist"></div>
+      <div class="isl-ctrls">
+        <button class="isl-cbtn" onclick="islCmd('prev')" title="上一首 / 上一个视频"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+        <button class="isl-cbtn main" id="isl-playbtn" onclick="islCmd('play_pause')" title="播放 / 暂停"></button>
+        <button class="isl-cbtn" onclick="islCmd('next')" title="下一首 / 下一个视频"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+      </div>
+      <div class="isl-vol" id="isl-volrow">
+        <button class="isl-cbtn" style="width:28px;height:28px" onclick="islCmd('mute')" title="静音"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
+        <input type="range" id="isl-vol" min="0" max="150" value="80" onchange="islSetVol(this.value)">
+        <span id="isl-voltxt" style="font-size:11px;color:#9aa3c4;min-width:30px;text-align:right">—</span>
+      </div>
+    </div>
+    <div class="isl-sec">
+      <div class="isl-sech"><span>跨端接力 Handoff</span><span id="isl-ho-hint">视频带时间戳 · 网页直达</span></div>
+      <div class="isl-foot" style="margin-top:0;padding-top:0;border-top:0">
+        <button class="isl-pri" onclick="islCmd('handoff_to_phone')" title="把电脑当前浏览器标签页（B站/YouTube 自动带时间戳）推送到手机打开"><svg class="isl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg><span>电脑 → 手机</span></button>
+        <button class="isl-ok" onclick="islCmd('handoff_to_pc')" title="把手机正在看的 B站/YouTube（带时间戳）、浏览器页面或复制链接接力到电脑打开"><svg class="isl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg><span>手机 → 电脑</span></button>
+      </div>
+    </div>
+    <div class="isl-sec">
+      <div class="isl-sech"><span>单应用独立窗口（不占手机屏）</span><span id="isl-fg-hint"></span></div>
+      <div class="isl-apps" id="isl-quick-apps"></div>
+    </div>
+    <div class="isl-foot">
+      <button onclick="islCmd('mirror_app')"><svg class="isl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="2"/><rect x="7" y="8" width="14" height="12" rx="2"/></svg><span>单窗当前 App</span></button>
+      <button onclick="islCmd('open_app')"><svg class="isl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span>手机切到前台</span></button>
+    </div>
+  </div>
+</div>
 <div class="app">
   <header>
     <button class="btn" id="menubtn" title="菜单" aria-label="菜单" style="padding:5px 8px">☰</button>
@@ -360,23 +528,24 @@ html.is-mobile [data-pc]{display:none!important}
   <div id="subnav"></div>
   <div id="scrim"></div>
   <nav id="nav">
-    <div class="ng">总览</div>
-    <button data-tab="overview" class="on">概览</button>
-    <div class="ng">连接</div>
-    <button data-tab="control">星枢</button>
-    <div class="ng">服务</div>
-    <button data-tab="music" data-need="music" data-pc="1">音乐</button>
-    <div class="ng">小功能</div>
-    <button data-tab="study" data-need="study">学习</button>
-    <button data-tab="stats" data-need="study">统计</button>
-    <button data-tab="english" data-need="notebook">英语</button>
-    <button data-tab="cap" data-need="caption">字幕</button>
-    <button data-tab="mem" data-need="memory">内存管家</button>
-    <button data-tab="modpg" data-need="modules">平板模块</button>
-    <div class="ng">系统</div>
-    <button data-tab="feat">功能管理</button>
-    <button data-tab="console">控制台</button>
-    <button data-tab="settings">设置</button>
+    <div class="ng"><img class="ui-ico" src="/icons/ui/core.svg" alt=""><span>核心底座 · CORE</span></div>
+    <button data-tab="overview" class="on"><img class="ui-ico" src="/icons/ui/mesh.svg" alt=""><span class="ntxt">群星互联</span></button>
+    <button data-tab="control"><img class="ui-ico" src="/icons/ui/bus.svg" alt=""><span class="ntxt">星枢总线</span><span class="ntag">v1</span></button>
+    <div class="ng"><img class="ui-ico" src="/icons/ui/plugins.svg" alt=""><span>扩展生态 · PLUGINS</span></div>
+    <button data-tab="plugins"><img class="ui-ico" src="/icons/ui/plugins.svg" alt=""><span class="ntxt">生态中心</span><span class="ntag">总览</span></button>
+    <button data-tab="deck" data-need="deck"><img class="ui-ico" src="/icons/ui/tablet.svg" alt=""><span class="ntxt">快捷面板</span><span class="ntag">v1</span></button>
+    <button data-tab="media" data-need="media" data-pc="1"><img class="ui-ico" src="/icons/ui/media.svg" alt=""><span class="ntxt">媒体登录</span><span class="ntag">服务</span></button>
+    <button data-tab="music" data-need="music" data-pc="1"><img class="ui-ico" src="/icons/ui/music.svg" alt=""><span class="ntxt">群星音乐</span><span class="ntag">内置</span></button>
+    <button data-tab="study" data-need="study"><img class="ui-ico" src="/icons/ui/study.svg" alt=""><span class="ntxt">学习计时</span><span class="ntag">内置</span></button>
+    <button data-tab="stats" data-need="study"><img class="ui-ico" src="/icons/ui/stats.svg" alt=""><span class="ntxt">学习统计</span><span class="ntag">AI细分</span></button>
+    <button data-tab="english" data-need="notebook"><img class="ui-ico" src="/icons/ui/english.svg" alt=""><span class="ntxt">英语笔记本</span><span class="ntag">内置</span></button>
+    <button data-tab="cap" data-need="caption"><img class="ui-ico" src="/icons/ui/caption.svg" alt=""><span class="ntxt">实时字幕</span><span class="ntag">内置</span></button>
+    <button data-tab="mem" data-need="memory"><img class="ui-ico" src="/icons/ui/memory.svg" alt=""><span class="ntxt">内存管家</span><span class="ntag">内置</span></button>
+    <button data-tab="modpg" data-need="modules"><img class="ui-ico" src="/icons/ui/tablet.svg" alt=""><span class="ntxt">平板模块</span><span class="ntag">内置</span></button>
+    <div class="ng"><img class="ui-ico" src="/icons/ui/runtime.svg" alt=""><span>底座与系统 · RUNTIME</span></div>
+    <button data-tab="feat"><img class="ui-ico" src="/icons/ui/health.svg" alt=""><span class="ntxt">依赖与模块</span></button>
+    <button data-tab="console"><img class="ui-ico" src="/icons/ui/console.svg" alt=""><span class="ntxt">控制台</span></button>
+    <button data-tab="settings"><img class="ui-ico" src="/icons/ui/settings.svg" alt=""><span class="ntxt">设置</span></button>
   </nav>
   <main>
     <section id="overview" class="on">
@@ -385,8 +554,8 @@ html.is-mobile [data-pc]{display:none!important}
         <div class="glass card" id="usage"><div class="h">今日使用</div><div class="muted">等待数据…</div></div>
       </div>
       <div class="devs" id="devs"></div>
-      <div class="glass card"><div class="h">群星链接 · 发现与配对<span class="grow"></span><span id="slme" class="muted"></span>
-        <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" title="实测电脑到手机的剪贴板同步（校验手机是否真正写入）" onclick="act('clip','testSync')">测剪贴板</button><button class="btn" title="修复已连 ADB 的手机自动剪贴板同步（拔线后也有效）" onclick="act('clip','fixPhoneClip')">修剪贴板</button><button class="btn" title="同步所有设备最新地址并唤醒设备间直连（离电脑也能互相连）" onclick="act('starlink','meshSync')">设备互连</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
+      <div class="glass card"><div class="h">群星链接 · 发现与配对<span class="grow"></span><span id="slble" class="chip" style="font-size:11px">蓝牙：等待检测</span><span id="slme" class="muted"></span>
+        <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" title="打开星枢 · 权限检测与无线 ADB" onclick="goTab('wadb')">无线 ADB</button><button class="btn" title="实测电脑到手机的剪贴板同步（校验手机是否真正写入）" onclick="act('clip','testSync')">测剪贴板</button><button class="btn" title="修复已连 ADB 的手机自动剪贴板同步（拔线后也有效）" onclick="act('clip','fixPhoneClip')">修剪贴板</button><button class="btn" title="同步所有设备最新地址并唤醒设备间直连（离电脑也能互相连）" onclick="act('starlink','meshSync')">设备互连</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
         <div id="sldevs"><div class="muted">等待数据…</div></div>
         <div data-pc="1" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.07);font-size:12px">
           <span class="muted">接收文件保存路径：</span>
@@ -396,13 +565,13 @@ html.is-mobile [data-pc]{display:none!important}
           <button class="btn" id="slsavedef" style="height:24px;padding:0 9px;font-size:11.5px;display:none" onclick="act('starlink','setSaveDir',null,{dir:''})">恢复默认</button>
         </div></div>
       <div class="glass card"><div class="h">手机通知<span class="grow"></span><span id="slncount" class="muted"></span><button class="btn" onclick="act('starlink','notifClear')">清空</button></div>
-        <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会出现在这里，能直接回复（微信、短信这类带「回复」的）或者划掉。手机上要给「群星」打开通知使用权。</div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">手机上的通知会实时同步到这里，支持按私信 / 验证码分类查看、自动复制验证码或划掉。手机上要给「群星」打开通知使用权。</div>
         <div id="slnotifs"></div></div>
       <div class="glass card" id="lscard"><div class="h">LocalSend<span class="grow"></span><span id="lsme" class="muted"></span><button class="btn" onclick="act('localsend','scan')">找设备</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">装了 LocalSend 的手机、电脑（同一个 Wi-Fi）能直接把文件和文字发给群星，存到 下载\群星；群星也能发过去。第一次发来要在这里点「接收」。</div>
         <div id="lspend"></div><div id="lspeers"></div><div id="lsrecent"></div></div>
       <div class="glass card" id="slchatcard"><div class="h"><span class="fold-t" onclick="slFold()">群星聊天</span><span id="slpeek" class="muted"></span><span class="grow"></span><span id="slkoofr" class="muted"></span>
-        <button class="btn" onclick="act('starlink','koofrSync')">同步 Koofr</button><button class="btn foldbtn" id="slfoldbtn" title="折叠 / 展开" aria-label="折叠或展开聊天" onclick="slFold()"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+        <button class="btn" onclick="act('starlink','koofrSync')">同步 WebDAV</button><button class="btn foldbtn" id="slfoldbtn" title="折叠 / 展开" aria-label="折叠或展开聊天" onclick="slFold()"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
         <div id="slchat" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
         <form id="slform" style="display:flex;gap:8px;margin-top:10px"><input id="slmsg" autocomplete="off" placeholder="发给所有已配对的星…" style="flex:1;font:inherit;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--edge);border-radius:10px;padding:7px 10px"><button class="btn">发送</button></form></div>
       <div class="glass card"><div class="h">星链日志</div><pre id="sllog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
@@ -427,7 +596,7 @@ html.is-mobile [data-pc]{display:none!important}
     </section>
     <section id="study">
       <div class="glass card"><div class="h">群星学习<span class="grow"></span><span id="splan" class="muted"></span></div>
-        <div class="acts" style="margin:0"><button class="btn pri" onclick="goStats('stats')">📊 统计（每台设备干了啥）</button><button class="btn" onclick="goStats('plan')">📝 今日计划 / 复盘</button><button class="btn" onclick="goStats('list')">UP 主名单</button><button class="btn" title="安装油猴脚本：把群星学习（双语字幕/问 AI/收表达/计时/单词卡）直接嵌进 YouTube" onclick="window.open('/marks/starry-youtube.user.js')">▶ YouTube 油猴插件</button></div><div id="saway"></div></div>
+        <div class="acts" style="margin:0"><button class="btn pri" onclick="goStats('stats')"><img class="ui-ico" src="/icons/ui/stats.svg" alt=""> 统计（每台设备干了啥）</button><button class="btn" onclick="goStats('ai')"><img class="ui-ico" src="/icons/ui/ai.svg" alt=""> AI 细分类（DeepSeek）</button><button class="btn" onclick="goStats('plan')"><img class="ui-ico" src="/icons/ui/plan.svg" alt=""> 今日计划 / 复盘</button><button class="btn" onclick="goStats('list')">UP 主名单</button><button class="btn" title="安装油猴脚本：把群星学习（双语字幕/问 AI/收表达/计时/单词卡）直接嵌进 YouTube" onclick="window.open('/marks/starry-youtube.user.js')"><img class="ui-ico" src="/icons/ui/play.svg" alt=""> YouTube 油猴插件</button></div><div id="saway"></div></div>
       <div class="glass card" id="vocabcard"><div class="h">单词复习<span class="grow"></span><span id="vst" class="muted"></span></div><div id="vnow"></div><div id="vset"></div></div>
       <div class="glass card"><div class="h">现在<span class="grow"></span><span class="seg" id="smode"><button data-m="manual">手动</button><button data-m="auto">自动</button></span></div><div id="snow"></div></div>
       <div class="glass card"><div class="h">科目<span class="grow"></span><button class="btn" style="padding:3px 9px" onclick="sAddForm()">＋ 新科目</button></div><div id="sadd"></div><div id="ssubs"></div></div>
@@ -439,57 +608,132 @@ html.is-mobile [data-pc]{display:none!important}
       <div class="glass card" style="padding:0;margin-bottom:0;overflow:hidden"><iframe id="musicframe" title="群星音乐" style="display:block;width:100%;height:calc(100vh - 140px);min-height:480px;border:0;background:transparent" allow="autoplay"></iframe></div>
     </section>
 
-    <section id="wadb">
-      <div class="glass card">
-        <div class="h"><button class="btn" style="padding:3px 10px;margin-right:6px" onclick="goTab(wadbPrev||'overview')">← 返回</button>一、手动配对与连接（验证码 / QR Code）<span class="grow"></span><span id="wdtake" class="muted"></span><button class="btn" onclick="act('adb','wadbRefresh')">重新扫描</button></div>
-        <div class="muted" style="font-size:12px;margin-bottom:10px">设备上打开：开发者选项 → 无线调试。支持 <b>QR Code 扫码</b> 或 <b>6 位验证码</b> 两种手动配对方式；配对过的设备会在下面直接点「连接」。</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px">
-          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--edge)">
-            <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">方式 1 · QR Code 扫码配对</div>
-            <div id="wdqrbox" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="wdqrbtn" onclick="wdQr()">扫码配对</button><span class="muted" style="font-size:12px">手机点「使用二维码配对设备」扫它</span></div>
-            <div id="wdqr" style="display:none;margin-top:8px"></div>
-          </div>
-          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--edge)">
-            <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">方式 2 · 6 位验证码配对</div>
-            <div id="wdpair"></div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="wdaddr" placeholder="192.168.0.25:37123" style="flex:1;min-width:140px" class="inp"><input id="wdcode" placeholder="配对码" maxlength="6" style="width:86px" class="inp"><button class="btn" onclick="wdPair($('#wdaddr').value,$('#wdcode').value)">配对</button></div>
-          </div>
-        </div>
-        <div id="wddevs"><div class="muted">等待数据…</div></div>
-      </div>
-
-      <div class="glass card">
-        <div class="h">二、无线 ADB 自动启动与保活<span class="grow"></span><span class="muted" style="font-size:12px">支持 非 Root（Shizuku） 与 Root 两种方案</span></div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:10px">
-          <div style="padding:10px;border-radius:10px;background:rgba(143,211,255,.07);border:1px solid rgba(143,211,255,.22)">
-            <div style="font-weight:600;font-size:12.5px;color:#8fd3ff;margin-bottom:4px">方案 A · 非 Root（Shizuku + 免 Root 保活）</div>
-            <div class="muted" style="font-size:11.5px;line-height:1.55">
-              <b>所需权限：</b>① 首次连一次 ADB（或手机用 Shizuku 授权）；② 授予群星链接 <code>WRITE_SECURE_SETTINGS</code>（重启后仍永久有效）；③ 写入 <code>adb_allowed_connection_time=0</code>（配对永不 7 天过期）。<br>
-              <b>效果：</b>连上 Wi-Fi / 切网自动保持无线调试开启，并自动拉起 Shizuku（重启后在 Shizuku 点一下无线激活即可，无需重新配对）。
-            </div>
-          </div>
-          <div style="padding:10px;border-radius:10px;background:rgba(201,167,255,.07);border:1px solid rgba(201,167,255,.22)">
-            <div style="font-weight:600;font-size:12.5px;color:var(--acc);margin-bottom:4px">方案 B · Root（Magisk / KernelSU / APatch）</div>
-            <div class="muted" style="font-size:11.5px;line-height:1.55">
-              <b>所需权限：</b>① Root 权限（部署开机模块到 <code>/data/adb/modules/adb_wifi_keeper</code>）；② 系统全局设置写入与配对密钥 <code>adb_temp_keys.xml</code> 备份。<br>
-              <b>效果：</b>重启手机后完全自动恢复无线调试、切网自动拉起，零人工干预；电脑端配合开启「自动重连」与「内网穿透（Tailscale :5555）」。
-            </div>
-          </div>
-        </div>
-        <div id="wdauto"><div class="muted">等待设备…</div></div>
-      </div>
-
-      <div class="glass card" id="wdfreshcard" style="display:none"><div class="h">新发现的设备</div><div id="wdfresh"></div></div>
-      <div class="glass card"><div class="h">各设备的群星 App<span class="grow"></span><button class="btn" onclick="act('adb','appsRefresh')">刷新</button><button class="btn pri" onclick="act('adb','appUpdateAll')">全部更新</button></div>
-        <div class="muted" style="font-size:12px;margin-bottom:8px">对比每台设备上装的群星系 App 和电脑 D:\android 里最新的 APK，旧了一键装新的（覆盖安装，数据不丢）。</div>
-        <div id="wdapps"><div class="muted">读取中…</div></div></div>
-      <div class="glass card"><div class="h">日志</div><pre id="wdlog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
+    <section id="media" data-pc="1">
+      <div class="glass card" style="padding:0;margin-bottom:0;overflow:hidden"><iframe id="mediaframe" title="媒体登录中枢" style="display:block;width:100%;height:calc(100vh - 140px);min-height:480px;border:0;background:transparent"></iframe></div>
     </section>
+
+    <section id="deck">
+      <div class="glass card" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px">
+        <span style="font-weight:600;font-size:13px">群星 Stream Deck 快捷面板</span>
+        <span class="eco-badge v1">v1 接口</span>
+        <span class="muted" style="font-size:12px">平板或旧手机浏览器打开 <code>/deck</code> 即可全屏当桌面大按钮控制台</span>
+        <span class="grow" style="flex:1"></span>
+        <button class="btn pri" style="padding:3px 10px" onclick="window.open('/deck','_blank')">独立全屏打开</button>
+      </div>
+      <div class="glass card" style="padding:0;margin-bottom:0;overflow:hidden"><iframe id="deckframe" title="群星 Stream Deck 快捷面板" style="display:block;width:100%;height:calc(100vh - 190px);min-height:500px;border:0;background:transparent" allow="fullscreen"></iframe></div>
+    </section>
+
+    <section id="plugins">
+      <div class="eco-bento-hero">
+        <div class="glass eco-bento-card" id="eco-bento-island">
+          <div class="eco-bh">
+            <span class="cb-ico"><img class="ui-ico" src="/icons/ui/island.svg" alt=""></span>
+            <div>
+              <b>灵动岛 · 媒体与单窗直开</b>
+              <div class="muted" style="font-size:11.5px">0 层跳转：直接控播、接力、开独立应用窗</div>
+            </div>
+            <span class="grow"></span>
+            <button class="btn" data-pc="1" style="height:26px;padding:0 9px;font-size:11.5px" onclick="act('clip','pullLatestShot')" title="把手机最新一张截图放进电脑剪贴板">拉截图</button>
+          </div>
+          <div id="eco-media-row" class="eco-media">
+            <img src="/icons/starry_512.png" alt="">
+            <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">群星灵动岛就绪</div><div class="muted" style="font-size:11.5px">手机播放媒体或复制 B站链接时自动联动</div></div>
+          </div>
+          <div class="eco-perms">
+            <span class="ep-lbl">所需权限</span>
+            <span class="ep-tag">手机通知使用权</span>
+            <span class="ep-tag">悬浮窗（B站胶囊）</span>
+            <span class="ep-tag">ADB + scrcpy（单窗）</span>
+            <span class="ep-tag">Mac 浏览器自动化（接力）</span>
+          </div>
+          <div class="eco-apps" data-pc="1">
+            <button class="eco-app" onclick="islCmd('mirror_app','com.tencent.mm','微信')" title="独立窗口打开微信（不抢占手机屏）"><img src="/icons/apps/com.tencent.mm.png" alt=""><span>微信</span></button>
+            <button class="eco-app" onclick="islCmd('mirror_app','com.xingin.xhs','小红书')" title="独立窗口打开小红书"><img src="/icons/apps/com.xingin.xhs.png" alt=""><span>小红书</span></button>
+            <button class="eco-app" onclick="islCmd('mirror_app','tv.danmaku.bili','B站')" title="独立窗口打开 B站"><img src="/icons/apps/tv.danmaku.bili.png" alt=""><span>哔哩哔哩</span></button>
+            <button class="eco-app" onclick="islCmd('mirror_app','com.ss.android.ugc.aweme','抖音')" title="独立窗口打开抖音"><img src="/icons/apps/com.ss.android.ugc.aweme.png" alt=""><span>抖音</span></button>
+          </div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:auto" data-pc="1">
+            <button class="btn pri" style="flex:1" onclick="islCmd('handoff_to_phone')">电脑 → 手机接力</button>
+            <button class="btn" style="flex:1" onclick="islCmd('handoff_to_pc')">手机 → 电脑接力</button>
+          </div>
+        </div>
+
+        <div class="glass eco-bento-card" id="eco-bento-study">
+          <div class="eco-bh">
+            <span class="cb-ico"><img class="ui-ico" src="/icons/ui/study.svg" alt=""></span>
+            <div>
+              <b>专注计时 · AI 学习统计</b>
+              <div class="muted" style="font-size:11.5px">今日专注实时进度与一键启停</div>
+            </div>
+            <span class="grow"></span>
+            <span id="eco-study-badge" class="wdbadge">待机</span>
+          </div>
+          <div class="eco-metric" id="eco-study-metric">
+            <span class="em-big" id="eco-study-val">0m</span>
+            <span class="em-sub" id="eco-study-sub">今日暂无专注记录 · 点击下方开始</span>
+          </div>
+          <div class="eco-perms">
+            <span class="ep-lbl">所需权限</span>
+            <span class="ep-tag">Mac 辅助功能（窗口识别）</span>
+            <span class="ep-tag">手机应用使用情况</span>
+            <span class="ep-tag">DeepSeek Key（AI 分类可选）</span>
+          </div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:auto">
+            <button class="btn pri" id="eco-study-act" style="flex:1" onclick="ecoStudyAct()">▶ 开始专注</button>
+            <button class="btn" id="eco-study-stop" style="display:none" onclick="act('study','stop')">■ 结束</button>
+            <button class="btn" onclick="goStats('ai')">AI 细分类</button>
+            <button class="btn" onclick="goTab('study')">详细计时</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass card" style="margin-bottom:10px;padding:11px 15px">
+        <div class="h" style="margin:0"><img class="ui-ico" src="/icons/ui/plugins.svg" alt="" style="margin-right:6px">扩展生态 · 全部可插拔模块<span id="eco-count-badge" class="wdbadge ok" style="margin-left:6px"></span><span class="grow"></span><button class="btn" onclick="goTab('feat')"><img class="ui-ico" src="/icons/ui/settings.svg" alt=""> 管理模块开关</button></div>
+      </div>
+      <div id="eco-grid" class="eco-grid"></div>
+    </section>
+
     <section id="control">
+      <div class="ctl-bento" id="ctl-compact-bar">
+        <div class="glass cb-card">
+          <div class="cb-top">
+            <span class="cb-ico"><img class="ui-ico" src="/icons/ui/bus.svg" alt=""></span>
+            <div>
+              <div class="cb-title">星枢控端 &amp; 总线</div>
+              <div class="cb-sub">跨端控屏 · 统一对外 API · AI 操控</div>
+            </div>
+            <span class="grow"></span>
+            <span class="cb-pill ok" id="ctl-bar-bus" onclick="navigator.clipboard&&navigator.clipboard.writeText('http://127.0.0.1:8787/mcp').then(()=>toast('已复制 MCP 地址'))" title="点击复制 MCP 地址">● v1 &amp; MCP :8787</span>
+          </div>
+          <div class="cb-acts">
+            <button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('http://127.0.0.1:8787/mcp').then(()=>toast('已复制 MCP 地址'))">复制 MCP</button>
+            <button class="btn" onclick="act('adb','wadbRefresh')">重扫链路</button>
+            <span class="grow"></span>
+            <button class="btn" id="ctl-dev-btn" onclick="toggleDevMode()">测试视图：关</button>
+          </div>
+        </div>
+        <div class="glass cb-card">
+          <div class="cb-top">
+            <span class="cb-ico"><img class="ui-ico" src="/icons/ui/health.svg" alt=""></span>
+            <div>
+              <div class="cb-title">权限体检 &amp; 无线配对</div>
+              <div class="cb-sub">异常自动提醒 · 无线调试按需展开</div>
+            </div>
+            <span class="grow"></span>
+            <span class="cb-pill" id="ctl-bar-perms" onclick="togglePermsDrawer()" title="展开/收起本机权限体检">本机权限：检测中…</span>
+          </div>
+          <div class="cb-acts">
+            <button class="btn" onclick="togglePermsDrawer()">权限详情</button>
+            <button class="btn pri" id="ctl-wadb-btn" onclick="toggleWadbDrawer()">无线配对</button>
+            <button class="btn" data-dev="1" onclick="ctlLoadPerms(true)">重检</button>
+          </div>
+        </div>
+      </div>
+
       <div class="glass card" id="ctlcard">
-        <div class="h">星枢 · 三级操控权限与选路<span class="grow"></span><button class="btn" onclick="act('adb','wadbRefresh')">重扫无线 ADB</button><button class="btn" onclick="goTab('wadb')">无线 ADB 详情</button></div>
-        <div class="muted" style="font-size:12px;margin-bottom:10px">自动按优先级挑路、失败自动降级；手机端授权 <code>WRITE_SECURE_SETTINGS</code> 后支持无障碍被杀自愈。</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-bottom:12px">
+        <div class="h">远程控屏 · 读屏与后台虚拟屏<span class="grow"></span><button class="btn" data-dev="1" onclick="ctlLoadPerms(true)">重检本机权限</button><button class="btn" onclick="act('adb','wadbRefresh')">重扫无线 ADB</button></div>
+        <div class="muted" data-dev="1" style="font-size:12px;margin-bottom:10px">自动按优先级挑路、失败自动降级；手机端授权 <code>WRITE_SECURE_SETTINGS</code> 后支持无障碍被杀自愈。</div>
+        <div data-dev="1" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-bottom:12px">
           <div style="padding:10px;border-radius:10px;background:rgba(126,240,192,.07);border:1px solid rgba(126,240,192,.22)">
             <div style="font-weight:600;font-size:12.5px;color:#7ef0c0">L1 · 星链控制（优先 · 免 ADB）</div>
             <div class="muted" style="font-size:11.5px;margin-top:4px;line-height:1.5">需：星链已配对在线 + 手机无障碍开启<br>权限：完整控件树 · 按字点击 · 中文/Emoji 输入 · 截屏 · 后台屏（局域网 / Tailscale 通用）</div>
@@ -503,10 +747,90 @@ html.is-mobile [data-pc]{display:none!important}
             <div class="muted" style="font-size:11.5px;margin-top:4px;line-height:1.5">需：仅 ADB 在线（无障碍未开时自动退回）<br>权限受限：无法读控件树 · 仅坐标点击 · 仅 ASCII 英文输入 · 支持截屏/按键</div>
           </div>
         </div>
+        <div id="ctl-dev-perms" style="display:none;margin-bottom:12px"></div>
+        <div id="ctlview" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:13px;background:rgba(255,255,255,.04);border:1px solid var(--edge)"></div>
         <div id="ctldevs"></div>
-        <div id="ctlview" style="display:none;margin-top:10px"></div>
       </div>
-      <div class="glass card" id="ctlmcpcard">
+
+      <div class="glass card" id="ctl-perms-card">
+        <div class="h">
+          <span id="ctl-perms-title">星枢 · 本机权限检测</span>
+          <span id="ctl-perms-badge" class="wdbadge" style="margin-left:6px">检测中…</span>
+          <span class="grow"></span>
+          <select class="inp" id="ctl-perms-dev" style="display:none;padding:3px 7px;font-size:12px" onchange="ctlPickPermDev(this.value)"></select>
+          <button class="btn" onclick="ctlLoadPerms(true)">重新检测</button>
+          <button class="btn pri" id="ctl-perms-fixall" style="display:none" onclick="ctlFixPhonePerms()">一键修复全部</button>
+        </div>
+        <div class="muted" id="ctl-perms-sub" style="font-size:12px;margin-bottom:10px">在手机上检测并修复当前手机权限，在 Mac 上检测并直达 Mac 系统权限。</div>
+        <div id="ctl-perms-list"><div class="muted">正在检测本机权限…</div></div>
+      </div>
+
+      <div id="ctl-wadb-anchor" class="wadb-drawer">
+        <div class="glass card">
+          <div class="h">无线 ADB × 群星 Link（一键直连与通道切换）<span class="grow"></span><span id="wdtake" class="muted"></span><button class="btn" onclick="act('adb','wadbRefresh')">重新扫描</button></div>
+          <div class="muted" data-dev="1" style="font-size:12px;margin-bottom:10px">支持直接通过<b>无线 ADB 隧道</b>建立群星 Link（自动转发星链与面板端口），也可一键切换 <b>有线 ADB / 无线 ADB / 同局域网 / Tailscale</b> 四条通道。在手机上打开「开发者选项 → 无线调试」后，填 5 位端口号即可一键连上无线 ADB 并建立星链。</div>
+          <div id="wdlink"><div class="muted">等待数据…</div></div>
+        </div>
+
+        <div class="glass card">
+          <div class="h">手动配对与连接（验证码 / QR Code）<span class="grow"></span><button class="btn" onclick="act('adb','wadbRefresh')">刷广播</button></div>
+          <div class="muted" data-dev="1" style="font-size:12px;margin-bottom:10px">设备上打开：开发者选项 → 无线调试。支持 <b>QR Code 扫码</b> 或 <b>6 位验证码</b> 两种手动配对方式；配对过的设备会在下面直接点「连接」。</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:12px">
+            <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--edge)">
+              <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">方式 1 · QR Code 扫码配对</div>
+              <div id="wdqrbox" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn pri" id="wdqrbtn" onclick="wdQr()">扫码配对</button><span class="muted" style="font-size:12px">手机点「使用二维码配对设备」扫它</span></div>
+              <div id="wdqr" style="display:none;margin-top:8px"></div>
+            </div>
+            <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--edge)">
+              <div style="font-weight:600;font-size:12.5px;margin-bottom:6px">方式 2 · 6 位验证码配对</div>
+              <div id="wdpair"></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input id="wdaddr" placeholder="IP:端口（或仅 5 位端口）" style="flex:1;min-width:140px" class="inp"><input id="wdcode" placeholder="配对码" maxlength="6" style="width:86px" class="inp"><button class="btn" onclick="wdPair($('#wdaddr').value,$('#wdcode').value)">配对</button></div>
+            </div>
+          </div>
+          <div id="wddevs"><div class="muted">等待数据…</div></div>
+        </div>
+
+        <div class="glass card" data-dev="1">
+          <div class="h">无线 ADB 自动启动与保活<span class="grow"></span><span class="muted" style="font-size:12px">支持 非 Root（Shizuku） 与 Root 两种方案</span></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:10px">
+            <div style="padding:10px;border-radius:10px;background:rgba(143,211,255,.07);border:1px solid rgba(143,211,255,.22)">
+              <div style="font-weight:600;font-size:12.5px;color:#8fd3ff;margin-bottom:4px">方案 A · 非 Root（Shizuku + 免 Root 保活）</div>
+              <div class="muted" style="font-size:11.5px;line-height:1.55">
+                <b>所需权限：</b>① 首次连一次 ADB（或手机用 Shizuku 授权）；② 授予群星链接 <code>WRITE_SECURE_SETTINGS</code>（重启后仍永久有效）；③ 写入 <code>adb_allowed_connection_time=0</code>（配对永不 7 天过期）。<br>
+                <b>效果：</b>连上 Wi-Fi / 切网自动保持无线调试开启，并自动拉起 Shizuku（重启后在 Shizuku 点一下无线激活即可，无需重新配对）。
+              </div>
+            </div>
+            <div style="padding:10px;border-radius:10px;background:rgba(201,167,255,.07);border:1px solid rgba(201,167,255,.22)">
+              <div style="font-weight:600;font-size:12.5px;color:var(--acc);margin-bottom:4px">方案 B · Root（Magisk / KernelSU / APatch）</div>
+              <div class="muted" style="font-size:11.5px;line-height:1.55">
+                <b>所需权限：</b>① Root 权限（部署开机模块到 <code>/data/adb/modules/adb_wifi_keeper</code>）；② 系统全局设置写入与配对密钥 <code>adb_temp_keys.xml</code> 备份。<br>
+                <b>效果：</b>重启手机后完全自动恢复无线调试、切网自动拉起，零人工干预；电脑端配合开启「自动重连」与「内网穿透（Tailscale :5555）」。
+              </div>
+            </div>
+          </div>
+          <div id="wdauto"><div class="muted">等待设备…</div></div>
+        </div>
+
+        <div class="glass card" id="wdfreshcard" style="display:none"><div class="h">新发现的设备</div><div id="wdfresh"></div></div>
+        <div class="glass card" data-pc="1" data-dev="1"><div class="h">各设备的群星 App<span class="grow"></span><button class="btn" onclick="act('adb','appsRefresh')">刷新</button><button class="btn pri" onclick="act('adb','appUpdateAll')">全部更新</button></div>
+          <div class="muted" style="font-size:12px;margin-bottom:8px">对比每台设备上装的群星系 App 和电脑最新 APK，旧了一键装新的（覆盖安装，数据不丢）。</div>
+          <div id="wdapps"><div class="muted">读取中…</div></div></div>
+        <div class="glass card" data-dev="1"><div class="h">无线 ADB 日志</div><pre id="wdlog" class="muted" style="white-space:pre-wrap;font-size:11.5px;margin:0;max-height:220px;overflow:auto"></pre></div>
+      </div>
+
+      <div class="glass card" id="v1-bus-card" data-dev="1">
+        <div class="h">
+          <img class="ui-ico" src="/icons/ui/bus.svg" alt="" style="margin-right:6px"><span>星枢总线 · Device Mesh API (v1 &amp; MCP)</span>
+          <span id="v1-bus-badge" class="wdbadge" style="margin-left:6px">加载中…</span>
+          <span class="grow"></span>
+          <button class="btn" onclick="loadV1Bus()"><img class="ui-ico" src="/icons/ui/refresh.svg" alt=""> 刷新总线</button>
+          <button class="btn pri" onclick="copyV1Curl()"><img class="ui-ico" src="/icons/ui/copy.svg" alt=""> 复制 curl 示例</button>
+        </div>
+        <div class="muted" style="font-size:12px;margin-bottom:10px">外部工具、独立小 App、Raycast 扩展与 AI 统一通过这 4 条标准管道接入群星底座，与内核零耦合。</div>
+        <div id="v1-bus-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px"></div>
+      </div>
+
+      <div class="glass card" id="ctlmcpcard" data-pc="1" data-dev="1">
         <div class="h">MCP（AI 操控接口）与无线 ADB 联动<span class="grow"></span><span id="ctlmcpst" class="muted"></span></div>
         <div id="ctlmcpbody"></div>
       </div>
@@ -516,8 +840,8 @@ html.is-mobile [data-pc]{display:none!important}
         <div class="acts" style="margin-top:8px"><button class="btn pri" onclick="slCmdSave()">保存并推给手机</button><button class="btn" onclick="act('starlink','cmdReset')">恢复默认</button></div></div>
     </section>
     <section id="feat">
-      <div class="glass card"><div class="h">功能管理<span class="grow"></span><span id="featst" class="muted"></span><button class="btn" onclick="featLoad()">刷新</button></div>
-        <div class="muted" style="margin:2px 0 6px">群星分三层：<b>连接</b>让设备互相连通（必需）· <b>服务</b>跑在连接上的跨设备能力 · <b>小功能</b>个人向、可随时关。开关后中台会自动重启几秒。</div>
+      <div class="glass card"><div class="h"><img class="ui-ico" src="/icons/ui/health.svg" alt="" style="margin-right:6px">底座与系统 · 依赖体检与模块管理<span class="grow"></span><span id="featst" class="muted"></span><button class="btn" onclick="goTab('control')"><img class="ui-ico" src="/icons/ui/bus.svg" alt=""> 权限与总线体检</button><button class="btn" onclick="featLoad()"><img class="ui-ico" src="/icons/ui/refresh.svg" alt=""> 刷新</button></div>
+        <div class="muted" style="margin:2px 0 6px">严格按三层架构管理：<b>核心底座（CORE）</b>维持设备多路互联（必需） · <b>跨端服务（SERVICE）</b>提供共享与外部会话能力 · <b>扩展生态（PLUGINS）</b>按需插拔，开关后中台自动平滑重载。</div>
       </div>
       <div id="featlist"></div>
     </section>
@@ -535,14 +859,66 @@ html.is-mobile [data-pc]{display:none!important}
     </section>
 
     <section id="console">
-      <div class="glass card"><div class="h">终端<span class="grow"></span></div><div class="tiles" id="terms"></div></div>
-      <div class="glass card"><div class="h">窗口<span class="grow"></span></div><div class="tiles" id="wins"></div></div>
-      <div class="glass card"><div class="h">服务状态<span class="grow"></span></div><div id="svc"></div></div>
+      <div class="con-hero" id="con-hero"></div>
+      <div class="con-grid">
+        <div class="glass card"><div class="h"><img class="ui-ico" src="/icons/ui/console.svg" alt="">终端直连<span class="grow"></span><span class="chip">Shell · ADB</span></div><div class="tiles" id="terms"></div></div>
+        <div class="glass card"><div class="h"><img class="ui-ico" src="/icons/ui/plugins.svg" alt="">快捷窗口与工具<span class="grow"></span><span class="chip">一键拉起</span></div><div class="tiles" id="wins"></div></div>
+      </div>
+      <div class="glass card"><div class="h"><img class="ui-ico" src="/icons/ui/health.svg" alt="">服务与链路状态<span class="grow"></span><span class="chip" id="svc-sum">运行中</span></div><div id="svc"></div></div>
     </section>
 
     <section id="settings">
       <div class="glass card" style="padding:0;overflow:hidden"><img src="/icons/starry_cover_small.jpg" srcset="/icons/starry_cover_small.jpg 800w, /icons/starry_cover.png 1600w" sizes="(max-width:800px) 100vw, 800px" alt="群星 Constellation · Starry Hub" style="display:block;width:100%;height:auto">
         <div style="padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">关于群星 · 把你所有的设备，连成一片星空</span><span class="grow"></span><button class="btn" onclick="useStarryWall()">用群星星云当背景</button></div></div>
+      <div class="glass card" id="webdav-card">
+        <div class="h"><img class="ui-ico" src="/icons/ui/mesh.svg" alt="">WebDAV 云同步<span class="grow"></span><span id="wd-badge" class="wdbadge">读取中</span></div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">支持 Koofr、坚果云、Nextcloud、Alist / NAS 或任意标准 WebDAV。统一同步学习统计、自定义分类规则、星链加密聊天与英语笔记；凭据仅保存在本机 <code style="font-family:var(--mono);font-size:11px">data/webdav.json</code>（不入库）。</div>
+        <div class="wd-presets" id="wd-presets"></div>
+        <div class="wd-hint" id="wd-hint"></div>
+        <div class="wd-grid">
+          <div class="wd-field full">
+            <label for="wd-url">WebDAV 地址（支持 https:// 与局域网 http://）</label>
+            <input id="wd-url" type="url" placeholder="https://dav.jianguoyun.com/dav/ 或 https://app.koofr.net/dav/Koofr" autocomplete="off">
+          </div>
+          <div class="wd-field">
+            <label for="wd-user">账号 / 邮箱</label>
+            <input id="wd-user" type="text" placeholder="WebDAV 登录账号" autocomplete="username">
+          </div>
+          <div class="wd-field">
+            <label for="wd-pass">密码 / 应用专用密码</label>
+            <div class="wd-pass-wrap">
+              <input id="wd-pass" type="password" placeholder="输入密码或应用专用密码" autocomplete="new-password">
+              <button type="button" class="btn" id="wd-pass-eye" onclick="wdTogglePass()">显示</button>
+            </div>
+          </div>
+          <div class="wd-field">
+            <label for="wd-dir">远端根目录</label>
+            <input id="wd-dir" type="text" placeholder="群星" autocomplete="off">
+          </div>
+          <div class="wd-field">
+            <label for="wd-min">定时双向同步</label>
+            <select id="wd-min">
+              <option value="5">每 5 分钟</option>
+              <option value="10">每 10 分钟（推荐）</option>
+              <option value="30">每 30 分钟</option>
+              <option value="60">每 60 分钟</option>
+              <option value="0">仅手动与切后台拉取</option>
+            </select>
+          </div>
+        </div>
+        <div class="set"><label>启用 WebDAV 云同步<small>关闭后暂停所有自动拉取与上传，已填凭据仍会保留</small></label><div class="sw on" id="wd-enabled" onclick="this.classList.toggle('on')"></div></div>
+        <div class="set"><label>进入后台自动拉取（安卓 / Mac）<small>手机和 Mac 切回后台时自动拉取云端最新数据，多设备实时对齐</small></label><div class="sw on" id="wd-bgpull" onclick="this.classList.toggle('on')"></div></div>
+        <div class="acts" style="margin-top:10px;display:flex;gap:7px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn pri" onclick="wdSave()"><img class="ui-ico" src="/icons/ui/save.svg" alt="">保存设置</button>
+          <button type="button" class="btn" id="wd-test-btn" onclick="wdTest()"><img class="ui-ico" src="/icons/ui/health.svg" alt="">测试连接</button>
+          <button type="button" class="btn" onclick="wdPull()"><img class="ui-ico" src="/icons/ui/refresh.svg" alt="">立即拉取</button>
+          <button type="button" class="btn" onclick="wdSync()">立即双向同步</button>
+          <span class="grow"></span>
+          <button type="button" class="btn" onclick="wdClear()" style="color:#ff9b9b">清除凭据</button>
+        </div>
+        <div id="wd-msg" class="wd-feedback"></div>
+        <div id="wd-mods" class="wd-mods"></div>
+      </div>
       <div class="glass card" id="alcard"><div class="h">异常提醒<span class="grow"></span><button class="btn" onclick="act('alerts','test')">发一条测试</button></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">出问题时电脑弹通知，同时发到在线的手机 / 平板。同一件事只提醒一次，恢复后再出问题才会再提醒。</div>
         <div id="alkinds"></div><div id="allog"></div></div>
@@ -553,6 +929,8 @@ html.is-mobile [data-pc]{display:none!important}
         <div class="set"><label>置顶</label><div class="sw" data-k="topmost"></div></div>
         <div class="set"><label>开机自动启动</label><div class="sw" id="autostart"></div></div>
         <div class="set"><label>共享剪贴板通知（所有设备）</label><div class="sw" id="clipnotify"></div></div>
+        <div class="set" data-pc="1"><label>手机截图自动进电脑剪贴板<small>手机截屏后自动写入电脑图片剪贴板，直接 ⌘V 粘贴</small></label><div class="sw" id="clipshot"></div></div>
+        <div class="set"><label>开发者 / 完整测试模式<small>开启后显示全部测试按钮（测剪贴板 / 四路检测）、v1 &amp; MCP 详情、保活方案与实时日志</small></label><div class="sw" id="devmode"></div></div>
       </div>
       <div class="glass card"><div class="h">背景<span class="grow"></span></div>
         <div class="set"><label>背景图</label><div class="seg" data-k="bg"><button data-v="acrylic">透出桌面</button><button data-v="desktop">壁纸</button><button data-v="custom">自定义</button><button data-v="stars">纯星空</button></div></div>
@@ -578,9 +956,9 @@ html.is-mobile [data-pc]{display:none!important}
     </section>
   </main>
   <div id="dock">
-    <button data-grp="manage" class="on"><svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="2"/><circle cx="12" cy="7" r="2.4"/><circle cx="18" cy="14" r="2"/><path d="M7.2 15.3l3.6-6.3M13.8 8.6l3 4"/></svg>管理</button>
-    <button data-grp="self" data-need="study"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>自律</button>
-    <button id="dockset"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>设置</button>
+    <button data-grp="core" class="on"><img class="ui-ico" src="/icons/ui/core.svg" alt="">核心底座</button>
+    <button data-grp="plugins"><img class="ui-ico" src="/icons/ui/plugins.svg" alt="">扩展生态</button>
+    <button data-grp="runtime"><img class="ui-ico" src="/icons/ui/runtime.svg" alt="">底座系统</button>
   </div>
 </div>
 
@@ -712,6 +1090,37 @@ $('#wallfile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; toa
   if(r.ok){ CFG.bg='custom'; applyLook(); tell('settings'); toast('背景已换好'); } else toast(r.error,true); };
 $('#autostart').onclick=()=>{ const on=!$('#autostart').classList.contains('on'); act('system','autostart',null,{on}); };
 $('#clipnotify').onclick=()=>{ const on=!$('#clipnotify').classList.contains('on'); act('clip','notify',null,{on}); };
+if($('#clipshot')) $('#clipshot').onclick=()=>{ const on=!$('#clipshot').classList.contains('on'); act('clip','shotSync',null,{on}); };
+function applyDevMode(on){
+  const v=!!on;
+  document.documentElement.classList.toggle('dev-mode',v);
+  try{ localStorage.setItem('starryDevMode',v?'1':'0'); }catch(e){}
+  if($('#devmode')) $('#devmode').classList.toggle('on',v);
+  const txt=v?'测试视图：开':'测试视图：关';
+  if($('#ctl-dev-btn')){ $('#ctl-dev-btn').textContent=txt; $('#ctl-dev-btn').classList.toggle('pri',v); }
+  if(v&&$('#control')&&$('#control').classList.contains('on')){ setTimeout(()=>loadV1Bus(),0); setTimeout(()=>ctlLoadPerms(false),0); }
+}
+function toggleDevMode(force){
+  const cur=document.documentElement.classList.contains('dev-mode');
+  const next=typeof force==='boolean'?force:!cur;
+  applyDevMode(next);
+  toast(next?'已开启完整测试与调试视图':'已切回日常清爽视图');
+}
+function toggleWadbDrawer(force){
+  const el=$('#ctl-wadb-anchor'); if(!el) return;
+  const open=typeof force==='boolean'?force:!el.classList.contains('open');
+  el.classList.toggle('open',open);
+  if($('#ctl-wadb-btn')) $('#ctl-wadb-btn').classList.toggle('pri',open);
+  if(open) setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),40);
+}
+function togglePermsDrawer(force){
+  const el=$('#ctl-perms-card'); if(!el) return;
+  const open=typeof force==='boolean'?force:!el.classList.contains('open');
+  el.classList.toggle('open',open);
+  if(open) ctlLoadPerms(false);
+}
+if($('#devmode')) $('#devmode').onclick=()=>toggleDevMode();
+try{ applyDevMode(localStorage.getItem('starryDevMode')==='1'); }catch(e){}
 fetch('/api/settings').then(r=>r.json()).then(s=>{ CFG=s; applyLook(); });
 
 /* ---------- 标签页 ---------- */
@@ -719,13 +1128,18 @@ $$('nav button').forEach(b=>b.onclick=()=>{ $$('nav button').forEach(x=>x.classL
   if(b.dataset.tab==='stats'&&!$('#statsframe').src) $('#statsframe').src='/study.html?embed=1#stats';
   if(b.dataset.tab==='study'||b.dataset.tab==='stats') fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({adapter:'study',action:'koofrPull',args:{}})}).then(r=>r.json()).then(r=>{ if(r.ok&&r.result&&r.result.changed){ tell('study'); if(b.dataset.tab==='stats'&&$('#statsframe').contentWindow) $('#statsframe').contentWindow.location.reload(); } }).catch(()=>{});
   if(b.dataset.tab==='music'&&!IS_MOBILE&&!$('#musicframe').src) $('#musicframe').src='/music?embed=1';
+  if(b.dataset.tab==='media'&&!IS_MOBILE&&!$('#mediaframe').src) $('#mediaframe').src='/media?embed=1';
+  if(b.dataset.tab==='deck'&&!$('#deckframe').src) $('#deckframe').src='/deck';
   if(b.dataset.tab==='english'&&!$('#engframe').src) engOpen('/notebook');
+  if(b.dataset.tab==='control'){ setTimeout(()=>ctlLoadPerms(false), 0); setTimeout(()=>loadV1Bus(), 0); }
+  if(b.dataset.tab==='plugins') renderEcoCenter();
+  if(b.dataset.tab==='settings') loadWebdav();
   if($('#musicwin')) $('#musicwin').style.display=(!IS_MOBILE&&b.dataset.tab==='music')?'':'none';
   try{ localStorage.setItem('tab',b.dataset.tab); }catch(e){}
   $('#pagetitle').textContent=b.textContent; $('.app').classList.remove('menu');
-  // 两个大界面：管理（设备 / 控制 / 连接 / 无线 ADB）、自律（今天 / 统计）；其它页从「设置」侧边栏进
+  // 两个大界面：管理（设备 / 星枢 / 媒体 / 扩展）、自律（今天 / 统计 / 英语）；无线 ADB 已并入星枢
   const g=grpOf(b.dataset.tab);
-  $$('#dock button[data-grp]').forEach(x=>x.classList.toggle('on',x.dataset.grp===g)); $('#dockset').classList.toggle('on',!g);
+  $$('#dock button[data-grp]').forEach(x=>x.classList.toggle('on',x.dataset.grp===g)); if($('#dockset')) $('#dockset').classList.toggle('on',!g);
   drawSubnav(g,b.dataset.tab);
   $('#pagetitle').textContent=g?GROUPS[g].name:b.textContent; });
 $('#menubtn').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu'); };
@@ -733,20 +1147,24 @@ $('#menubtn').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu
 function engOpen(src){ $('#engframe').src=src; $$('#engseg button').forEach(x=>x.classList.toggle('on',x.dataset.src===src));
   setTimeout(()=>fetch('/api/shared/_host').then(r=>r.json()).then(h=>{ $('#enghost').textContent=h.host?('数据在 '+h.host.replace(/^https?:\/\//,'').replace(/:\d+$/,'')):(h.mode&&h.mode!=='local'?'主机没连上 · 用本机':''); }).catch(()=>{}),1500); }
 $$('#engseg button').forEach(b=>b.onclick=()=>engOpen(b.dataset.src));
-const GROUPS={ manage:{name:'管理',tabs:[['overview','设备'],['control','星枢']]}, self:{name:'自律',tabs:[['study','今天'],['stats','统计'],['english','英语']]} };
+const GROUPS={
+  core:{name:'核心底座',tabs:[['overview','群星互联'],['control','星枢总线']]},
+  plugins:{name:'扩展生态',tabs:[['plugins','生态中心'],['media','媒体登录'],['music','群星音乐'],['study','学习计时'],['stats','学习统计'],['english','英语笔记本']]},
+  runtime:{name:'底座与系统',tabs:[['feat','依赖与模块'],['console','控制台'],['settings','设置']]}
+};
 const grpOf=t=>Object.keys(GROUPS).find(k=>GROUPS[k].tabs.some(x=>x[0]===t))||null;
-const lastIn={manage:'overview',self:'study'};
+const lastIn={core:'overview',plugins:'plugins',runtime:'feat'};
 function drawSubnav(g,cur){ const sn=$('#subnav'); if(!g){ sn.innerHTML=''; sn.style.display='none'; return; } lastIn[g]=cur; sn.style.display='';
   sn.innerHTML=GROUPS[g].tabs.filter(([t])=>{ const n=$(`nav button[data-tab="${t}"]`); return n&&n.style.display!=='none'; }).map(([t,l])=>`<button class="${t===cur?'on':''}" onclick="$('nav button[data-tab=&quot;${t}&quot;]').click()">${l}</button>`).join(''); }
 $$('#dock button[data-grp]').forEach(b=>b.onclick=()=>{ const n=$(`nav button[data-tab="${lastIn[b.dataset.grp]}"]`); if(n) n.click(); });
-$('#dockset').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu'); };
+if($('#dockset')) $('#dockset').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu'); };
 document.addEventListener('click',e=>{ if(!e.target.closest('#nav')&&!e.target.closest('#menubtn')&&!e.target.closest('#dockset')) $('.app').classList.remove('menu'); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') $('.app').classList.remove('menu'); });
 $('#pagetitle').textContent='概览';
 // 小功能关掉（功能管理里）就不显示它的页；标了 data-pc 的不在移动端显示
 function navNeeds(){ const A=(S&&S.adapters)||{}; $$('nav button[data-need], #dock button[data-need]').forEach(b=>{ b.style.display=(A[b.dataset.need]&&!(IS_MOBILE&&b.dataset.pc))?'':'none'; });
   $$('nav .ng').forEach(g=>{ let n=g.nextElementSibling, any=false; while(n&&!n.classList.contains('ng')){ if(n.style.display!=='none'&&!(IS_MOBILE&&n.dataset.pc)) any=true; n=n.nextElementSibling; } g.style.display=any?'':'none'; }); }
-try{ const t=localStorage.getItem('tab'); if(t&&!(IS_MOBILE&&t==='music')) $(`nav button[data-tab="${t}"]`)?.click(); }catch(e){}
+try{ const qTab=new URLSearchParams(location.search).get('tab'); let t=qTab||localStorage.getItem('tab'); if(t==='wadb') t='control'; if(t&&!(IS_MOBILE&&t==='music')) $(`nav button[data-tab="${t}"]`)?.click(); if(location.hash==='#webdav-card'){ setTimeout(()=>{ const el=$('#webdav-card'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },120); } }catch(e){}
 
 /* ---------- 概览 ---------- */
 const APPS={'tv.danmaku.bili':'B站','com.eusoft.eudic':'欧路词典','com.android.launcher':'桌面','com.tencent.mm':'微信','com.tencent.mobileqq':'QQ','org.mozilla.firefox':'Firefox',
@@ -754,12 +1172,16 @@ const APPS={'tv.danmaku.bili':'B站','com.eusoft.eudic':'欧路词典','com.andr
 const appName=p=>p?(APPS[p]||p.split('.').pop()):'';
 const hm=m=>m>=60?Math.floor(m/60)+' 小时 '+(m%60)+' 分':m+' 分钟';
 function ago(iso){const s=(Date.now()-new Date(iso))/1000;return s<90?'刚刚':s<3600?Math.round(s/60)+' 分钟前':s<86400?Math.round(s/3600)+' 小时前':Math.round(s/86400)+' 天前';}
-// 连线状态：看 reach 选出来的那条通道（内网 / Tailscale / 其他穿透），没有 reach 时退回只看 Tailscale
+// 连线状态：优先看 reach 选出来的通道，reach 未通但星链 / ADB / Tailscale 在线时也如实标为在线（避免已连上却卡片变灰）
 function link(d){ if(d.self) return {st:'self'}; const r=d.reach;
-  if(r){ if(!r.online) return {st:'off'}; return {st:r.relay?'relay':'ok',ms:r.ms,label:r.label,host:r.host,via:r.via}; }
+  if(r&&r.online) return {st:r.relay?'relay':'ok',ms:r.ms,label:r.label,host:r.host,via:r.via};
+  const sl=d.starlink||{};
+  if(sl.online) return {st:'ok',label:sl.viaLabel||'群星链接',host:sl.address,via:sl.via};
+  const a=d.adb||{};
+  if(a.state==='connected') return {st:'ok',label:a.via==='usb'?'有线 ADB':(a.via==='tailscale'?'无线 ADB（穿透）':'无线 ADB'),host:a.serial,via:a.via};
   const t=d.tailscale||{}; if(!t.online) return {st:'off'};
   const relay=t.path==='relay'||(t.pingPath||'').startsWith('relay'); return {st:relay?'relay':'ok',ms:t.latencyMs,label:relay?'中继 '+(t.relay||''):'直连',host:t.ip}; }
-const seen=d=>d.self||(d.reach&&d.reach.online)||(d.tailscale||{}).online;
+const seen=d=>d.self||(d.reach&&d.reach.online)||(d.tailscale||{}).online||!!(d.starlink&&d.starlink.online)||(d.adb&&d.adb.state==='connected');
 const cleanName=s=>String(s||'').toLowerCase().replace(/^群星[·\s]*/,'').replace(/\s+/g,' ').trim();
 function visibleDevs(devs){
   const base=devs.filter(d=>!d.discovered);
@@ -829,7 +1251,7 @@ function kOf(id){ const s=((S.devices||{})[id]||{}).starlink; return s&&s.online
 function devCard(d){
   const t=d.tailscale||{}, a=d.adb||{}, k=d.kde||{}, l=link(d);
   const on=seen(d)||a.state==='connected'||k.reachable, R=d.reach;
-  const chip=d.self?`<span class="chip"><span class="dot ok"></span>本机</span>`:(R||t.ip)?`<span class="chip"><span class="dot ${l.st==='ok'?'ok':l.st==='relay'?'relay':''}"></span>${l.st!=='off'?esc(l.label)+(l.ms!=null?' · '+l.ms+'ms':''):'离线'}</span>`:'';
+  const chip=d.self?`<span class="chip"><span class="dot ok"></span>本机</span>`:(R||t.ip||(d.starlink&&d.starlink.online)||a.state==='connected')?`<span class="chip"><span class="dot ${l.st==='ok'?'ok':l.st==='relay'?'relay':''}"></span>${l.st!=='off'?esc(l.label)+(l.ms!=null?' · '+l.ms+'ms':''):'离线'}</span>`:'';
   const batt=a.battery!=null?`<span class="chip">${a.charging?'⚡':''}${a.battery}%</span>`:'';
   let rows='';
   if(R&&(R.channels||[]).length) rows+=`<b>通道</b><span class="chans">${R.channels.map(c=>`<span title="${esc(c.err||c.serial||c.host||'')}" style="opacity:${c.ok?1:.45};margin-right:8px;white-space:nowrap"><span class="dot ${c.ok?(c.relay?'relay':'ok'):''}"></span> ${esc(c.label)}${c.ok&&(c.host||c.serial)?' <span class="muted">'+esc(c.host||c.serial)+'</span>':''}</span>`).join('')}</span>`;
@@ -847,7 +1269,8 @@ function devCard(d){
     const pcTxt=cp.paused?'共享剪贴板已暂停':!cp.watching?'剪贴板监听未启动':cp.hooked===false?'星链转发未挂载':cn.portConflict?`监听中 · ⚠ 星链端口 ${cn.starlinkPort}（1716 被占用）`:'监听中 · 星链自动转发就绪';
     rows+=`<b>剪贴板</b><span><span class="dot ${pcDot}"></span> ${esc(pcTxt)}${cn.last?' · 最近 '+ago(cn.last.at):''}</span>`;
   }
-  if(sl.id) rows+=`<b>星链</b><span><span class="dot ${slk?'ok':sl.pair==='paired'?'':'relay'}"></span> ${sl.pair==='paired'?(sl.online?'群星链接已连接'+(sl.viaLabel?' · '+esc(sl.viaLabel):''):'群星链接已配对 · 不在线'):'群星链接未配对（到「星链」里配对）'}</span>`;
+  const slId=sl.id?esc(sl.id).replace(/'/g,''):'';
+  if(sl.id) rows+=`<b>星链</b><span><span class="dot ${slk?'ok':sl.pair==='paired'?'':'relay'}"></span> ${sl.pair==='paired'?(sl.online?'群星链接已连接'+(sl.viaLabel?' · '+esc(sl.viaLabel):''):'群星链接已配对 · 不在线'):sl.pair==='peer'?('请求配对'+(sl.key?' · 验证码 '+esc(sl.key):'')):sl.pair==='us'?('等对方确认'+(sl.key?' · 验证码 '+esc(sl.key):'')):'群星链接未配对'}</span>`;
   if(k.id&&!slk) rows+=`<b>互联</b><span><span class="dot ${k.paired&&k.reachable?'ok':k.paired?'':'relay'}"></span> ${k.paired?(k.reachable?'KDE 已连接':'KDE 已配对 · 不在线'):'KDE 未配对'}</span>`;
   if(cp.role==='agent') rows+=`<b>代理</b><span><span class="dot ${ag?'ok':''}"></span> ${ag?'群星代理在线 · 剪贴板自动同步':'群星代理离线'}</span>`;
   if(!d.self&&cp.sync){
@@ -873,7 +1296,7 @@ function devCard(d){
       <div class="sub">${esc([t.os,t.ip].filter(Boolean).join(' · '))}</div></div>${batt}${chip}</div>
     ${rows?`<div class="kv">${rows}</div>`:''}
     ${swRow}
-    ${show?`<div class="acts">${d.self?'':(cp.role==='agent'?'':B('cast','投屏',`act('adb','mirror','${d.id}')`,ca,'adb 没连上'))}${d.self?'':(cp.role==='agent'?'':B('text','文字',`ask('${d.id}')`,ck))}${d.self?'':(cp.role==='agent'?B('clip','剪贴板',`act('clip','push','${d.id}')`,ag,'群星代理没在线'):B('clip','剪贴板',`act(kOf('${d.id}'),'sendClipboard','${d.id}')`,ck))}${!d.self&&cp.role==='phone'?B('clip','测剪贴板',`act('clip','testSync','${d.id}')`,1,'实测电脑到手机剪贴板同步'):''}${d.self?'':B('file','文件',`pick('${d.id}')`,ck||ca||ag)}${d.self?'':(cp.role==='agent'?'':B('bell','响铃',`act(kOf('${d.id}'),'ring','${d.id}')`,ck))}${d.self?'':(cp.role==='agent'?'':B('ping','Ping',`act(kOf('${d.id}'),'ping','${d.id}',{msg:'来自群星的问候 ✦'})`,ck))}${!d.self&&a.state&&!ca?B('retry','连 ADB',`act('adb','connect','${d.id}')`,1):''}${!d.self&&(d.type==='phone'||d.type==='pad'||a.state)?B('link','无线 ADB',`goTab('wadb')`,1,'打开无线 ADB 配对与 App 更新'):''}${!d.self&&k.id&&!k.paired&&k.reachable?B('link','配对 KDE',`act('kde','pair','${d.id}')`,1):''}</div>`:''}
+    ${show?`<div class="acts">${d.self?'':(cp.role==='agent'?'':B('cast','投屏',`act('adb','mirror','${d.id}')`,ca,'adb 没连上'))}${d.self?'':(cp.role==='agent'?'':B('text','文字',`ask('${d.id}')`,ck))}${d.self?'':(cp.role==='agent'?B('clip','剪贴板',`act('clip','push','${d.id}')`,ag,'群星代理没在线'):B('clip','剪贴板',`act(kOf('${d.id}'),'sendClipboard','${d.id}')`,ck))}${!d.self&&cp.role==='phone'?B('clip','测剪贴板',`act('clip','testSync','${d.id}')`,1,'实测电脑到手机剪贴板同步'):''}${d.self?'':B('file','文件',`pick('${d.id}')`,ck||ca||ag)}${d.self?'':(cp.role==='agent'?'':B('bell','响铃',`act(kOf('${d.id}'),'ring','${d.id}')`,ck))}${d.self?'':(cp.role==='agent'?'':B('ping','Ping',`act(kOf('${d.id}'),'ping','${d.id}',{msg:'来自群星的问候 ✦'})`,ck))}${!d.self&&a.state&&!ca?B('retry','连 ADB',`act('adb','connect','${d.id}')`,1):''}${!d.self&&(d.type==='phone'||d.type==='pad'||a.state)?B('link','无线 ADB',`goTab('wadb')`,1,'打开无线 ADB 配对与 App 更新'):''}${!d.self&&slId&&sl.pair==='peer'?B('link','接受',`act('starlink','accept',null,{id:'${slId}'})`,1)+B('x','拒绝',`act('starlink','reject',null,{id:'${slId}'})`,1):''}${!d.self&&slId&&sl.pair==='none'&&sl.online?B('link','配对星链',`act('starlink','pair',null,{id:'${slId}'})`,1):''}${!d.self&&k.id&&!k.paired&&k.reachable?B('link','配对 KDE',`act('kde','pair','${d.id}')`,1):''}</div>`:''}
     ${(k.notifications||[]).length?`<ul class="notes">${k.notifications.slice(0,6).map(x=>`<li title="${esc(x)}">${esc(x)}</li>`).join('')}</ul>`:''}
   </div>`;
 }
@@ -889,31 +1312,41 @@ function drawUsage(devs){
     <div class="apps">${(s.top||[]).map(x=>`<span>${esc(x.label)}</span><span>${hm(x.minutes)}</span>`).join('')}</div>`;
 }
 
-/* ---------- 控制台 ---------- */
+/* ---------- 控制台 / 交互台（V3 Bento 指挥台，全 img SVG 图标，功能 1:1 保持） ---------- */
 function drawConsole(devs){
   const sys=(S.adapters.system||{}).note||{}, pad=devs.find(d=>d.adb&&d.adb.state==='connected'), padAny=devs.find(d=>d.adb);
-  const tile=(ic,name,sub,cl,ok=true)=>`<button class="tile" ${ok?'':'disabled'} onclick="${cl}">${I(ic)}<span>${esc(name)}</span>${sub?`<small>${esc(sub)}</small>`:''}</button>`;
-  $('#terms').innerHTML=tile('term','本机终端','PowerShell + adb',"act('system','terminal',null,{kind:'pc'})")+
-    tile('shell',(padAny?padAny.name:'平板')+' shell',pad?(pad.adb.via==='usb'?'有线 ADB':pad.adb.via==='tailscale'||pad.adb.via==='tailnet'?'经 Tailscale':'同局域网'):'adb 未连接',`act('system','terminal','${padAny?padAny.id:''}',{kind:'adb'})`,!!pad)+
-    tile('root',(padAny?padAny.name:'平板')+' root','su 提权',`act('system','terminal','${padAny?padAny.id:''}',{kind:'root'})`,!!pad);
+  const A=S.adapters||{}, ts=A.tailscale||{}, br=sys.bridge||{}, adbDev=devs.filter(d=>d.adb);
+  const adbOn=adbDev.filter(d=>d.adb&&d.adb.state==='connected').length;
+  const tsOn=ts.ok&&ts.note&&ts.note.backend==='Running';
+  const hero=$('#con-hero');
+  if(hero){
+    hero.innerHTML=
+      `<div class="con-kpi"><span class="ck-k"><img class="ui-ico" src="/icons/ui/core.svg" alt="">群星中台</span><span class="ck-v">v${esc(S.version||'')} · ${Math.round((sys.uptime||0)/60)}m</span></div>`+
+      `<div class="con-kpi"><span class="ck-k"><img class="ui-ico" src="/icons/ui/tablet.svg" alt="">ADB 设备</span><span class="ck-v" style="color:${adbOn?'var(--ok)':'var(--faint)'}">${adbOn}/${adbDev.length} 在线</span></div>`+
+      `<div class="con-kpi"><span class="ck-k"><img class="ui-ico" src="/icons/ui/mesh.svg" alt="">Tailscale</span><span class="ck-v" style="color:${tsOn?'var(--ok)':'var(--faint)'}">${tsOn?(esc((ts.note||{}).tailnet||'运行中')):'未开启'}</span></div>`+
+      `<div class="con-kpi"><span class="ck-k"><img class="ui-ico" src="/icons/ui/ai.svg" alt="">AI 桥接</span><span class="ck-v" style="color:${br.alive?'var(--ok)':'var(--faint)'}">${br.alive?'运行中':'未运行'}</span></div>`;
+  }
+  const tile=(img,name,sub,cl,ok=true)=>`<button class="tile" ${ok?'':'disabled'} onclick="${cl}"><span class="t-ico"><img class="ui-ico-lg" src="/icons/ui/${img}.svg" alt=""></span><span>${esc(name)}</span>${sub?`<small>${esc(sub)}</small>`:''}</button>`;
+  $('#terms').innerHTML=tile('console','本机终端','终端 + adb',"act('system','terminal',null,{kind:'pc'})")+
+    tile('tablet',(padAny?padAny.name:'平板')+' shell',pad?(pad.adb.via==='usb'?'有线 ADB':pad.adb.via==='tailscale'||pad.adb.via==='tailnet'?'经 Tailscale':'同局域网'):'adb 未连接',`act('system','terminal','${padAny?padAny.id:''}',{kind:'adb'})`,!!pad)+
+    tile('bus',(padAny?padAny.name:'平板')+' root','su 提权',`act('system','terminal','${padAny?padAny.id:''}',{kind:'root'})`,!!pad);
   const tg=sys.targets||{}, kdeOk=(S.adapters.kde||{}).ok;
   $('#wins').innerHTML=
-    tile('cast','投屏 '+(padAny?padAny.name:''),'scrcpy',`act('adb','mirror','${padAny?padAny.id:''}')`,!!pad)+
+    tile('island','投屏 '+(padAny?padAny.name:''),'scrcpy 置顶',`act('adb','mirror','${padAny?padAny.id:''}')`,!!pad)+
     (!IS_MOBILE&&S.adapters.music?tile('music','群星音乐','播放器 · 歌词',"open_('music')",!!(S.adapters.music||{}).ok):'')+
-    tile('kde','KDE Connect','剪贴板 · 文件 · 通知',"act('kde','openApp')",kdeOk)+
-    tile('globe','Tailscale 后台','管理设备',"open_('tailscale')")+
-    tile('chart','使用统计看板','',"open_('usage')",(tg.usage||{}).ok)+
-    tile('panel','随手面板','',"open_('glass')",(tg.glass||{}).ok)+
-    tile('link','O+Connect','多开版',"open_('oconnect')",(tg.oconnect||{}).ok)+
-    tile('folder','项目文件夹','D:\\android',"open_('folder')")+
-    tile('log','中台日志','',"open_('hubLog')",(tg.hubLog||{}).ok);
-  // 服务状态
-  const A=S.adapters||{}, ts=A.tailscale||{}, br=sys.bridge||{};
+    tile('mesh','KDE Connect','剪贴板 · 文件 · 通知',"act('kde','openApp')",kdeOk)+
+    tile('core','Tailscale 后台','管理设备',"open_('tailscale')")+
+    tile('stats','使用统计看板','多端活动汇总',"open_('usage')",(tg.usage||{}).ok)+
+    tile('plugins','随手面板','快捷控制窗',"open_('glass')",(tg.glass||{}).ok)+
+    tile('bus','O+Connect','多开版',"open_('oconnect')",(tg.oconnect||{}).ok)+
+    tile('runtime','项目文件夹','打开本地目录',"open_('folder')")+
+    tile('console','中台日志','运行日志',"open_('hubLog')",(tg.hubLog||{}).ok);
+  // 服务状态（1:1 保持全部行与操作按钮）
   const row=(st,name,detail,btn='')=>`<div class="row"><span class="dot ${st}"></span><div class="main"><div>${name}</div><div>${detail}</div></div>${btn}</div>`;
-  const adbDev=devs.filter(d=>d.adb);
+  if($('#svc-sum')) $('#svc-sum').textContent=`${adbOn} 台 ADB · ${tsOn?'Tailscale 在线':'仅局域网'}`;
   $('#svc').innerHTML=
     row('ok','群星中台',`v${esc(S.version||'')} · 已运行 ${Math.round((sys.uptime||0)/60)} 分钟 · ${esc(sys.host||'')}`)+
-    row(ts.ok&&ts.note&&ts.note.backend==='Running'?'ok':'bad','Tailscale',ts.ok?`${esc((ts.note||{}).backend)} · ${esc((ts.note||{}).tailnet||'')}`:esc(ts.error||''),ts.ok?`<button class="btn" onclick="act('tailscale','toggle',null,{on:${!(ts.note&&ts.note.backend==='Running')}})">${ts.note&&ts.note.backend==='Running'?'关闭':'开启'}</button>`:'')+
+    row(tsOn?'ok':'bad','Tailscale',ts.ok?`${esc((ts.note||{}).backend)} · ${esc((ts.note||{}).tailnet||'')}`:esc(ts.error||''),ts.ok?`<button class="btn" onclick="act('tailscale','toggle',null,{on:${!tsOn}})">${tsOn?'关闭':'开启'}</button>`:'')+
     row((A.kde||{}).ok?'ok':'bad','KDE Connect',(A.kde||{}).ok?'守护进程正常':esc((A.kde||{}).error||''),(A.kde||{}).ok?`<button class="btn" onclick="act('kde','refresh')">刷新</button>`:'')+
     adbDev.map(d=>row(d.adb.state==='connected'?'ok':d.adb.state==='unauthorized'?'bad':'', 'ADB · '+esc(d.name),
       d.adb.state==='connected'?`${d.adb.via==='usb'?'有线 ADB':d.adb.via==='tailscale'||d.adb.via==='tailnet'?'经 Tailscale':'同局域网'} · ${esc(d.adb.serial)}`:'未连接'+(d.adb.state==='stale'?'（连接没响应，正在重连）':d.adb.state&&d.adb.state!=='offline'?' ('+d.adb.state+')':''),
@@ -922,6 +1355,7 @@ function drawConsole(devs){
       br.alive?`<button class="btn" onclick="act('system','bridgeStop')">停止</button>`:`<button class="btn" onclick="act('system','bridgeStart')">启动</button>`);
   $('#autostart').classList.toggle('on',!!sys.autostart);
   $('#clipnotify').classList.toggle('on',(((st.adapters||{}).clip||{}).note||{}).notify!==false);
+  if($('#clipshot')) $('#clipshot').classList.toggle('on',(((st.adapters||{}).clip||{}).note||{}).shotSync!==false);
   // 模块
   const md=devs.find(d=>d.modules), M=md&&md.modules;
   if(!M){ $('#mods').innerHTML='<div class="muted">没有需要管理的模块</div>'; return; }
@@ -947,7 +1381,7 @@ function render(){
   devs.sort((a,b)=>(b.self-a.self)||((ord[a.type]??9)-(ord[b.type]??9))||(a.discovered-b.discovered));
   drawMap(devs);
   $('#devs').innerHTML=devs.map(devCard).join('');
-  drawUsage(devs); drawConsole(devs); drawCaption(); drawStudy(); try{drawWadb();}catch(e){} drawSum(); drawVocab(); drawMemory(); try{drawStarlink();}catch(e){} try{drawLocalSend();}catch(e){} try{drawCtl();}catch(e){} try{drawAlerts();}catch(e){}
+  try{drawUsage(devs);}catch(e){} try{drawConsole(devs);}catch(e){} try{drawCaption();}catch(e){} try{drawStudy();}catch(e){} try{drawWadb();}catch(e){} try{drawSum();}catch(e){} try{drawVocab();}catch(e){} try{drawMemory();}catch(e){} try{drawStarlink();}catch(e){} try{drawLocalSend();}catch(e){} try{drawCtl();}catch(e){} try{drawAlerts();}catch(e){} try{drawEcoStudy();}catch(e){} try{if($('#plugins')&&$('#plugins').classList.contains('on')) renderEcoCenter();}catch(e){}
   const ts=(S.adapters.tailscale||{});
   $('#netname').textContent=ts.note&&ts.note.tailnet?ts.note.tailnet:'';
   $('#upd').textContent=new Date(S.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -1063,7 +1497,8 @@ const hm2=m=>m>=60?Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0')+'m':'
 const clock=ms=>{const t=Math.max(0,Math.floor(ms/1000));return [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(x=>String(x).padStart(2,'0')).join(':');};
 const tm=t=>new Date(t).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
 const stu=()=>((S&&S.adapters||{}).study||{}).note;
-function sTick(){ const N=stu(); const el=$('#stimer'); if(N&&N.running&&el) el.textContent=clock(Date.now()-N.running.start); }
+const runMs=R=>R?Math.max(0,((R.pausedAt||Date.now())-R.start)-(R.pausedMs||0)):0;
+function sTick(){ const N=stu(); if(!N||!N.running||N.running.pausedAt) return; const t=clock(runMs(N.running)); const el=$('#stimer'); if(el) el.textContent=t; const ev=$('#eco-study-val'); if(ev) ev.textContent=t; }
 setInterval(sTick,1000);
 let sNote=null;
 function sAddForm(){ sAdding=!sAdding; drawStudy(true); }
@@ -1085,10 +1520,11 @@ function drawStudy(force){
   $$('#smode button').forEach(b=>{ b.classList.toggle('on',b.dataset.m===N.mode); b.onclick=()=>act('study','mode',null,{mode:b.dataset.m}); });
   const subs=N.subjects.filter(x=>!x.hidden), T=N.totals||{}, R=N.running, opt=sel=>subs.map(x=>`<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.name)}</option>`).join('');
   // 现在
-  if(R){ $('#snow').innerHTML=`<div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${R.color}"></span><b style="font-size:16px">${esc(R.name)}</b><span class="tag">${R.mode==='auto'?'自动':'手动'}</span></div>
-      <div class="stimer" id="stimer">${clock(Date.now()-R.start)}</div>
-      <div class="muted">${R.mode==='auto'?esc(R.why||''):'从 '+tm(R.start)+' 开始'}</div>
-      <div class="acts"><button class="btn pri" onclick="act('study','stop')">■ 结束</button>${R.mode==='auto'?`<select class="btn" onchange="act('study','reassign',null,{sid:this.value})"><option value="">认错了？改成…</option>${opt('')}</select>`:''}</div>`; }
+  if(R){ const pz=!!R.pausedAt;
+    $('#snow').innerHTML=`<div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${R.color}"></span><b style="font-size:16px">${esc(R.name)}</b><span class="tag">${R.mode==='auto'?'自动':'手动'}</span>${pz?'<span class="tag" style="color:var(--relay)">已暂停</span>':''}</div>
+      <div class="stimer" id="stimer">${clock(runMs(R))}</div>
+      <div class="muted">${pz?'已暂停 · 点「继续」恢复计时':(R.mode==='auto'?esc(R.why||''):'从 '+tm(R.start)+' 开始')}</div>
+      <div class="acts">${pz?`<button class="btn pri" onclick="act('study','resume')">▶ 继续</button>`:`<button class="btn" onclick="act('study','pause')">⏸ 暂停</button>`}<button class="btn${pz?'':' pri'}" onclick="act('study','stop')">■ 结束</button>${R.mode==='auto'?`<select class="btn" onchange="act('study','reassign',null,{sid:this.value})"><option value="">认错了？改成…</option>${opt('')}</select>`:''}</div>`; }
   else { const c=N.cand, n=N.now;
     $('#snow').innerHTML=`<div class="stimer" style="color:var(--faint)">00:00:00</div>`+
       (N.mode==='auto'?`<div class="muted">自动识别中 · ${c?`看起来在学「${esc(c.name)}」，再 ${Math.max(0,Math.ceil((60000-(Date.now()-c.since))/1000))} 秒开始记`:n?esc(n.why):'现在没识别到在学习'}</div>`
@@ -1101,7 +1537,7 @@ function drawStudy(force){
       <div style="min-width:0"><div class="nm">${esc(x.name)}<span class="tag">${x.source==='calendar'?'课表':x.source==='course'?'本学期':'自定义'}</span></div>
         <div class="muted" style="font-size:12px">今天 ${hm2(t.today)} · 本周 ${hm2(t.week)}${g?' / '+x.goalH+'h':''}</div>
         ${g?`<div class="prog"><i style="width:${pct}%;background:${x.color}"></i></div>`:''}</div>
-      <div style="display:flex;gap:5px"><button class="btn" title="设置" onclick="sEdit=sEdit==='${x.id}'?null:'${x.id}';drawStudy(true)">✎</button>${on?`<button class="btn pri" onclick="act('study','stop')">■</button>`:`<button class="btn" title="手动开始" onclick="act('study','start',null,{sid:'${x.id}'})">▶</button>`}</div></div>`;
+      <div style="display:flex;gap:5px"><button class="btn" title="设置" onclick="sEdit=sEdit==='${x.id}'?null:'${x.id}';drawStudy(true)">✎</button>${on?(R.pausedAt?`<button class="btn pri" title="继续计时" onclick="act('study','resume')">▶</button><button class="btn" title="结束" onclick="act('study','stop')">■</button>`:`<button class="btn" title="暂停" onclick="act('study','pause')">⏸</button><button class="btn pri" title="结束" onclick="act('study','stop')">■</button>`):`<button class="btn" title="手动开始" onclick="act('study','start',null,{sid:'${x.id}'})">▶</button>`}</div></div>`;
     const ed=sEdit===x.id?`<div class="sform"><input id="se_n" value="${esc(x.name)}"><input id="se_k" value="${esc(x.keywords.join(', '))}" placeholder="关键词（窗口标题里出现就算）"><input id="se_a" value="${esc(x.apps.join(', '))}" placeholder="程序 / App 名"><input id="se_g" type="number" min="0" value="${x.goalH||''}" placeholder="每周目标（小时）">
       <label class="muted"><input id="se_c" type="checkbox" style="width:auto" ${x.classAuto?'checked':''}> 日历上这门课的时间段自动算学习</label>
       <div class="acts" style="margin:0"><button class="btn pri" onclick="sSaveEdit('${x.id}')">保存</button><button class="btn" onclick="act('study','editSubject',null,{sid:'${x.id}',hidden:true});sEdit=null">隐藏这个科目</button></div></div>`:'';
@@ -1192,18 +1628,50 @@ function drawSum(){
      return `<div class="tg" style="cursor:pointer" onclick="dtOpen('${d.id}')"><span>${I(d.type,16)}</span><span class="nm">${esc(d.name)}<small>${d.self?'本机':l.st!=='off'?esc(l.label||''):'离线'}${a.screen?' · '+(a.screen==='on'?'亮屏':'息屏'):''}${a.app&&a.screen==='on'?' · 在用 '+esc(appName(a.app)):''}</small></span>${bat!=null?`<span class="chip">${chg?'⚡':''}${bat}%</span>`:''}<span class="muted">›</span></div>`; }).join('');
 }
 
-function connect(){
-  const es=new EventSource('/api/stream');
-  es.onmessage=e=>{ S=JSON.parse(e.data); $('#live').className='live ok'; render(); };
-  es.onerror=()=>{ $('#live').className='live bad'; };
+let _es=null, _lastMsgAt=0, _clientId=null, _pulling=false;
+function applyState(d){
+  if(!d) return;
+  if(d.clientId) _clientId=d.clientId;
+  else if(_clientId&&!d.clientId) d.clientId=_clientId;
+  S=d; _lastMsgAt=Date.now();
+  $('#live').className='live ok';
+  render();
 }
+async function pullState(){
+  if(_pulling) return; _pulling=true;
+  const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+  const tm=ctrl?setTimeout(()=>ctrl.abort(),6000):null;
+  try{
+    const r=await fetch('/api/state',{cache:'no-store',signal:ctrl?ctrl.signal:undefined});
+    if(r.ok) applyState(await r.json());
+  }catch(e){ if(!S) $('#live').className='live bad'; }
+  finally{ if(tm) clearTimeout(tm); _pulling=false; }
+}
+function connect(){
+  if(_es){ try{ _es.close(); }catch(e){} _es=null; }
+  const es=_es=new EventSource('/api/stream');
+  es.onmessage=e=>{ try{ applyState(JSON.parse(e.data)); }catch(err){} };
+  es.onerror=()=>{ $('#live').className='live bad'; pullState(); };
+}
+pullState();
 connect();
+// 手机从后台/微信切回群星 App，或 Tailscale/WebView 导致 SSE 静默断流时，自动拉一次最新状态并重连 SSE
+setInterval(()=>{ if(document.hidden) return; if(!S||Date.now()-_lastMsgAt>22000){ pullState(); if(!_es||_es.readyState===2) connect(); } },8000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ pullState(); if(!_es||_es.readyState!==1) connect(); } });
+window.addEventListener('pageshow',()=>{ pullState(); if(!_es||_es.readyState!==1) connect(); });
 
 /* ---------- 星链（群星链接） ---------- */
 let slLastChat='';
 function drawStarlink(){
   const n=((S.adapters||{}).starlink||{}).note; if(!n||!$('#sldevs')) return;
   $('#slme').textContent=n.me.name+' · TCP '+n.me.port;
+  if($('#slble')){
+    const b=n.ble||{};
+    const bMap={poweredOn:'扫描中',poweredOff:'未开启',unauthorized:'未授权',unsupported:'不支持',resetting:'重置中',off:'未启动',unknown:'检测中'};
+    const bDot=b.state==='poweredOn'?'ok':(b.state==='poweredOff'||b.state==='unauthorized')?'relay':'';
+    const bCnt=(b.peers||[]).length?` · 发现 ${b.peers.length} 台`:'';
+    $('#slble').innerHTML=`<span class="dot ${bDot}"></span>蓝牙 ${esc(bMap[b.state]||b.state||'未启动')}${bCnt}`;
+  }
   const devs=n.devices.slice().sort((a,b)=>(b.online-a.online)||((b.pair==='paired')-(a.pair==='paired')));
   const dot=on=>`<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${on?'var(--acc)':'rgba(255,255,255,.18)'}"></span>`;
   const pairTxt={paired:'已配对',none:'未配对',us:'等对方确认',peer:'请求配对'};
@@ -1227,7 +1695,7 @@ function drawStarlink(){
       ${rBtns}
       ${btns?`<div class="sl3">${btns}</div>`:''}</div>`;
   }).join(''):'<div class="muted">还没发现设备（手机上打开群星链接 / KDE Connect）</div>';
-  $('#slkoofr').textContent='Koofr：'+(n.koofr.msg||'');
+  $('#slkoofr').textContent='WebDAV：'+(n.koofr.msg||'');
   const key=n.chat.map(m=>m.id+m.pending).join();
   { const last=n.chat[n.chat.length-1]; $('#slpeek').textContent=n.chat.length?`${n.chat.length} 条 · ${last.out?'我':(last.from||last.name||'对方')}：${String(last.text||'').slice(0,40)}`:'还没有消息'; }
   if(key!==slLastChat){ slLastChat=key; const box=$('#slchat');
@@ -1260,10 +1728,8 @@ function drawSlNotifs(n){
   const kindTag=x=>x.kind==='otp'?`<span class="wdbadge" style="background:rgba(16,185,129,.22);color:#6ee7b7">🔑 验证码${x.otp?' '+esc(x.otp):''}</span>`:x.kind==='dm'?`<span class="wdbadge" style="background:rgba(201,167,255,.22);color:#d8b4fe">💬 私信</span>`:`<span class="wdbadge">通知</span>`;
   box.innerHTML=bar+(shown.length?shown.map(x=>`<div class="sln"><div class="n1">${kindTag(x)}<span>${esc(x.dev)}</span>·<span>${esc(x.app)}</span><span class="grow"></span><span>${ago(x.time)}</span><button class="btn x" title="划掉（手机上也会消失）" onclick='act("starlink","notifDismiss",null,${JSON.stringify({sl:x.sl,id:x.id})})'>×</button></div>
     <div class="n2">${x.title?`<b>${esc(x.title)}</b>　`:''}${esc(x.text)}</div>
-    ${x.otp?`<div class="n3"><button class="btn pri" onclick='act("starlink","notifCopyOtp",null,${JSON.stringify({code:x.otp})})'>复制验证码 ${esc(x.otp)}</button></div>`:''}
-    ${x.rid?`<form class="n3" onsubmit='event.preventDefault();slReply(this,${JSON.stringify(x.sl)},${JSON.stringify(x.rid)})'><input name="r" class="inp" style="flex:1" placeholder="直接回复 ${esc(x.title||x.app)}…" autocomplete="off"><button class="btn pri">发送</button></form>`:(x.kind==='dm'&&x.hid?`<div class="n3"><span class="muted" style="font-size:11.5px;flex:1">该应用未开放系统快捷回复</span><button class="btn" onclick='act("adb","mirror",${JSON.stringify(x.hid)})'>投屏回复</button></div>`:'')}</div>`).join(''):'<div class="muted">当前分类下还没有通知</div>');
+    ${x.otp?`<div class="n3"><button class="btn pri" onclick='act("starlink","notifCopyOtp",null,${JSON.stringify({code:x.otp})})'>复制验证码 ${esc(x.otp)}</button></div>`:''}</div>`).join(''):'<div class="muted">当前分类下还没有通知</div>');
 }
-function slReply(f,sl,rid){ const v=f.r.value.trim(); if(!v) return; f.r.value=''; f.r.blur(); act('starlink','notifReply',null,{sl,rid,message:v}); }
 // 电脑命令编辑
 let slCmdEdit=null;
 function drawSlCmds(n){
@@ -1278,10 +1744,140 @@ let slDev; function slPick(id){ slDev=id; const f=document.createElement('input'
   f.onchange=async()=>{ for(const x of f.files){ toast('正在发送 '+x.name+'…');
     const r=await fetch(`/api/upload?sl=${encodeURIComponent(slDev)}&name=${encodeURIComponent(x.name)}`,{method:'POST',headers:{'X-Starry':'1'},body:x}).then(r=>r.json()).catch(e=>({ok:false,error:e.message}));
     r.ok?toast(x.name+'：'+r.result):toast(r.error,true); } }; f.click(); }
-let ctlDev=null;
+let ctlDev=null, ctlPermCache=null, ctlPermAt=0, ctlPermBusy=false, ctlPermDevId='';
+function ctlAndroidDevs(){ return Object.values((S&&S.devices)||{}).filter(d=>!d.self&&d.type!=='pc'&&!/:/.test(d.id)&&(d.ctl||d.adb||d.starlink)); }
+function ctlDefaultPhoneId(){
+  const list=ctlAndroidDevs();
+  if(ctlPermDevId&&list.some(d=>d.id===ctlPermDevId)) return ctlPermDevId;
+  if(S&&S.clientId&&list.some(d=>d.id===S.clientId)) return S.clientId;
+  return (list.find(d=>d.adb&&d.adb.state==='connected')||list[0]||{}).id||'';
+}
+function ctlPickPermDev(id){ ctlPermDevId=id||''; ctlLoadPerms(true); }
+function ctlScrollWadb(){ const el=$('#ctl-wadb-anchor'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
+function ctlRenderPermItems(items, opts){
+  opts=opts||{};
+  const isMac=!!opts.isMac, devId=opts.device||'', adbOnline=opts.adbOnline!==false;
+  const stText=s=>s==='ok'?(isMac?'已授权':'正常'):(s==='warn'?(isMac?'待开启':'待优化'):(isMac?'未授权':'未开启'));
+  const stCls=s=>s==='ok'?' ok':(s==='warn'?' warn':' err');
+  return (items||[]).map(it=>{
+    let actBtn='';
+    if(isMac&&it.settingKey){
+      actBtn=`<button class="btn${it.status!=='ok'?' pri':''}" style="padding:3px 9px;font-size:11.5px" onclick="ctlOpenMacPerm('${esc(it.settingKey)}')">${it.status==='ok'?'系统设置':'去系统设置'}</button>`;
+    } else if(!isMac){
+      if(!adbOnline&&it.id==='wadb'){
+        actBtn=`<button class="btn pri" style="padding:3px 9px;font-size:11.5px" onclick="ctlScrollWadb()">去连无线 ADB</button>`;
+      } else if(adbOnline&&it.fixable&&it.status!=='ok'){
+        actBtn=`<button class="btn pri" style="padding:3px 9px;font-size:11.5px" onclick="ctlFixPhonePerms('${esc(it.id)}','${esc(devId)}')">一键修复</button>`;
+      }
+    }
+    return `<div class="perm-row"><span class="perm-dot ${esc(it.status||'warn')}"></span><div class="perm-body"><div class="perm-head"><b>${esc(it.name)}</b><span class="wdbadge${stCls(it.status)}">${stText(it.status)}</span></div><div class="perm-desc">${esc(it.detail||'')}</div></div>${actBtn?`<div class="perm-act">${actBtn}</div>`:''}</div>`;
+  }).join('')||'<div class="muted">暂无检测项</div>';
+}
+function ctlRenderPerms(rep){
+  const listEl=$('#ctl-perms-list'), titleEl=$('#ctl-perms-title'), subEl=$('#ctl-perms-sub'), badgeEl=$('#ctl-perms-badge'), fixAllBtn=$('#ctl-perms-fixall'), devSel=$('#ctl-perms-dev');
+  if(!listEl) return;
+  if(!rep){ listEl.innerHTML='<div class="muted">正在检测本机权限…</div>'; return; }
+  const sum=rep.summary||{ok:0,warn:0,fail:0,total:0};
+  const allOk=sum.total>0&&sum.ok===sum.total;
+  if(badgeEl){
+    badgeEl.textContent=`${sum.ok}/${sum.total} 正常`;
+    badgeEl.className='wdbadge'+(allOk?' ok':(sum.fail>0?' err':' warn'));
+  }
+  const barPerm=$('#ctl-bar-perms');
+  if(barPerm){
+    barPerm.className='cb-pill '+(allOk?'ok':(sum.fail>0?'err':'warn'));
+    barPerm.textContent=allOk?`本机权限：${sum.ok}/${sum.total} 正常`:`本机权限：${sum.fail>0?sum.fail+' 项缺失':sum.warn+' 项提醒'}`;
+  }
+  if(!IS_MOBILE&&sum.fail>0&&$('#ctl-perms-card')) $('#ctl-perms-card').classList.add('open');
+  if(IS_MOBILE){
+    const devs=ctlAndroidDevs();
+    const curName=rep.name||((S.devices||{})[rep.device]||{}).name||'本机';
+    if(titleEl) titleEl.textContent=`星枢 · 手机权限检测（${curName}）`;
+    if(subEl) subEl.textContent=rep.adbOnline
+      ?`当前手机权限体检（经 ${rep.via==='usb'?'有线 ADB':(rep.via==='tailscale'?'Tailscale ADB':'无线 ADB')} 实时检测）${rep.root?' · Root 可用':''}${rep.shizuku?' · Shizuku 已装':''}`
+      :'当前未连接 ADB：可直接在下方「无线 ADB」完成配对或一键直连，随后即可深度检测并一键修复全部权限。';
+    if(devSel){
+      if(devs.length>1){
+        devSel.style.display='';
+        devSel.innerHTML=devs.map(d=>`<option value="${esc(d.id)}"${d.id===rep.device?' selected':''}>${esc(d.name)}${d.id===S.clientId?'（本机）':''}</option>`).join('');
+      } else devSel.style.display='none';
+    }
+    if(fixAllBtn){
+      fixAllBtn.style.display=(rep.adbOnline&&!allOk)?'':'none';
+    }
+    listEl.innerHTML=ctlRenderPermItems(rep.items,{isMac:false,device:rep.device,adbOnline:rep.adbOnline});
+  } else {
+    const isMac=rep.platform==='darwin';
+    if(titleEl) titleEl.textContent=isMac?'星枢 · Mac 本机权限检测':'星枢 · 本机权限检测';
+    if(subEl) subEl.textContent=isMac
+      ?`检测当前 Mac（${rep.host||'本机'}）的辅助功能、自动化控制、系统通知、蓝牙 BLE、本地网络与工具链；缺失项可一键直达 macOS 系统设置。`
+      :`检测当前电脑（${rep.host||'本机'}）的群星运行环境与工具链状态。`;
+    if(devSel) devSel.style.display='none';
+    if(fixAllBtn) fixAllBtn.style.display='none';
+    listEl.innerHTML=ctlRenderPermItems(rep.items,{isMac});
+  }
+}
+async function ctlLoadPerms(force){
+  if(!$('#ctl-perms-list')) return;
+  if(ctlPermBusy) return;
+  if(!force&&ctlPermCache&&Date.now()-ctlPermAt<25000){ ctlRenderPerms(ctlPermCache); return; }
+  ctlPermBusy=true;
+  const badgeEl=$('#ctl-perms-badge'); if(badgeEl) badgeEl.textContent='检测中…';
+  try{
+    let rep=null;
+    if(IS_MOBILE){
+      const devId=ctlDefaultPhoneId();
+      rep=await ctlCall(devId,'phonePerms',{});
+    } else {
+      rep=await ctlCall(undefined,'macPerms',{});
+    }
+    if(rep){ ctlPermCache=rep; ctlPermAt=Date.now(); ctlRenderPerms(rep); }
+  } finally { ctlPermBusy=false; }
+}
+async function ctlOpenMacPerm(key){
+  const r=await ctlCall(undefined,'openMacPerm',{key});
+  if(r) toast(typeof r==='string'?r:'已打开系统设置');
+}
+async function ctlFixPhonePerms(only, devId){
+  const target=devId||ctlDefaultPhoneId();
+  if(!target) return toast('未找到手机设备',true);
+  toast(only?'正在修复该项权限…':'正在一键修复全部手机权限…');
+  const r=await ctlCall(target,'fixPhonePerms',only?{only}:{});
+  if(r&&r.report){
+    if(IS_MOBILE){ ctlPermCache=r.report; ctlPermAt=Date.now(); ctlRenderPerms(r.report); }
+    else { ctlRenderDevPerms(r.report); }
+    toast(r.message||'权限修复完成');
+  }
+}
+async function ctlInspectPhone(devId){
+  const box=$('#ctl-dev-perms'); if(!box) return;
+  box.style.display='';
+  box.innerHTML=`<div class="wdd"><div class="w1"><b>${esc(((S.devices||{})[devId]||{}).name||devId)} · 手机权限检测</b><span class="muted" style="margin-left:auto;font-size:12px">检测中…</span></div></div>`;
+  box.scrollIntoView({behavior:'smooth',block:'nearest'});
+  toast('正在检测手机权限…');
+  const rep=await ctlCall(devId,'phonePerms',{});
+  if(rep){ ctlRenderDevPerms(rep); box.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+}
+function ctlRenderDevPerms(rep){
+  const box=$('#ctl-dev-perms'); if(!box||!rep) return;
+  const sum=rep.summary||{ok:0,warn:0,fail:0,total:0};
+  const allOk=sum.total>0&&sum.ok===sum.total;
+  box.style.display='';
+  box.innerHTML=`<div class="wdd" style="border-color:rgba(143,211,255,.35);background:rgba(143,211,255,.04)">
+    <div class="w1" style="margin-bottom:6px"><b>${esc(rep.name||rep.device)} · 手机权限检测</b><span class="wdbadge${allOk?' ok':(sum.fail>0?' err':' warn')}">${sum.ok}/${sum.total} 正常</span><span style="flex:1"></span>
+    ${rep.adbOnline&&!allOk?`<button class="btn pri" style="padding:2px 9px;font-size:11.5px" onclick="ctlFixPhonePerms('','${esc(rep.device)}')">一键修复全部</button>`:''}
+    <button class="btn" style="padding:2px 9px;font-size:11.5px" onclick="ctlInspectPhone('${esc(rep.device)}')">重检</button>
+    <button class="btn" style="padding:2px 9px;font-size:11.5px" onclick="$('#ctl-dev-perms').style.display='none'">收起</button></div>
+    ${ctlRenderPermItems(rep.items,{isMac:false,device:rep.device,adbOnline:rep.adbOnline})}
+  </div>`;
+}
 function drawCtl(){
   const box=$('#ctldevs'); if(!box) return; const card=$('#ctlcard');
   if(!((S.adapters||{}).ctl)){ card.style.display='none'; return; } card.style.display='';
+  if($('#control')&&$('#control').classList.contains('on')&&!ctlPermBusy){
+    if(!ctlPermCache) ctlLoadPerms(false);
+    else if(IS_MOBILE&&S.clientId&&!ctlPermDevId&&ctlPermCache.device!==S.clientId&&(S.devices||{})[S.clientId]) ctlLoadPerms(true);
+  }
   const devs=Object.values(S.devices||{}).filter(d=>d.ctl);
   const chip=(on,t)=>`<span class="wdbadge" style="${on?'border-color:var(--acc);color:var(--acc)':'opacity:.45'}">${on?'✓':'✗'} ${t}</span>`;
   const lvlInfo=c=>{
@@ -1312,12 +1908,13 @@ function drawCtl(){
   box.innerHTML=devs.length?devs.map(d=>{ const c=d.ctl, id=esc(d.id), can=c.sl||c.adb, lv=lvlInfo(c), a=d.adb||{};
     return `<div class="wdd"><div class="w1"><b>${esc(d.name)}</b>${chip(c.sl,'星链')}${chip(c.usb,'有线 ADB')}${chip(c.wifi,'无线 ADB')}${chip(c.svc,'无障碍服务')}<span class="wdbadge" style="border-color:${lv.col};color:${lv.col};margin-left:auto">${lv.t}</span></div>
       <div class="w2">${can?('当前通道 '+({starlink:'星链','adb-usb':'有线 ADB',adb:'无线 ADB','adb-raw':'原生 ADB 兜底'}[c.via]||'—')+(c.pkg?' · 前台 '+esc(c.pkg):'')+(c.size?' · '+c.size:'')):'星链、有线 ADB 和无线 ADB 都没连上'}${c.err?' · <span style="color:#ff7b7b">'+esc(c.err)+'</span>':''}</div>
-      <div class="w3">${can?`<button class="btn pri" onclick="ctlRead('${id}')">读屏幕</button><button class="btn" onclick="ctlDo('${id}','key',{key:'back'})">返回</button><button class="btn" onclick="ctlDo('${id}','key',{key:'home'})">主屏</button><button class="btn" onclick="ctlDo('${id}','key',{key:'recents'})">多任务</button><button class="btn" onclick="ctlShot('${id}')">截屏</button><button class="btn" onclick="bgOpen('${id}')">后台屏</button>`:''}${c.adb?`<button class="btn" onclick="act('ctl','enable',null,{device:'${id}'})">${c.svc?'重拉无障碍':'一键开启控制服务'}</button>`:`<button class="btn" onclick="act('adb','connect','${id}')">连 ADB</button>`}<button class="btn" onclick="dtOpen('${id}')">权限与详情</button></div></div>`; }).join(''):'<div class="muted">没有能控制的设备</div>';
+      <div class="w3">${!IS_MOBILE?`<button class="btn" onclick="ctlInspectPhone('${id}')">检手机权限</button>`:''}${can?`<button class="btn pri" onclick="ctlRead('${id}')">读屏幕</button><button class="btn" onclick="ctlDo('${id}','key',{key:'back'})">返回</button><button class="btn" onclick="ctlDo('${id}','key',{key:'home'})">主屏</button><button class="btn" onclick="ctlDo('${id}','key',{key:'recents'})">多任务</button><button class="btn" onclick="ctlShot('${id}')">截屏</button><button class="btn" onclick="bgOpen('${id}')">后台屏</button>`:''}${c.adb?`<button class="btn" onclick="act('ctl','enable',null,{device:'${id}'})">${c.svc?'重拉无障碍':'一键开启控制服务'}</button>`:`<button class="btn" onclick="act('adb','connect','${id}')">连 ADB</button>`}<button class="btn" onclick="dtOpen('${id}')">设备详情</button></div></div>`; }).join(''):'<div class="muted">没有能控制的设备</div>';
 }
 async function ctlCall(dev,action,args){ const r=await fetch('/api/action',{method:'POST',headers:{'X-Starry':'1','Content-Type':'application/json'},body:JSON.stringify({adapter:'ctl',action,args:Object.assign({device:dev},args||{})})}).then(r=>r.json()).catch(e=>({ok:false,error:e.message})); if(!r.ok) toast(r.error,true); return r.ok?r.result:null; }
 async function ctlDo(dev,action,args){ const r=await ctlCall(dev,action,args); if(r){ toast(String(r.result)); if(ctlDev===dev&&$('#ctlview').style.display!=='none') setTimeout(()=>ctlRead(dev),700); } }
 async function ctlRead(dev){
-  ctlDev=dev; const v=$('#ctlview'); const r=await ctlCall(dev,'ui',{}); if(!r) return;
+  ctlDev=dev; const v=$('#ctlview'); toast('正在读取屏幕控件…');
+  const r=await ctlCall(dev,'ui',{}); if(!r) return;
   const nodes=(r.result.nodes||[]).filter(n=>n.text||n.desc||(n.f||'').includes('c'));
   const nm=(S.devices[dev]||{}).name||dev;
   v.style.display='';
@@ -1325,6 +1922,8 @@ async function ctlRead(dev){
     <input class="inp" id="ctltxt" placeholder="往输入框里写字" style="width:160px"><button class="btn" onclick="ctlDo('${esc(dev)}','input',{value:$('#ctltxt').value})">写入</button><button class="btn" onclick="ctlRead('${esc(dev)}')">刷新</button><button class="btn" onclick="$('#ctlview').style.display='none'">关闭</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto">${nodes.map(n=>{ const b=n.b||[0,0,0,0], x=(b[0]+b[2])>>1, y=(b[1]+b[3])>>1, lab=(n.text||n.desc||n.id||n.cls||'控件'), clk=(n.f||'').includes('c');
       return `<button class="btn" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${clk?'':'opacity:.6'}" title="${esc(lab)} @${x},${y}" onclick="ctlDo('${esc(dev)}','tap',{x:${x},y:${y}})">${esc(String(lab).slice(0,40))}</button>`; }).join('')}</div>`;
+  v.scrollIntoView({behavior:'smooth',block:'nearest'});
+  toast(`已读取 ${nodes.length} 个控件`);
 }
 /* ---- 后台屏：手机上一块看不见的屏幕，App 在上面跑、群星在上面点，不打扰你用手机 ---- */
 let bgDev=null,bgT=null,bgW=0,bgH=0,bgBusy=false;
@@ -1351,7 +1950,7 @@ async function bgRead(){ const r=await ctlCall(bgDev,'ui',{bg:true}); if(!r) ret
   const ns=(r.result.nodes||[]).filter(n=>(n.text||n.desc)&&!/^\s*$/.test(n.text||n.desc));
   $('#bgnodes').innerHTML=ns.slice(0,120).map(n=>{ const b=n.b||[0,0,0,0], x=(b[0]+b[2])>>1, y=(b[1]+b[3])>>1; return `<button class="btn" style="max-width:200px;overflow:hidden;text-overflow:ellipsis" onclick="bgDo('tap',{x:${x},y:${y}})">${esc(String(n.text||n.desc).slice(0,30))}</button>`; }).join('')||'<span class="muted">没读到控件</span>'; }
 async function bgClose(stop){ clearInterval(bgT); bgT=null; if(stop&&bgDev) await ctlCall(bgDev,'bgStop',{}); bgDev=null; $('#ctlview').style.display='none'; }
-async function ctlShot(dev){ const r=await ctlCall(dev,'shot',{width:540}); if(!r) return; const v=$('#ctlview'); v.style.display='';
+async function ctlShot(dev){ toast('正在截屏…'); const r=await ctlCall(dev,'shot',{width:540}); if(!r) return; const v=$('#ctlview'); v.style.display=''; v.scrollIntoView({behavior:'smooth',block:'nearest'});
   const src=r.result&&r.result.png?'data:image/png;base64,'+r.result.png:'data:image/jpeg;base64,'+r.result;
   v.innerHTML=`<div style="display:flex;gap:6px;margin-bottom:8px"><b>${esc((S.devices[dev]||{}).name||dev)}</b><span style="flex:1"></span><button class="btn" onclick="$('#ctlview').style.display='none'">关闭</button></div><img src="${src}" style="max-width:100%;max-height:520px;border-radius:10px;display:block">`; }
 function drawAlerts(){
@@ -1402,7 +2001,10 @@ async function act(adapter,action,device,extra){
   if(sig) BUSY_SW.set(sig,true);
   toast('执行中…');
   try{ const r=await post('/api/action',{adapter,action,args:Object.assign(device?{device}:{},extra||{})});
-    r.ok?toast(typeof r.result==='string'&&r.result.length<220?r.result:'完成'):toast(r.error,true); }
+    r.ok?toast(typeof r.result==='string'&&r.result.length<220?r.result:'完成'):toast(r.error,true);
+    if(r.ok&&adapter==='study'){
+      try{ const d=await fetch('/api/state',{cache:'no-store'}).then(x=>x.json()); if(d){ S=d; render(); } }catch(e){}
+    } }
   catch(e){ toast('请求失败：'+e.message,true); }
   finally{
     if(sig){ BUSY_SW.delete(sig); $$('.sw.loading').forEach(el=>{ const oc=el.getAttribute('onclick')||''; if(oc.includes(sig)) el.classList.remove('loading'); }); }
@@ -1419,24 +2021,31 @@ $('#file').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; toast('
   r.ok?toast(`已发送（${r.via==='kde'?'KDE Connect':'adb → Download'}）`):toast(r.error,true); };
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#dlg').open) tell('hide'); });
 if(APP){ const b=$('#bigview'); b.style.display=''; b.innerHTML=I('web',15); b.onclick=()=>tell('browser'); }
+let wadbPrev='overview';
+function goTab(t){
+  const jumpWadb=(t==='wadb');
+  if(jumpWadb) t='control';
+  const b=$(`nav button[data-tab="${t}"]`);
+  if(b){ b.click(); }
+  else if($('#'+t)){
+    const cur=$$('section').find(s=>s.classList.contains('on'));
+    if(cur&&cur.id!==t) wadbPrev=cur.id;
+    $$('nav button').forEach(x=>x.classList.remove('on'));
+    $$('section').forEach(s=>s.classList.toggle('on',s.id===t));
+    $('#pagetitle').textContent=t==='control'?'星枢':t;
+  }
+  if(jumpWadb){
+    toggleWadbDrawer(true);
+    setTimeout(()=>ctlScrollWadb(), 40);
+  } else {
+    const m=$('main'); if(m) m.scrollTop=0; window.scrollTo(0,0);
+  }
+}
 // 面板每次弹出时刷新一下状态显示；点系统通知进来时跳到对应页面
 function handleNotifyOpen(url){
   if(!url) return;
   try{
     const u=new URL(url,location.origin), p=u.pathname, h=u.hash.slice(1);
-    let wadbPrev='overview';
-    const goTab=t=>{
-      const b=$(`nav button[data-tab="${t}"]`);
-      if(b){ b.click(); }
-      else if($('#'+t)){
-        const cur=$$('section').find(s=>s.classList.contains('on'));
-        if(cur&&cur.id!==t) wadbPrev=cur.id;
-        $$('nav button').forEach(x=>x.classList.remove('on'));
-        $$('section').forEach(s=>s.classList.toggle('on',s.id===t));
-        $('#pagetitle').textContent=t==='wadb'?'无线 ADB':t;
-      }
-      const m=$('main'); if(m) m.scrollTop=0; window.scrollTo(0,0);
-    };
     if(p==='/study.html'||p==='/study'){
       if(h==='away'){
         goTab('study');
@@ -1454,9 +2063,9 @@ if(WV) WV.addEventListener('message',e=>{
   if(e.data&&e.data.type==='notify') handleNotifyOpen(e.data.url||'');
 });
 
-// ---------- 功能管理（三层） ----------
-const FEAT_LAYER={link:['连接','设备之间怎么连通 —— 必需，关掉会影响其它功能'],service:['服务','跑在连接上的跨设备能力'],plugin:['小功能','个人向、不同步也行，随时可关']};
-const FEAT_NAME={reach:'选路',tailscale:'Tailscale 组网',adb:'ADB 安卓中控',starlink:'群星链接',kde:'KDE Connect（旧）',clip:'共享剪贴板',device:'设备详情 · 综合 · 权限管家',stats:'使用统计',music:'群星音乐',system:'控制台',maint:'维护工具',study:'学习计时',wallpaper:'视频壁纸',caption:'实时字幕',vocab:'单词复习',memory:'内存管家',shine:'群星闪耀',heal:'自愈重装',modules:'平板模块',location:'定位（已停用）',notebook:'英语笔记本',keys:'API 密钥（统一）'};
+// ---------- 功能管理（三层：核心底座 / 跨端服务 / 扩展生态） ----------
+const FEAT_LAYER={link:['核心底座 · CORE','负责设备发现、4 路选路与星链加密传输（必需）'],service:['跨端服务 · SERVICE','建立在底座之上的通用共享与外部会话服务'],plugin:['扩展生态 · PLUGINS','按需插拔的个人效率与媒体模块，随时可开关']};
+const FEAT_NAME={reach:'选路',tailscale:'Tailscale 组网',adb:'ADB 安卓中控',starlink:'群星链接',kde:'KDE Connect（旧）',clip:'共享剪贴板',device:'设备详情 · 综合 · 权限管家',stats:'使用统计',music:'群星音乐',system:'控制台',maint:'维护工具',study:'学习计时',wallpaper:'视频壁纸',caption:'实时字幕',vocab:'单词复习',memory:'内存管家',shine:'群星闪耀',heal:'自愈重装',modules:'平板模块',location:'定位（已停用）',notebook:'英语笔记本',keys:'API 密钥（统一）',media:'媒体登录（Agent Reach）',handoff:'跨端接力',island:'安卓灵动岛',deck:'Stream Deck 快捷面板'};
 let FEAT=null;
 async function featLoad(){
   try{ const r=await (await fetch('/api/adapters',{cache:'no-store'})).json(); if(!r.ok) throw new Error(r.error); FEAT=r; featDraw(); $('#featst').textContent=''; }
@@ -1492,15 +2101,31 @@ let wdLast='';
 function drawWadb(){
   const n=((S.adapters||{}).adb||{}).note; if(!n||!$('#wddevs')) return;
   try{ drawWadbApps(n); }catch(e){}
-  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#wadb')&&/INPUT|SELECT/.test(document.activeElement.tagName)) return;
-  const key=JSON.stringify([n.devices,n.fresh,n.pairing,n.tsPeers,n.takeover]); 
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#ctl-wadb-anchor')&&/INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  const slSnap=n.devices.map(d=>{ const sl=((S.devices||{})[d.id]||{}).starlink; return sl?[d.id,sl.online,sl.via,sl.address,(sl.routes||[]).map(r=>[r.via,r.ok,r.active,r.detail])]:[d.id,false]; });
+  const key=JSON.stringify([n.devices,n.fresh,n.pairing,n.tsPeers,n.takeover,slSnap,S.clientId]); 
   $('#wdlog').textContent=(n.log||[]).join('\n')||'（还没有记录）';
   try{ drawWadbQr(n.qr); }catch(e){}
   if(key===wdLast) return; wdLast=key;
   $('#wdtake').textContent=n.takeover?'群星已接管（旧脚本不再重连）':'';
   const sw=(on,label,call)=>`<span class="wsw${on?' on':''}" onclick="${call}"><i></i>${label}</span>`;
   const viaTxt={usb:'有线 ADB',lan:'同局域网无线',tailscale:'Tailscale 穿透'};
-  $('#wddevs').innerHTML=n.devices.length?n.devices.map(d=>{
+  const orderedDevs=n.devices.slice().sort((a,b)=>((b.id===S.clientId)-(a.id===S.clientId))||(!!b.connected-!!a.connected));
+  if($('#wdlink')) $('#wdlink').innerHTML=orderedDevs.length?orderedDevs.map(d=>{
+    const id=esc(d.id).replace(/'/g,'');
+    const isMe=d.id===S.clientId;
+    const sl=((S.devices||{})[d.id]||{}).starlink||{};
+    const slBadge=sl.online?`<span class="wdbadge ok">群星 Link 在线 · ${esc(sl.viaLabel||sl.via||'')}</span>`:`<span class="wdbadge">群星 Link 离线</span>`;
+    const adbBadge=d.wifi?`<span class="wdbadge ok">无线 ADB ${esc(d.wifi)}</span>`:(d.usb?`<span class="wdbadge ok">有线 ADB</span>`:`<span class="wdbadge">无线 ADB 未连</span>`);
+    const meTag=isMe?`<span class="wdbadge ok" style="margin-left:0">本机</span>`:'';
+    const ipHint=d.liveIp||d.ip||'';
+    const routes=Array.isArray(sl.routes)?`<div class="w3" style="margin-top:6px">${sl.routes.map(r=>`<button class="btn${r.active?' pri':''}" style="padding:2px 8px;font-size:11.5px;${r.ok||r.active?'':'opacity:.45'}" title="${esc(r.detail||'')}" ${r.ok?'':'disabled'} onclick="act('starlink','connectVia','${id}',{via:'${r.via}'})">${r.active?'● ':r.ok?'✓ ':'✗ '}${esc(r.label)}</button>`).join('')}<button class="btn" style="padding:2px 8px;font-size:11.5px" onclick="act('starlink','testRoutes','${id}')">测试四路</button></div>`:'';
+    return `<div class="wdd" style="${isMe?'border-color:rgba(143,211,255,.35);background:rgba(143,211,255,.05)':''}"><div class="w1"><span class="dot" style="background:${sl.online||d.wifi?'var(--ok)':'rgba(255,255,255,.2)'}"></span><b>${esc(d.name)}</b>${meTag}${adbBadge}${slBadge}</div>
+      <div class="w2">${ipHint?'当前内网 IP：'+esc(ipHint)+'（输入 5 位端口自动补全）':'尚未记录内网 IP（可输入完整 IP:端口）'}${sl.address?' · 星链 '+esc(sl.address):''}</div>
+      <div class="w3" style="margin-top:6px"><input class="inp" id="wdp_${id}" inputmode="url" placeholder="${ipHint?'无线调试端口（如 41235）':'IP:端口（如 10.10.132.255:41235）'}" style="flex:1;min-width:150px"><button class="btn pri" onclick="wdLinkPort('${id}')">${d.wifi?'经无线 ADB 连星链':'一键无线 ADB 连星链'}</button><button class="btn" onclick="wdConnPort('${id}')">仅连无线 ADB</button>${d.ip?`<button class="btn" onclick="act('adb','wadbScan',null,{device:'${id}'})">扫端口</button>`:''}</div>
+      ${routes}</div>`;
+  }).join(''):'<div class="muted">config.json 里还没有带 adb 的设备</div>';
+  $('#wddevs').innerHTML=orderedDevs.length?orderedDevs.map(d=>{
     const id=esc(d.id).replace(/'/g,'');
     const st=d.connected?`<span class="wdbadge ok">已连上 · ${viaTxt[d.via]||esc(d.via||'')}</span>`:(d.scanning?'<span class="wdbadge">扫端口中…</span>':'<span class="wdbadge">没连上</span>');
     const usbTag=d.usb?`<span class="wdbadge ok">有线 ${esc(d.usb)}</span>`:'';
@@ -1512,7 +2137,7 @@ function drawWadb(){
       <div class="w2">${info}</div>
       <div class="w3"><span style="flex:1"></span>${d.usb&&!d.wifi?`<button class="btn pri" onclick="act('adb','enableWifi','${id}')">有线开无线</button>`:''}${d.connected?`<button class="btn" onclick="act('adb','mirror','${id}')">投屏</button>${d.wifi?`<button class="btn" onclick="act('adb','disconnect','${id}')">断无线</button>`:''}`:`<button class="btn pri" onclick="act('adb','connect','${id}')">手动连接</button>${d.ip?`<button class="btn" onclick="act('adb','wadbScan',null,{device:'${id}'})">扫端口</button>`:''}`}</div></div>`;
   }).join(''):'<div class="muted">config.json 里还没有带 adb 的设备</div>';
-  if($('#wdauto')) $('#wdauto').innerHTML=n.devices.length?n.devices.map(d=>{
+  if($('#wdauto')) $('#wdauto').innerHTML=orderedDevs.length?orderedDevs.map(d=>{
     const id=esc(d.id).replace(/'/g,'');
     const tsSel=!d.tsName?`<select class="inp" id="wdts_${id}" style="padding:3px 6px"><option value="">选它在 Tailscale 里的名字…</option>${(n.tsPeers||[]).map(p=>`<option value="${esc(p.name)}">${esc(p.name)}${p.ip?' · '+esc(p.ip):''}${p.os?' · '+esc(p.os):''}</option>`).join('')}</select>`:'';
     const tunCall=d.tunnel?`act('adb','wadbSet',null,{device:'${id}',tunnel:false})`:`act('adb','wadbSet',null,{device:'${id}',tunnel:true,tsName:(document.getElementById('wdts_${id}')||{}).value||undefined})`;
@@ -1561,7 +2186,9 @@ function drawWadbQr(q){
   $('#wdqrsub').textContent=q.state==='waiting'?('名字 '+q.name+' · 还剩 '+q.left+' 秒 · 手机和电脑要在同一个 Wi-Fi'):'';
   const cv=box.querySelector('canvas'); if(cv) cv.style.opacity=(q.state==='waiting'||q.state==='pairing')?1:.35;
 }
-function wdPair(addr,code){ act('adb','wadbPair',null,{addr:String(addr||'').trim(),code:String(code||'').trim()}); }
+function wdPair(addr,code,dev){ const d=dev||(S&&S.clientId&&S.devices&&S.devices[S.clientId]&&S.devices[S.clientId].adb?S.clientId:undefined); act('adb','wadbPair',null,{device:d,addr:String(addr||'').trim(),code:String(code||'').trim()}); }
+function wdConnPort(id){ const inp=document.getElementById('wdp_'+id), v=(inp&&inp.value||'').trim(); if(v) act('adb','wadbConnect',id,{addr:v}); else act('adb','connect',id); }
+function wdLinkPort(id){ const inp=document.getElementById('wdp_'+id), v=(inp&&inp.value||'').trim(); act('adb','wadbLink',id,v?{addr:v}:{}); }
 
 // 把自带的群星星云图（ui/icons/starry_wallpaper.jpg）设成面板背景（走和「选择图片…」一样的上传）
 async function useStarryWall(){ try{ const b=await fetch('/icons/starry_wallpaper.jpg').then(r=>r.blob());
@@ -1575,6 +2202,417 @@ window.addEventListener('message',e=>{ const d=e.data; if(d&&d.starryStatsH&&$('
 function goStats(t){ const b=$('nav button[data-tab="stats"]'); if(b) b.click(); const f=$('#statsframe');
   const go=()=>{ try{ f.contentWindow.go(t); }catch(e){ setTimeout(go,200); } };
   if(f.contentWindow&&f.contentWindow.go) go(); else f.addEventListener('load',()=>setTimeout(go,50),{once:true}); }
+
+// 安卓灵动岛：媒体控制 + 跨端接力 Handoff + 单应用独立窗口
+let ISL_CUR=null, ISL_SNAP=null, ISL_TIMER=null, ISL_CLIP=null;
+function islRenderClip(link){
+  ISL_CLIP=link||null;
+  const el=$('#clip-island'); if(!el) return;
+  if(!link||!link.url){ el.classList.remove('show'); return; }
+  const img=$('#ci-ico');
+  if(img){ img.src=islAppSrc(link.iconUrl,link.pkg); img.onerror=()=>{ img.onerror=null; img.src='/icons/starry_512.png'; }; }
+  $('#ci-title').textContent=link.title||'检测到 B站链接';
+  $('#ci-sub').textContent=link.sub||'点击直接跳转哔哩哔哩';
+  const go=$('#ci-go');
+  if(go){ go.textContent=link.cta||'打开 B站'; go.style.background=link.accent||'#FB7299'; }
+  el.style.borderColor=(link.accent||'#FB7299')+'88';
+  el.classList.add('show');
+}
+async function islOpenClipLink(){
+  const link=ISL_CLIP; if(!link) return;
+  const el=$('#clip-island'); if(el) el.classList.remove('show');
+  ISL_CLIP=null;
+  const dev=(S&&S.clientId)||(ISL_SNAP&&ISL_SNAP.primaryDevice&&ISL_SNAP.primaryDevice.id)||'';
+  try{
+    const r=await fetch('/api/island/control',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({device:dev,cmd:'open_clip_link',url:link.url,pkg:link.pkg})}).then(x=>x.json());
+    if(r&&r.ok){ if(r.toast) toast(r.toast); return; }
+  }catch(e){}
+  // 无 ADB 兜底：在手机浏览器 / WebView 里直接拉起协议或链接
+  if(IS_MOBILE){
+    try{ window.location.href=link.deepUrl||link.url; }catch(e){ window.open(link.url,'_blank'); }
+  } else {
+    window.open(link.url,'_blank');
+  }
+}
+async function islDismissClipLink(){
+  const el=$('#clip-island'); if(el) el.classList.remove('show');
+  ISL_CLIP=null;
+  try{ await fetch('/api/island/control',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({cmd:'dismiss_clip_link'})}); }catch(e){}
+}
+const ISL_SVG={
+  play:'<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>',
+  prev:'<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>',
+  next:'<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>',
+  playLg:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  pauseLg:'<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>',
+  handoff:'<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>',
+};
+const islAppSrc=(url,pkg)=>url||(pkg?'/icons/apps/'+encodeURIComponent(pkg)+'.png':'/icons/starry_512.png');
+function islToggle(force){
+  const w=$('#island-wrap'); if(!w) return;
+  const open=typeof force==='boolean'?force:!w.classList.contains('open');
+  w.classList.toggle('open',open);
+}
+function islPillAct(){
+  if(ISL_CUR) islCmd('play_pause');
+  else islCmd('handoff_to_pc');
+}
+function islRender(d){
+  islRenderClip(d&&d.clipLink);
+  const w=$('#island-wrap'); if(!w) return;
+  ISL_SNAP=d||null;
+  if(IS_MOBILE) return;
+  const cur=d&&d.active; ISL_CUR=cur||null;
+  const pdev=d&&d.primaryDevice;
+  if(!cur&&!pdev){ w.classList.remove('show','playing','open'); return; }
+  w.style.setProperty('--isl-col',(cur&&cur.appColor)||'#8fd3ff');
+  w.classList.add('show');
+  w.classList.toggle('playing',!!(cur&&cur.playing));
+  const pimg=$('#island-picon');
+  if(cur){
+    const src=islAppSrc(cur.appIconUrl,cur.pkg);
+    if(pimg){ pimg.src=src; pimg.onerror=()=>{ pimg.onerror=null; pimg.src='/icons/starry_512.png'; }; }
+    $('#island-ptitle').textContent=(cur.title||'正在播放')+(cur.positionText?' · '+cur.positionText:'');
+    $('#island-pdev').textContent=cur.deviceName||cur.device||'';
+    $('#island-pbtn').innerHTML=cur.playing?ISL_SVG.pause:ISL_SVG.play;
+    $('#island-pbtn').title='播放 / 暂停';
+    $('#isl-playbtn').innerHTML=cur.playing?ISL_SVG.pauseLg:ISL_SVG.playLg;
+    $('#isl-app').innerHTML=`<img class="isl-appimg" src="${esc(src)}" onerror="this.onerror=null;this.src='/icons/starry_512.png'" alt=""><span>${esc(cur.appName||cur.pkg||'媒体')}</span>`;
+    $('#isl-dev').textContent=cur.deviceName||'';
+    $('#isl-state').textContent=(cur.playing?'播放中':'已暂停')+(cur.positionText?' · '+cur.positionText:'');
+    $('#isl-title').textContent=cur.title||'';
+    $('#isl-artist').textContent=[cur.artist,cur.fgAppName&&cur.fgAppName!==cur.appName?'前台：'+cur.fgAppName:''].filter(Boolean).join(' · ')||cur.pkg||'';
+    if($('#isl-media-box')) $('#isl-media-box').style.display='';
+    const vr=$('#isl-volrow');
+    if(cur.volume!=null&&cur.volumeMax){
+      vr.style.display='flex';
+      const sl=$('#isl-vol'); sl.max=cur.volumeMax; sl.value=cur.volume;
+      $('#isl-voltxt').textContent=Math.round(cur.volume/cur.volumeMax*100)+'%';
+    } else vr.style.display='none';
+  } else {
+    const src=islAppSrc(pdev&&pdev.fgAppIconUrl,pdev&&pdev.fgPkg);
+    if(pimg){ pimg.src=src; pimg.onerror=()=>{ pimg.onerror=null; pimg.src='/icons/starry_512.png'; }; }
+    $('#island-ptitle').textContent=pdev&&pdev.fgAppName?('接力 · '+pdev.fgAppName):'群星跨端接力';
+    $('#island-pdev').textContent=(pdev&&pdev.name)||'';
+    $('#island-pbtn').innerHTML=ISL_SVG.handoff;
+    $('#island-pbtn').title='把手机内容接力到电脑打开';
+    $('#isl-app').innerHTML=`<img class="isl-appimg" src="${esc(src)}" onerror="this.onerror=null;this.src='/icons/starry_512.png'" alt=""><span>跨端接力 & 单窗</span>`;
+    $('#isl-dev').textContent=(pdev&&pdev.name)||'';
+    $('#isl-state').textContent=pdev&&pdev.fgAppName?('前台：'+pdev.fgAppName):'已连接';
+    if($('#isl-media-box')) $('#isl-media-box').style.display='none';
+  }
+  const ho=d&&d.handoff||{};
+  if($('#isl-ho-hint')){
+    const pc=ho.pcTab;
+    $('#isl-ho-hint').textContent=pc?(pc.title||pc.url)+(pc.positionText?' · '+pc.positionText:''):(ho.phoneTarget||'视频带时间戳 · 网页直达');
+  }
+  if($('#isl-fg-hint')) $('#isl-fg-hint').textContent=(pdev&&pdev.fgAppName)?('当前 '+pdev.fgAppName):'';
+  const qa=$('#isl-quick-apps');
+  if(qa){
+    const apps=(d&&d.quickApps)||[{name:'微信',pkg:'com.tencent.mm',iconUrl:'/icons/apps/com.tencent.mm.png'},{name:'小红书',pkg:'com.xingin.xhs',iconUrl:'/icons/apps/com.xingin.xhs.png'},{name:'B站',pkg:'tv.danmaku.bili',iconUrl:'/icons/apps/tv.danmaku.bili.png'},{name:'抖音',pkg:'com.ss.android.ugc.aweme',iconUrl:'/icons/apps/com.ss.android.ugc.aweme.png'},{name:'知乎',pkg:'com.zhihu.android',iconUrl:'/icons/apps/com.zhihu.android.png'}];
+    qa.innerHTML=apps.map(a=>{ const s=islAppSrc(a.iconUrl,a.pkg); return `<button onclick="islCmd('mirror_app','${esc(a.pkg)}','${esc(a.name)}')" title="独立窗口打开 ${esc(a.name)}（不抢占手机屏幕）"><img class="isl-appimg" src="${esc(s)}" onerror="this.onerror=null;this.src='/icons/starry_512.png'" alt=""><span>${esc(a.name)}</span></button>`; }).join('');
+  }
+  const em=$('#eco-media-row');
+  if(em){
+    if(cur){
+      const src=islAppSrc(cur.appIconUrl,cur.pkg);
+      em.innerHTML=`<img src="${esc(src)}" onerror="this.onerror=null;this.src='/icons/starry_512.png'" alt=""><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(cur.title||'正在播放')}</div><div class="muted" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc([cur.appName||cur.pkg,cur.deviceName,cur.positionText].filter(Boolean).join(' · '))}</div></div><div class="eco-mctrls"><button onclick="islCmd('prev')" title="上一首">${ISL_SVG.prev}</button><button class="pri" onclick="islCmd('play_pause')" title="播放/暂停">${cur.playing?ISL_SVG.pause:ISL_SVG.play}</button><button onclick="islCmd('next')" title="下一首">${ISL_SVG.next}</button></div>`;
+    } else if(pdev){
+      const src=islAppSrc(pdev.fgAppIconUrl,pdev.fgPkg);
+      em.innerHTML=`<img src="${esc(src)}" onerror="this.onerror=null;this.src='/icons/starry_512.png'" alt=""><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">已连接 · ${esc(pdev.name||'手机')}</div><div class="muted" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${pdev.fgAppName?'前台：'+esc(pdev.fgAppName):'可一键跨端接力或单窗打开应用'}</div></div><div class="eco-mctrls"><button class="pri" onclick="islCmd('handoff_to_pc')" title="从手机接力到电脑">${ISL_SVG.handoff}</button></div>`;
+    } else {
+      em.innerHTML=`<img src="/icons/starry_512.png" alt=""><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">群星灵动岛就绪</div><div class="muted" style="font-size:11.5px">手机播放媒体或复制 B站链接时自动联动</div></div>`;
+    }
+  }
+}
+async function islPoll(force){
+  if(document.visibilityState==='hidden'&&!force) return;
+  try{
+    const r=await fetch('/api/island'+(force?'?force=1':''),{headers:{'X-Starry':'1'}}).then(x=>x.json());
+    if(r&&r.ok) islRender(r);
+  }catch(e){}
+}
+async function islCmd(cmd,pkgOverride,nameOverride){
+  const dev=(ISL_CUR&&ISL_CUR.device)||(ISL_SNAP&&ISL_SNAP.primaryDevice&&ISL_SNAP.primaryDevice.id)||'';
+  const pkg=pkgOverride!==undefined?pkgOverride:((ISL_CUR&&ISL_CUR.pkg)||(ISL_SNAP&&ISL_SNAP.primaryDevice&&ISL_SNAP.primaryDevice.fgPkg)||'');
+  if(!dev&&cmd!=='handoff_to_pc') return toast('没有已连接的手机设备',true);
+  try{
+    const body={device:dev,cmd,pkg};
+    if(nameOverride) body.name=nameOverride;
+    const r=await fetch('/api/island/control',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify(body)}).then(x=>x.json());
+    if(r&&r.ok){
+      islRender(r);
+      if(r.toast) toast(r.toast);
+      else if(cmd==='mirror_app') toast('已打开独立窗口');
+    } else if(r&&r.error) toast(r.error,true);
+  }catch(e){ toast('操作失败：'+e.message,true); }
+}
+async function islSetVol(val){
+  if(!ISL_CUR) return;
+  const sl=$('#isl-vol');
+  if(sl&&sl.max) $('#isl-voltxt').textContent=Math.round(Number(val)/Number(sl.max)*100)+'%';
+  try{
+    const r=await fetch('/api/island/control',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({device:ISL_CUR.device,cmd:'set_volume',value:Number(val)})}).then(x=>x.json());
+    if(r&&r.ok) islRender(r);
+  }catch(e){}
+}
+setTimeout(()=>islPoll(true),900);
+setTimeout(()=>{ try{ ctlLoadPerms(false); }catch(e){} }, 1400);
+ISL_TIMER=setInterval(()=>islPoll(false),IS_MOBILE?2500:3000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') islPoll(true); });
+// 扩展生态 · 专注计时 Bento 卡（随时保持最新状态，不依赖点进标签页才更新）
+function drawEcoStudy(){
+  const stN=stu();
+  const stBadge=$('#eco-study-badge'), stVal=$('#eco-study-val'), stSub=$('#eco-study-sub'), stAct=$('#eco-study-act'), stStop=$('#eco-study-stop');
+  if(!stN||!stVal||!stSub) return;
+  const R=stN.running;
+  const todayMin=Object.values(stN.totals||{}).reduce((a,x)=>a+(x.today||0),0);
+  if(R){
+    const pz=!!R.pausedAt;
+    if(stBadge){ stBadge.textContent=pz?'已暂停':'计时中'; stBadge.className='wdbadge '+(pz?'warn':'ok'); }
+    stVal.textContent=clock(runMs(R));
+    stSub.textContent=`${pz?'已暂停':'正在专注'}：${R.name}${todayMin?' · 今日累计 '+hm2(todayMin):''}`;
+    if(stAct) stAct.textContent=pz?'▶ 继续专注':'⏸ 暂停';
+    if(stStop) stStop.style.display='';
+  } else {
+    if(stBadge){ stBadge.textContent=todayMin?'今日已学':'待机'; stBadge.className='wdbadge'+(todayMin?' ok':''); }
+    stVal.textContent=todayMin?hm2(todayMin):'0 分钟';
+    stSub.textContent=stN.plan?`今日计划 ${stN.plan.done}/${stN.plan.total}`:'自动识别窗口 / B站 / 课表计时';
+    const firstSub=(stN.subjects||[]).find(x=>!x.hidden);
+    if(stAct) stAct.textContent=firstSub?('▶ 开始：'+firstSub.name):'▶ 开始专注';
+    if(stStop) stStop.style.display='none';
+  }
+}
+async function ecoStudyAct(){
+  if(!stu()){ await pullState(); }
+  const stN=stu();
+  if(!stN) return toast('学习计时状态未就绪，请稍候',true);
+  const R=stN.running;
+  if(R) return act('study', R.pausedAt?'resume':'pause');
+  const firstSub=(stN.subjects||[]).find(x=>!x.hidden);
+  if(firstSub) return act('study','start',null,{sid:firstSub.id});
+  goTab('study');
+}
+// 扩展生态中心渲染（V3 Bento 实时直控卡片，全部用 img SVG 图标，无 Emoji）
+function renderEcoCenter(){
+  drawEcoStudy();
+  const box=$('#eco-grid'); if(!box) return;
+  const ads=(S&&S.adapters)||{};
+  const mn=(ads.media||{}).note||{};
+  const mOk=mn.sites?Object.values(mn.sites).filter(x=>x&&x.loggedIn).length:0;
+  const vn=(ads.vocab||{}).note||{};
+  const vTodo=(vn.counts||{}).todo;
+  const items=[
+    { tab:'plugins', need:'island', icon:'island', name:'安卓灵动岛 · 接力与单窗', src:'v1 接口', cls:'v1', stat:'媒体胶囊 · B站跳转 · 独立窗口', perms:['手机悬浮窗（B站胶囊 APK）','手机通知使用权（媒体）','ADB + scrcpy（单窗）','Mac 浏览器自动化（接力）'], desc:'实时同步手机正在播的音乐/视频、复制 B站链接弹出手机灵动岛跳转、一键跨端接力与单应用独立窗口。', onOpen:()=>islToggle(true), extraBtn:`<button class="btn" onclick="goTab('control');togglePermsDrawer(true)">查权限</button>` },
+    { tab:'deck', need:'deck', icon:'tablet', name:'Stream Deck 快捷面板', src:'v1 接口', cls:'v1', stat:'大按钮桌面控制台', perms:['免额外系统权限（走 /v1/ 总线）','同局域网或 Tailscale 可达'], desc:'平板/旧手机一键控媒体、接力、拉截图与单窗启动。', extraBtn:`<button class="btn" onclick="window.open('/deck','_blank')">独立页</button>` },
+    { tab:'music', need:'music', icon:'music', name:'群星音乐', src:'内置扩展', cls:'in', stat:'DLNA 遥控 · 同步歌词', perms:['本地网络（DLNA / FTP 传歌）','音乐服务端口可用'], desc:'局域网无线遥控播放、实时歌词与 FTP 传歌。', extraBtn:`<button class="btn" data-pc="1" onclick="open_('music')">独立窗</button>` },
+    { tab:'media', need:'media', icon:'media', name:'媒体登录中枢', src:'独立服务', cls:'svc', stat:mOk?`${mOk} 个平台已登录`:'19 平台共享会话', perms:['本机 Chrome / Playwright','19 平台首次扫码登录态'], desc:'统一管理 Agent Reach 浏览器登录态与风控状态。' },
+    { tab:'english', need:'notebook', icon:'english', name:'英语笔记本与词卡', src:'内置扩展', cls:'in', stat:vTodo!=null?`今日待背 ${vTodo} 词`:'双语字幕 · 间隔复习', perms:['欧路词典口令（生词本同步）','WebDAV 云同步 / 共享主机（可选）'], desc:'聚合收视频、双语精讲与欧路生词本间隔复习。' },
+    { tab:'cap', need:'caption', icon:'caption', name:'实时字幕', src:'内置扩展', cls:'in', stat:'离线语音转文字', perms:['Mac/PC 麦克风或系统音频捕获','本地离线语音识别模型'], desc:'跨端实时语音识别与悬浮双语字幕显示。' },
+    { tab:'mem', need:'memory', icon:'memory', name:'内存管家', src:'内置扩展', cls:'in', stat:'平板后台策略守护', perms:['平板 Root（Magisk / KernelSU）','无线或有线 ADB（策略下发）'], desc:'监控并按规则自动清理平板后台高占用进程。' },
+  ];
+  const onCnt=items.filter(it=>!it.need||!S||!ads||!!ads[it.need]).length;
+  if($('#eco-count-badge')) $('#eco-count-badge').textContent=`${onCnt}/${items.length} 已启用`;
+  box.innerHTML=items.map((it,i)=>{
+    const on=!it.need||!S||!ads||!!ads[it.need];
+    const pTags=(it.perms||[]).map(p=>`<span class="ep-tag">${esc(p)}</span>`).join('');
+    return `<div class="eco-card">
+      <div class="eco-top">
+        <div class="eco-icon"><img class="ui-ico-lg" src="/icons/ui/${it.icon}.svg" alt=""></div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it.name}</div>
+          <div style="margin-top:2px;display:flex;align-items:center;gap:6px"><span class="eco-badge ${it.cls}">${it.src}</span><span class="muted" style="font-size:11px">${on?'● 已启用':'未启用'}</span></div>
+        </div>
+      </div>
+      <div class="eco-stat"><span>${esc(it.stat)}</span></div>
+      ${pTags?`<div class="eco-perms"><span class="ep-lbl">所需权限</span>${pTags}</div>`:''}
+      <div class="muted" style="font-size:12px;line-height:1.45;flex:1">${it.desc}</div>
+      <div style="display:flex;gap:6px;padding-top:7px;border-top:1px solid var(--edge)">
+        <button class="btn pri" style="flex:1" onclick="ecoOpen(${i})">打开</button>
+        ${it.extraBtn||''}
+        <button class="btn" onclick="goTab('feat')">开关</button>
+      </div>
+    </div>`;
+  }).join('');
+  window._ECO_ITEMS=items;
+}
+function ecoOpen(i){
+  const it=(window._ECO_ITEMS||[])[i]; if(!it) return;
+  if(it.onOpen) return it.onOpen();
+  const b=$(`nav button[data-tab="${it.tab}"]`);
+  if(b&&b.style.display!=='none') b.click(); else goTab('feat');
+}
+
+// 星枢总线（v1 Device Mesh API）实时卡片
+async function loadV1Bus(){
+  const grid=$('#v1-bus-grid'), badge=$('#v1-bus-badge'); if(!grid) return;
+  try{
+    const [dr, cr] = await Promise.all([
+      fetch('/v1/devices',{headers:{'X-Starry':'1'}}).then(r=>r.json()),
+      fetch('/v1/capabilities',{headers:{'X-Starry':'1'}}).then(r=>r.json())
+    ]);
+    const devs=(dr&&dr.devices)||[], onCnt=devs.filter(d=>d.online).length;
+    const capCnt=((cr&&cr.capabilities)||[]).length;
+    if(badge){ badge.textContent=`${onCnt}/${devs.length} 设备在线 · ${capCnt} 项能力`; badge.style.color='var(--ok,#5fd38d)'; }
+    const cards=[
+      { t:'1. 身份与路由', ep:'GET /v1/devices', st:`${onCnt} 台在线`, desc:'统一合并 USB / LAN / 无线ADB / Tailscale 路由' },
+      { t:'2. 事件总线', ep:'GET /v1/events', st:'SSE 增量流', desc:'按 device / media / clip / notif 订阅实时变更' },
+      { t:'3. 能力调用', ep:'POST /v1/devices/:id/invoke', st:`${capCnt} 项标准能力`, desc:'剪贴板 / 媒体控制 / 跨端打开 / 控端统一 RPC' },
+      { t:'4. 二进制流', ep:'GET .../screen · POST .../files', st:'原生 JPEG / Blob', desc:'直出画面与文件推送，自动星链优先、ADB 回落' }
+    ];
+    grid.innerHTML=cards.map(c=>`<div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid var(--edge)"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:12.5px">${c.t}</b><span style="font-size:11px;color:var(--ok,#5fd38d)">${c.st}</span></div><div style="font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--acc,#ffd98a);margin:4px 0">${c.ep}</div><div class="muted" style="font-size:11.5px;line-height:1.4">${c.desc}</div></div>`).join('');
+  }catch(e){
+    if(badge) badge.textContent='总线未就绪';
+    grid.innerHTML='<div class="muted" style="font-size:12px">读取 /v1 接口失败：'+esc(e.message)+'</div>';
+  }
+}
+function copyV1Curl(){
+  const txt='curl -s http://127.0.0.1:8787/v1/devices\ncurl -N "http://127.0.0.1:8787/v1/events?topics=device,media,clip,notif"\ncurl -s "http://127.0.0.1:8787/v1/devices/neo8/screen?width=900" -o screen.jpg';
+  if(navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>toast('已复制 v1 调用示例')).catch(()=>toast('复制失败',true));
+  else toast('示例：curl http://127.0.0.1:8787/v1/devices');
+}
+
+/* ---------- 通用 WebDAV 云同步设置 ---------- */
+var WD_CFG=null, WD_PRESETS=[];
+function wdFeedback(msg,kind){
+  const el=$('#wd-msg'); if(!el) return;
+  if(!msg){ el.className='wd-feedback'; el.textContent=''; return; }
+  el.className='wd-feedback show'+(kind==='ok'?' ok':kind==='err'?' err':'');
+  el.textContent=msg;
+}
+function wdRenderPresets(activeId){
+  const box=$('#wd-presets'); if(!box) return;
+  box.innerHTML=WD_PRESETS.map(p=>`<button type="button" class="wd-preset ${p.id===activeId?'on':''}" data-wdp="${esc(p.id)}" onclick="wdPickPreset('${esc(p.id)}')">${esc(p.name)}</button>`).join('');
+  const cur=WD_PRESETS.find(p=>p.id===activeId)||WD_PRESETS[WD_PRESETS.length-1];
+  if($('#wd-hint')) $('#wd-hint').textContent=cur?cur.hint:'';
+}
+function wdPickPreset(id){
+  const p=WD_PRESETS.find(x=>x.id===id);
+  if(!WD_CFG) WD_CFG={};
+  WD_CFG.provider=id;
+  wdRenderPresets(id);
+  if(p&&p.url&&$('#wd-url')) $('#wd-url').value=p.url;
+  else if(id==='custom'&&$('#wd-url')) $('#wd-url').focus();
+}
+function wdTogglePass(){
+  const inp=$('#wd-pass'), btn=$('#wd-pass-eye'); if(!inp) return;
+  const show=inp.type==='password';
+  inp.type=show?'text':'password';
+  if(btn) btn.textContent=show?'隐藏':'显示';
+}
+function wdRenderStatus(cfg,status){
+  const badge=$('#wd-badge');
+  if(badge){
+    const pname=((WD_PRESETS.find(p=>p.id===cfg.provider)||{}).name)||'WebDAV';
+    if(!cfg.configured){ badge.className='wdbadge warn'; badge.textContent='未配置'; }
+    else if(!cfg.enabled){ badge.className='wdbadge'; badge.textContent='已暂停 · '+pname; }
+    else{ badge.className='wdbadge ok'; badge.textContent='已启用 · '+pname; }
+  }
+  const mods=$('#wd-mods');
+  if(mods&&status){
+    const parts=[];
+    if(status.study&&status.study.msg) parts.push('学习：'+status.study.msg);
+    if(status.starlink&&status.starlink.msg) parts.push('星链聊天：'+status.starlink.msg);
+    if(status.notebook&&status.notebook.msg) parts.push('英语笔记：'+status.notebook.msg);
+    if(cfg.source) parts.push('配置来源：'+cfg.source);
+    mods.innerHTML=parts.map(s=>`<span>${esc(s)}</span>`).join('');
+  }
+}
+function wdCollect(){
+  return {
+    provider:(WD_CFG&&WD_CFG.provider)||'custom',
+    url:($('#wd-url')?.value||'').trim(),
+    user:($('#wd-user')?.value||'').trim(),
+    pass:$('#wd-pass')?.value||'',
+    baseDir:($('#wd-dir')?.value||'').trim(),
+    autoSyncMin:Number($('#wd-min')?.value??10),
+    enabled:$('#wd-enabled')?.classList.contains('on')!==false,
+    autoPullOnBg:$('#wd-bgpull')?.classList.contains('on')!==false
+  };
+}
+async function loadWebdav(){
+  if(!$('#webdav-card')) return;
+  try{
+    const r=await fetch('/api/webdav').then(x=>x.json());
+    if(!r||!r.ok||!r.config) return;
+    const c=r.config; WD_CFG=c; WD_PRESETS=c.presets||[];
+    wdRenderPresets(c.provider||'custom');
+    if($('#wd-url')) $('#wd-url').value=c.url||'';
+    if($('#wd-user')) $('#wd-user').value=c.user||'';
+    if($('#wd-pass')){ $('#wd-pass').value=''; $('#wd-pass').placeholder=c.hasPass?'已保存密码（留空则保持不变）':'输入密码或应用专用密码'; }
+    if($('#wd-dir')) $('#wd-dir').value=c.baseDir||'群星';
+    if($('#wd-min')){
+      const v=String(c.autoSyncMin??10);
+      $('#wd-min').value=['0','5','10','30','60'].includes(v)?v:'10';
+    }
+    if($('#wd-enabled')) $('#wd-enabled').classList.toggle('on',c.enabled!==false);
+    if($('#wd-bgpull')) $('#wd-bgpull').classList.toggle('on',c.autoPullOnBg!==false);
+    wdRenderStatus(c,r.status);
+  }catch(e){ wdFeedback('读取 WebDAV 配置失败：'+e.message,'err'); }
+}
+async function wdSave(){
+  const payload=wdCollect();
+  wdFeedback('正在保存配置…');
+  try{
+    const r=await fetch('/api/webdav',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify(payload)}).then(x=>x.json());
+    if(!r.ok) throw new Error(r.error||'保存失败');
+    WD_CFG=r.config;
+    if($('#wd-pass')){ $('#wd-pass').value=''; $('#wd-pass').placeholder=r.config.hasPass?'已保存密码（留空则保持不变）':'输入密码或应用专用密码'; }
+    wdRenderStatus(r.config,r.status);
+    wdFeedback('已保存到本机 data/webdav.json'+(r.config.configured?(r.config.enabled?'（同步已生效）':'（同步已暂停）'):'（请继续补全地址、账号与密码）'),'ok');
+    toast('WebDAV 设置已保存');
+  }catch(e){ wdFeedback('保存失败：'+e.message,'err'); toast(e.message,true); }
+}
+async function wdTest(){
+  const btn=$('#wd-test-btn'); if(btn) btn.disabled=true;
+  wdFeedback('正在连接测试（PROPFIND）…');
+  try{
+    const r=await fetch('/api/webdav/test',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify(wdCollect())}).then(x=>x.json());
+    wdFeedback(r.msg||(r.ok?'连接成功':'连接失败'),r.ok?'ok':'err');
+    toast(r.msg||(r.ok?'连接成功':'连接失败'),!r.ok);
+  }catch(e){ wdFeedback('测试异常：'+e.message,'err'); toast(e.message,true); }
+  finally{ if(btn) btn.disabled=false; }
+}
+async function wdPull(){
+  wdFeedback('正在从 WebDAV 拉取最新数据…');
+  try{
+    const r=await fetch('/api/webdav/pull',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({force:true,trigger:'settings_manual'})}).then(x=>x.json());
+    if(!r.ok) throw new Error(r.msg||r.error||'拉取失败');
+    const stMsg=r.results&&r.results.study&&r.results.study.status&&r.results.study.status.msg;
+    const slMsg=r.results&&r.results.starlink&&r.results.starlink.msg;
+    wdFeedback('拉取完成'+(stMsg?' · 学习：'+stMsg:'')+(slMsg?' · 聊天：'+slMsg:''),'ok');
+    toast('已从 WebDAV 拉取最新数据');
+    loadWebdav();
+  }catch(e){ wdFeedback('拉取失败：'+e.message,'err'); toast(e.message,true); }
+}
+async function wdSync(){
+  wdFeedback('正在执行双向同步（学习 / 星链聊天 / 英语笔记）…');
+  try{
+    const r=await fetch('/api/webdav/sync',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:'{}'}).then(x=>x.json());
+    if(!r.ok) throw new Error(r.msg||r.error||'同步失败');
+    wdFeedback('全部模块已双向同步完成','ok');
+    toast('WebDAV 双向同步完成');
+    if(r.status&&WD_CFG) wdRenderStatus(WD_CFG,r.status);
+  }catch(e){ wdFeedback('同步失败：'+e.message,'err'); toast(e.message,true); }
+}
+async function wdClear(){
+  if(!confirm('确定清除本机 data/webdav.json 里保存的 WebDAV 账号与密码？云端文件不会被删除。')) return;
+  try{
+    const r=await fetch('/api/webdav',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({clear:true})}).then(x=>x.json());
+    if(!r.ok) throw new Error(r.error||'清除失败');
+    wdFeedback('已清除本机保存的 WebDAV 凭据','ok');
+    toast('已清除 WebDAV 凭据');
+    loadWebdav();
+  }catch(e){ wdFeedback('清除失败：'+e.message,'err'); toast(e.message,true); }
+}
+window.addEventListener('message',e=>{
+  if(e&&e.data&&e.data.starryOpenSettings==='webdav'){
+    const b=$('nav button[data-tab="settings"]'); if(b) b.click();
+    setTimeout(()=>{ const el=$('#webdav-card'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },80);
+  }
+});
 </script>
+<script src="/android-koofr.js"></script>
 </body>
 </html>

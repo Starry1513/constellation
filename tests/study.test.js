@@ -66,3 +66,107 @@ test('复盘：没完成的必须写原因', () => {
   assert.throws(() => J.review('2026-12-03', [{ done: true }, { done: false }], ''), /要写原因/);
   assert.strictEqual(J.progress(J.review('2026-12-03', [{ done: true }, { done: false, reason: '太晚' }], '')).done, 1);
 });
+
+test('工作/学习支持细分（开发/英语/课程等），摸鱼统一不细分，网页按域名记录', () => {
+  assert.strictEqual(cat.classify({ app: 'Antigravity', title: 'hub.js' }, cat.DEFAULT_RULES).cls, '工作/学习 > 开发');
+  assert.strictEqual(cat.classify({ app: 'chrome', url: 'https://www.coursera.org/learn/ml', title: 'Machine Learning' }, cat.DEFAULT_RULES).cls, '工作/学习 > 课程');
+  assert.strictEqual(cat.classify({ app: '欧路词典', pkg: 'com.eusoft.eudic' }, cat.DEFAULT_RULES).cls, '工作/学习 > 英语');
+  // 所有摸鱼统一归为「摸鱼」，不细分
+  assert.strictEqual(cat.classify({ app: '番茄阅读', pkg: 'com.phoenix.read' }, cat.DEFAULT_RULES).cls, '摸鱼');
+  assert.strictEqual(cat.classify({ app: '小红书', pkg: 'com.xingin.xhs' }, cat.DEFAULT_RULES).cls, '摸鱼');
+  assert.strictEqual(cat.classify({ app: '淘宝', pkg: 'com.taobao.taobao' }, cat.DEFAULT_RULES).cls, '摸鱼');
+  assert.strictEqual(cat.pcLabel({ p: 'chrome', u: 'https://www.github.com/thtbee/nectarlink', t: '' }), 'chrome · github.com');
+});
+
+test('StudyLog.day 生成 24h 合并色带（ribbon）与深度心流指标（focus）', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slog-v4-'));
+  const L = new StudyLog(dir);
+  const ds = dateOf();
+  const [y, mo, dd] = ds.split('-').map(Number);
+  const at = (h, m) => new Date(y, mo - 1, dd, h, m, 0, 0).getTime();
+  // 09:00-09:20 学习（20m），09:20-09:22 短暂其他（2m，不断心流），09:22-09:37 继续学习（15m）→ 合并 35m 深度心流块
+  for (let i = 0; i < 40; i++) L.sample('mac', { cat: 'study', cls: '工作/学习 > 开发', label: 'Cursor', ti: 'hub.js' }, at(9, 0) + i * 30e3);
+  for (let i = 0; i < 4; i++) L.sample('mac', { cat: 'neutral', cls: '其他 > 沟通', label: '微信' }, at(9, 20) + i * 30e3);
+  for (let i = 0; i < 30; i++) L.sample('mac', { cat: 'study', cls: '工作/学习 > 开发', label: 'Cursor', ti: 'study.js' }, at(9, 22) + i * 30e3);
+  // 09:38 立刻切去手机摸鱼 5 分钟 → 计入 1 次学习中被摸鱼打断
+  for (let i = 0; i < 10; i++) L.sample('phone', { cat: 'slack', cls: '摸鱼', label: '小红书' }, at(9, 38) + i * 30e3);
+  // 21:00 纯晚间休闲摸鱼 10 分钟 → 距离上次学习超过 5 分钟，不计为学习打断
+  for (let i = 0; i < 20; i++) L.sample('phone', { cat: 'slack', cls: '摸鱼', label: 'B站' }, at(21, 0) + i * 30e3);
+
+  const Rz = { seg: g => ({ cat: g.cat, sid: null, cls: g.cls }), aw: () => null };
+  const d = L.day(ds, Rz, { mac: '我的 Mac', phone: '手机' });
+  assert.ok(Array.isArray(d.ribbon) && d.ribbon.length >= 3, '应生成连续色带块');
+  assert.strictEqual(d.ribbon[0].cat, 'study');
+  assert.strictEqual(d.focus.longestMin, 35);
+  assert.strictEqual(d.focus.deepBlocks, 1);
+  assert.strictEqual(d.focus.interrupts, 1);
+  assert.strictEqual(d.focus.peakHour, 9);
+  assert.ok(d.focus.longestSpan && d.focus.longestSpan.f === at(9, 0));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('StudyAdapter.stats 返回环比、热力图 Streak、本地洞察，且 quickClassify 就地改判立即生效', () => {
+  const StudyAdapter = require('../adapters/plugin/study.js');
+  const StudyWatch = require('../lib/studywatch');
+  const StudyAiClassifier = require('../lib/study-ai-classify');
+  const { addDays } = require('../lib/studylog');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 's-ad-v4-'));
+  fs.mkdirSync(path.join(dir, 'data', 'activity'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'data', 'journal'), { recursive: true });
+
+  const ad = new StudyAdapter();
+  ad.hub = { root: dir, devices: [{ id: 'mac', name: '我的 Mac', self: true }], adapter: () => null };
+  ad.file = path.join(dir, 'data', 'study.json');
+  ad.db = { mode: 'auto', subjects: [{ id: 'en', name: '英语', color: '#8ad8ff', keywords: ['ielts'], apps: [], goalH: 5, hidden: false }], sessions: [], rules: [], aw: {}, running: null };
+  ad.save = () => {};
+  ad.log = new StudyLog(dir);
+  ad.journal = new Journal(dir);
+  ad.watch = new StudyWatch(ad.hub, ad);
+  ad.aiClassifier = new StudyAiClassifier(ad);
+
+  const today = dateOf(), yest = addDays(today, -1), day2 = addDays(today, -2);
+  const putDay = (ds, studyMin, extraSegs = []) => {
+    const [y, m, dd] = ds.split('-').map(Number);
+    const t0 = new Date(y, m - 1, dd, 10, 0, 0, 0).getTime();
+    const segs = [];
+    if (studyMin > 0) segs.push({ f: t0, t: t0 + studyMin * 60e3, cat: 'study', cls: '工作/学习 > 开发', label: 'Cursor', ti: 'constellation' });
+    for (const s of extraSegs) segs.push(s);
+    fs.writeFileSync(ad.log.file(ds), JSON.stringify({ date: ds, devs: { mac: { segs } } }));
+  };
+  putDay(day2, 40);
+  putDay(yest, 30);
+  const [ty, tm0, td] = today.split('-').map(Number);
+  const t14 = new Date(ty, tm0 - 1, td, 14, 0, 0, 0).getTime();
+  putDay(today, 60, [{ f: t14, t: t14 + 20 * 60e3, cat: 'neutral', cls: '其他', label: 'chrome · docs.example.dev', url: 'https://docs.example.dev/guide', ti: 'Guide' }]);
+
+  const st1 = ad.stats(today, 'day');
+  assert.strictEqual(st1.heatmap.streak, 3, '连续 3 天 >=15 分钟应计为 3 天 Streak');
+  assert.strictEqual(st1.heatmap.bestStreak, 3);
+  assert.strictEqual(st1.compare.prevTot.study, 30);
+  assert.strictEqual(st1.compare.avg7.days, 2);
+  assert.ok(st1.insights.length >= 1, '应生成本地实时洞察');
+  assert.ok(st1.workBreakdown[0].color, '学习细分应附带颜色');
+
+  // 就地改判把 docs.example.dev 归类为「工作/学习 > 文档资料」
+  const qRes = ad.quickClassify({ cat: 'study', subcat: '文档资料', label: 'chrome · docs.example.dev', url: 'https://docs.example.dev/guide' });
+  assert.strictEqual(qRes.keyword, 'docs.example.dev');
+  const st2 = ad.stats(today, 'day');
+  assert.strictEqual(Math.round(st2.tot.study), 80, '改判后当天学习时长应立即从 60m 增至 80m');
+
+  const wk = ad.stats(today, 'week');
+  assert.strictEqual(wk.range, 'week');
+  assert.ok(wk.compare && wk.compare.prevTot, '周统计应带上周对比');
+  assert.ok(wk.focus && wk.focus.longestMin >= 60, '周统计应汇总最长心流');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('ui/study.html 包含 V4 关键结构与 embed 返回导航', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'ui', 'study.html'), 'utf8');
+  assert.match(html, /class="embed-bar"/);
+  assert.match(html, /class="ribbon-track"/);
+  assert.match(html, /class="hm-cols"/);
+  assert.match(html, /function monotonePath\(/);
+  assert.match(html, /function doQuickCls\(/);
+  assert.match(html, /← 统计看板/);
+  assert.match(html, /\/android-koofr\.js/);
+});

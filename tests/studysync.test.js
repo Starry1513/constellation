@@ -79,3 +79,24 @@ test('mergeJournalDay 优先保留已复盘或更新的计划', () => {
   assert.equal(r.changed, true);
   assert.equal(r.db.reviewAt, 500);
 });
+
+test('mergeStudyDb 双向合并自定义分类规则（rules）并保留最新修改', () => {
+  const local = {
+    subjects: [],
+    sessions: [],
+    rules: [{ id: 'r1', keyword: 'coursera', cat: 'study', name: ['学习', '课程'], at: 100 }],
+  };
+  const remote = {
+    subjects: [],
+    sessions: [],
+    rules: [
+      { id: 'r1', keyword: 'coursera', cat: 'study', name: ['学习', '网课'], at: 200 },
+      { id: 'r2', keyword: 'zhihu', cat: 'slack', name: ['摸鱼'], at: 150 },
+    ],
+  };
+  const { db, changed } = mergeStudyDb(local, remote);
+  assert.equal(changed, true);
+  assert.equal(db.rules.length, 2);
+  assert.deepEqual(db.rules.find(x => x.id === 'r1').name, ['学习', '网课']);
+  assert.deepEqual(db.rules.find(x => x.id === 'r2').name, ['摸鱼']);
+});

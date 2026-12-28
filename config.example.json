@@ -60,7 +60,8 @@
     "notebook": true,
     "keys": true,
     "localsend": true,
-    "ctl": true
+    "ctl": true,
+    "deck": true
   },
   "music": {
     "ip": "",

@@ -67,6 +67,7 @@ cat > "$C/Info.plist" <<EOF
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSAppleEventsUsageDescription</key><string>群星要读前台 App 和窗口标题（学习统计），以及控制音量、通知。</string>
   <key>NSLocalNetworkUsageDescription</key><string>群星要在局域网里发现并连接你的手机、平板和电脑（星链、LocalSend）。</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>群星通过低功耗蓝牙接收附近设备广播的局域网 IP，用于跨子网快速直连。</string>
   <key>NSBonjourServices</key><array><string>_localsend._tcp</string><string>_kdeconnect._udp</string></array>
 </dict></plist>
 EOF
