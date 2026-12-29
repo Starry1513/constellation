@@ -61,7 +61,10 @@
     "keys": true,
     "localsend": true,
     "ctl": true,
-    "deck": true
+    "island": true,
+    "handoff": true,
+    "deck": true,
+    "voice": true
   },
   "music": {
     "ip": "",

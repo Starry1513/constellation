@@ -24,6 +24,7 @@ const { run } = require('../../lib/run');
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
 const mac = MAC ? require('../../lib/mac') : null;
+const win = WIN ? require('../../lib/win') : null;
 // 没碰设备（电脑键鼠 / 安卓屏幕）：3 分钟起摸鱼和其他不算、也不计时；10 分钟起学习也不算
 const IDLE_SLACK = 180, IDLE_STUDY = 600;
 const keep = (c, idle) => idle == null || idle < (c === 'study' ? IDLE_STUDY : IDLE_SLACK);
@@ -49,13 +50,17 @@ class StudyAdapter extends Adapter {
       for (const s of DEFAULT_CUSTOM) this.addSubject(Object.assign({ source: 'custom' }, s));
       this.save();
     }
-    if (WIN) this.watchPc();
-    else if (MAC && process.env.STARRY_NATIVE_FG !== '1') {
-      // 独立跑 node hub.js（没有群星.app Swift 壳推送）时才降频兜底；有群星.app 时由原生 NSWorkspace 事件直推，不调 osascript
-      this.pc = mac.watchForeground(fg => {
-        if (this.fg && this.fg.native && Date.now() - this.fg.at < 60e3) return;
-        this.fg = Object.assign(fg, { at: Date.now() });
-      }, 15000);
+    this.headless = !!(hub && typeof hub.isHeadless === 'function' && hub.isHeadless());
+    this.remoteFg = {};
+    if (!this.headless) {
+      if (WIN) this.watchPc();
+      else if (MAC && process.env.STARRY_NATIVE_FG !== '1') {
+        // 独立跑 node hub.js（没有群星.app Swift 壳推送）时才降频兜底；有群星.app 时由原生 NSWorkspace 事件直推，不调 osascript
+        this.pc = mac.watchForeground(fg => {
+          if (this.fg && this.fg.native && Date.now() - this.fg.at < 60e3) return;
+          this.fg = Object.assign(fg, { at: Date.now() });
+        }, 15000);
+      }
     }
     this.loadCalendar().catch(() => {});
     setInterval(() => this.loadCalendar().catch(() => {}), 30 * 60e3);
@@ -95,10 +100,15 @@ class StudyAdapter extends Adapter {
 
   setForeground(o) {
     const app = String((o && o.app) || '');
-    const p = (mac && mac.normProc) ? mac.normProc(app) : app;
+    const p = (mac && mac.normProc) ? mac.normProc(app) : (String((o && o.p) || '') || app);
     const t = String((o && o.t) || '');
     const i = Math.max(0, Math.floor(Number((o && o.i) || 0) || 0));
-    this.fg = { t, p, app, i, at: Date.now(), native: true };
+    const rec = { t, p, app, i, at: Date.now(), native: true, device: (o && o.device) ? String(o.device) : null };
+    if (rec.device) {
+      this.remoteFg = this.remoteFg || {};
+      this.remoteFg[rec.device] = rec;
+    }
+    this.fg = rec;
   }
 
   save() { this.db.updatedAt = Date.now(); clearTimeout(this.saveT); this.saveT = setTimeout(() => { try { fs.writeFileSync(this.file, JSON.stringify(this.db, null, 1)); } catch (e) {} }, 500); if (this.sync) this.sync.mark('study'); }
@@ -304,6 +314,9 @@ class StudyAdapter extends Adapter {
       if (MAC && mac && mac.activeBrowserTab && !f.u && f.app) {
         const tab = await mac.activeBrowserTab(f.app).catch(() => null);
         if (tab) { if (tab.u) f.u = tab.u; if (tab.t) f.t = tab.t; }
+      } else if (WIN && win && win.activeBrowserTab && !f.u && f.p) {
+        const tab = await win.activeBrowserTab(f.p).catch(() => null);
+        if (tab) { if (tab.u) f.u = tab.u; if (tab.t && !f.t) f.t = tab.t; }
       }
       const pv = this.pcVideoNow();
       let s;

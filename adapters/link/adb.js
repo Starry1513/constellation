@@ -10,7 +10,9 @@ const path = require('path');
 const { Wadb, serialOfName } = require('../../lib/wadb');
 const { AppSync } = require('../../lib/appsync');
 const MAC = process.platform === 'darwin';
+const WIN = process.platform === 'win32';
 const mac = MAC ? require('../../lib/mac') : null;
+const win = WIN ? require('../../lib/win') : null;
 
 const isTsIp = ip => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(String(ip || ''));
 const isUsbSerial = s => !!s && !/:\d+$/.test(s) && !/_adb-tls-connect/.test(s);
@@ -466,8 +468,10 @@ class AdbAdapter extends Adapter {
         const d = this.hub.device(device);
         const args = ['-s', s, '--window-title', '群星 · ' + (d ? d.name : device), '--stay-awake'];
         if (this.via[device] && this.via[device] !== 'lan' && this.via[device] !== 'usb') args.push('--video-bit-rate=4M', '--max-size=1600'); // 跨网络时降一点码率更稳
-        const pid = launch(this.scrcpy, args, path.dirname(this.scrcpy));
+        const scEnv = this.exe ? Object.assign({}, process.env, { ADB: this.exe }) : undefined;
+        const pid = launch(this.scrcpy, args, path.dirname(this.scrcpy), scEnv);
         if (MAC && mac && pid) mac.bringPidToFront(pid);
+        else if (WIN && win && pid) win.bringPidToFront(pid);
         return '投屏窗口已打开';
       },
       // 单应用独立虚拟屏投屏（scrcpy --new-display --start-app=<pkg>，不抢占手机主屏幕）
@@ -478,11 +482,44 @@ class AdbAdapter extends Adapter {
         if (!/^[a-zA-Z0-9._-]+$/.test(cleanPkg)) throw new Error('无效的应用包名：' + cleanPkg);
         const d = this.hub.device(device);
         const label = String(name || '').trim() || cleanPkg;
+
+        // 启动前一次快速检查：确认目标包有可启动入口 + 手机亮屏状态 + 主屏是否已有同名运行任务
+        let isAsleep = false;
+        let existingTaskId = null;
+        try {
+          const chkCmd = `cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${cleanPkg} 2>&1; echo @@WAKE@@; dumpsys power | grep -m1 mWakefulness= 2>/dev/null || true; echo @@TASK@@; dumpsys activity activities | grep -E "Task\\{.*${cleanPkg}" | head -n 4 2>/dev/null || true`;
+          const chk = await this.adb(['-s', s, 'shell', chkCmd], { timeoutMs: 4000 });
+          const raw = String(chk.out || '');
+          const [resPart = '', rest1 = ''] = raw.split('@@WAKE@@');
+          const [wakePart = '', taskPart = ''] = rest1.split('@@TASK@@');
+          if (/No activity found/i.test(resPart)) {
+            throw new Error(`「${label}」(${cleanPkg}) 不是可独立启动的应用，请切到目标 App 或点下方快捷图标`);
+          }
+          isAsleep = /mWakefulness=(Dozing|Asleep)/i.test(wakePart);
+          const tm = taskPart.match(/Task\{[0-9a-f]+\s+#(\d+)\b/i);
+          if (tm) existingTaskId = tm[1];
+        } catch (e) {
+          if (e && /不是可独立启动的应用/.test(e.message)) throw e;
+        }
+
         const disp = /^\d+x\d+(?:\/\d+)?$/.test(String(size || '')) ? String(size) : '1080x1920/320';
-        const args = ['-s', s, '--new-display=' + disp, '--start-app=' + cleanPkg, '--window-title', `群星单窗 · ${label} (${d ? d.name : device})`, '--stay-awake', '--no-vd-system-decorations'];
+        const args = ['-s', s, '--new-display=' + disp, '--start-app=' + cleanPkg, '--window-title', `群星单窗 · ${label} (${d ? d.name : device})`, '--stay-awake', '--no-vd-destroy-content', '--no-vd-system-decorations'];
         if (this.via[device] && this.via[device] !== 'lan' && this.via[device] !== 'usb') args.push('--video-bit-rate=4M');
-        const pid = launch(this.scrcpy, args, path.dirname(this.scrcpy));
+        const scEnv = this.exe ? Object.assign({}, process.env, { ADB: this.exe }) : undefined;
+        const pid = launch(this.scrcpy, args, path.dirname(this.scrcpy), scEnv);
         if (MAC && mac && pid) mac.bringPidToFront(pid);
+        else if (WIN && win && pid) win.bringPidToFront(pid);
+
+        // 若该 App 原本已在主屏运行（singleTask/singleTop 如微信/B站），部分系统不会在虚拟屏重复启动；
+        // 延迟 1.6s 巡检一次：若新建的虚拟屏仍为空且原任务还在主屏，自动把现有任务无缝迁入虚拟屏（不杀进程、不丢进度）
+        if (existingTaskId && !isAsleep) {
+          setTimeout(() => {
+            const rescueCmd = `VD=$(dumpsys display | grep -E "DisplayInfo\\{\"scrcpy\", displayId [0-9]+" | sed -n 's/.*displayId \\([0-9]*\\).*/\\1/p' | tail -n 1); if [ -n "$VD" ] && [ "$VD" != "0" ]; then HAS=$(dumpsys activity activities | awk -v d="Display #$VD " 'index($0,d)==1{f=1;next} /^Display #/{f=0} f && /ActivityRecord/{c++} END{print c+0}'); if [ "$HAS" = "0" ]; then am display move-stack ${existingTaskId} "$VD" 2>/dev/null || true; fi; fi`;
+            this.adb(['-s', s, 'shell', rescueCmd], { timeoutMs: 4000 }).catch(() => {});
+          }, 1600);
+        }
+
+        if (isAsleep) return `已为 ${label} 启动独立窗口（手机当前息屏，亮屏解锁后画面即刻显示）`;
         return `已为 ${label} 打开独立窗口（不占手机主屏）`;
       },
       // 在设备上打开一个链接

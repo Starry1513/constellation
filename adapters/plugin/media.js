@@ -398,14 +398,17 @@ function runLast30Days(args, timeoutMs = 120000) {
       return resolve({ exitCode: 1, stdout: '', stderr: '未安装 last30days-skill（缺少 ' + LAST30DAYS_SCRIPT + '）', json: null, errMsg: 'last30days 未安装' });
     }
     const sep = process.platform === 'win32' ? ';' : ':';
-    const extraPath = [path.join(HOME, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].join(':');
+    const extraPath = process.platform === 'win32'
+      ? path.join(HOME, '.local', 'bin')
+      : [path.join(HOME, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].join(':');
     const env = Object.assign({}, process.env, {
       PATH: extraPath + (process.env.PATH ? sep + process.env.PATH : ''),
       NO_PROXY: 'localhost,127.0.0.1,::1',
       no_proxy: 'localhost,127.0.0.1,::1',
     });
-    const cmd = fs.existsSync(LAST30DAYS_RUNNER) ? 'bash' : 'python3';
-    const fullArgs = fs.existsSync(LAST30DAYS_RUNNER)
+    const useBash = POSIX && fs.existsSync(LAST30DAYS_RUNNER);
+    const cmd = useBash ? 'bash' : (process.platform === 'win32' ? 'python' : 'python3');
+    const fullArgs = useBash
       ? [LAST30DAYS_RUNNER, LAST30DAYS_SCRIPT, ...args]
       : [LAST30DAYS_SCRIPT, ...args];
     const child = spawn(cmd, fullArgs, { cwd: LAST30DAYS_DIR, env, detached: POSIX, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -451,7 +454,9 @@ function runLast30Days(args, timeoutMs = 120000) {
 
 function syncBiliFromSharedSession() {
   const sessFile = path.join(HOME, '.agent-reach', 'browser', 'session.json');
-  const biliPy = path.join(HOME, '.agent-reach', 'tools', 'bili-cli', 'venv', 'bin', 'python');
+  const biliPy = process.platform === 'win32'
+    ? path.join(HOME, '.agent-reach', 'tools', 'bili-cli', 'venv', 'Scripts', 'python.exe')
+    : path.join(HOME, '.agent-reach', 'tools', 'bili-cli', 'venv', 'bin', 'python');
   if (!fs.existsSync(sessFile) || !fs.existsSync(biliPy)) return Promise.resolve({ synced: false, reason: 'no_files' });
   let cookies = [];
   try { cookies = (JSON.parse(fs.readFileSync(sessFile, 'utf8')).cookies) || []; } catch (e) { return Promise.resolve({ synced: false, reason: 'parse_err' }); }
@@ -507,10 +512,29 @@ function cdpOpenTab(targetUrl, port = 9225, timeoutMs = 2500) {
 
 function isMediaCrawlerActive() {
   return new Promise((resolve) => {
+    if (process.platform === 'win32') {
+      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        "if (Get-CimInstance Win32_Process -Filter \"Name LIKE 'python%'\" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'MediaCrawler.*main\\.py|main\\.py --platform' }) { '1' }"],
+        { timeout: 2500, windowsHide: true }, (err, stdout) => {
+          resolve(!err && String(stdout || '').trim() === '1');
+        });
+      return;
+    }
     execFile('pgrep', ['-f', 'MediaCrawler.*main\\.py|main\\.py --platform'], { timeout: 1500 }, (err, stdout) => {
       resolve(!err && !!String(stdout || '').trim());
     });
   });
+}
+
+function findReachPython() {
+  const candidates = process.platform === 'win32'
+    ? [
+        path.join(HOME, 'AppData', 'Roaming', 'uv', 'tools', 'agent-reach', 'Scripts', 'python.exe'),
+        path.join(HOME, '.local', 'share', 'uv', 'tools', 'agent-reach', 'Scripts', 'python.exe'),
+      ]
+    : [path.join(HOME, '.local', 'share', 'uv', 'tools', 'agent-reach', 'bin', 'python')];
+  for (const p of candidates) if (fs.existsSync(p)) return p;
+  return candidates[0];
 }
 
 async function openInSharedBrowser(targetUrl) {
@@ -522,13 +546,14 @@ async function openInSharedBrowser(targetUrl) {
     }
     return { ok: true, fast: true };
   }
-  const reachPy = path.join(HOME, '.local', 'share', 'uv', 'tools', 'agent-reach', 'bin', 'python');
+  const reachPy = findReachPython();
   if (!fs.existsSync(reachPy)) return { ok: false, err: 'agent-reach python not found' };
   const pyCode = `from agent_reach.runtime import browser; browser.start(${JSON.stringify(targetUrl)}); print('OPENED')`;
   return new Promise((resolve) => {
     execFile(reachPy, ['-c', pyCode], {
       env: Object.assign({}, process.env, { NO_PROXY: 'localhost,127.0.0.1,::1', no_proxy: 'localhost,127.0.0.1,::1' }),
       timeout: 35000,
+      windowsHide: true,
     }, (err, stdout, stderr) => {
       resolve({ ok: !err && String(stdout || '').includes('OPENED'), err: (stderr || (err && err.message) || '').trim() });
     });
@@ -536,13 +561,14 @@ async function openInSharedBrowser(targetUrl) {
 }
 
 function clearDomainsInSharedBrowser(domains) {
-  const reachPy = path.join(HOME, '.local', 'share', 'uv', 'tools', 'agent-reach', 'bin', 'python');
+  const reachPy = findReachPython();
   if (!fs.existsSync(reachPy)) return Promise.resolve({ ok: false, err: 'agent-reach python not found' });
   const pyCode = `from agent_reach.runtime import browser; browser.clear_site(${JSON.stringify(domains)}); print('CLEARED')`;
   return new Promise((resolve) => {
     execFile(reachPy, ['-c', pyCode], {
       env: Object.assign({}, process.env, { NO_PROXY: 'localhost,127.0.0.1,::1', no_proxy: 'localhost,127.0.0.1,::1' }),
       timeout: 12000,
+      windowsHide: true,
     }, (err, stdout, stderr) => {
       resolve({ ok: !err && String(stdout || '').includes('CLEARED'), err: (stderr || (err && err.message) || '').trim() });
     });
@@ -989,6 +1015,9 @@ class MediaReachAdapter extends Adapter {
       const id = String(body.app || '');
       const appName = id === 'token-monitor' ? 'Token Monitor' : id === 'openusage' ? 'OpenUsage' : '';
       if (!appName) throw new Error('未知的监控应用');
+      if (process.platform !== 'darwin') {
+        throw new Error(`${appName} 当前仅提供 macOS 版本`);
+      }
       await new Promise((resolve) => execFile('open', ['-a', appName], () => resolve()));
       const msg = `已启动 / 唤起 ${appName}`;
       this.addLog(`open -a "${appName}"`, true, msg);
@@ -1318,14 +1347,18 @@ class MediaReachAdapter extends Adapter {
     }
 
     // 2. 运行 MediaCrawler（默认注入 NO_PROXY 和 --get_comment no 低频防风控）
-    const uvBin = fs.existsSync('/opt/homebrew/bin/uv') ? '/opt/homebrew/bin/uv' : 'uv';
+    const uvBin = process.platform === 'win32'
+      ? (fs.existsSync(path.join(HOME, '.local', 'bin', 'uv.exe')) ? path.join(HOME, '.local', 'bin', 'uv.exe') : 'uv')
+      : (fs.existsSync('/opt/homebrew/bin/uv') ? '/opt/homebrew/bin/uv' : 'uv');
     const mcArgs = ['run', 'main.py', '--platform', mcPlat, '--type', type, '--save_data_option', 'jsonl', '--get_comment', getComment, '--save_data_path', saveDir];
     if (type === 'search') mcArgs.push('--keywords', keywords);
     else if (type === 'detail' && args.specified_id) mcArgs.push('--specified_id', String(args.specified_id));
     else if (type === 'creator' && args.creator_id) mcArgs.push('--creator_id', String(args.creator_id));
 
     const sep = process.platform === 'win32' ? ';' : ':';
-    const extraPath = [path.join(HOME, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].join(':');
+    const extraPath = process.platform === 'win32'
+      ? path.join(HOME, '.local', 'bin')
+      : [path.join(HOME, '.local', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin'].join(':');
     const env = Object.assign({}, process.env, {
       PATH: extraPath + (process.env.PATH ? sep + process.env.PATH : ''),
       NO_PROXY: 'localhost,127.0.0.1,::1',

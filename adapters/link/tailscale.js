@@ -37,7 +37,7 @@ class TailscaleAdapter extends Adapter {
     this.hub = hub;
     this.exe = hub.tool('tailscale');
     this.macAppBinary = isMacAppBinary(this.exe);
-    this.minProbeMs = this.macAppBinary ? 60000 : 0;
+    this.minProbeMs = this.macAppBinary ? 15000 : 0;
     this.pingEveryMs = (hub.cfg.poll && hub.cfg.poll.pingEveryMs) || 30000;
   }
 
@@ -45,6 +45,23 @@ class TailscaleAdapter extends Adapter {
     this.lastProbeAt = 0;
     this.nextProbeAt = 0;
     this.failCount = 0;
+  }
+
+  /** 切换本机或远端设备的 Tailscale 后，打破缓存并在控制面同步窗口内补查（1.5s / 4s / 8s），状态对齐即停 */
+  scheduleRefreshAfterToggle(devId, want) {
+    this.invalidateCache();
+    if (this.hub && this.hub.poll) this.hub.poll().catch(() => {});
+    const delays = Array.isArray(this.toggleRefreshDelays) ? this.toggleRefreshDelays : [1500, 4000, 8000];
+    for (const delay of delays) {
+      const t = setTimeout(() => {
+        if (!this.hub) return;
+        const cur = !!(this.hub.get && this.hub.get(devId, 'tailscale', 'online'));
+        if (cur === !!want) return;
+        this.invalidateCache();
+        if (this.hub.poll) this.hub.poll().catch(() => {});
+      }, delay);
+      if (t.unref) t.unref();
+    }
   }
 
   runOpts(timeoutMs) {
@@ -62,7 +79,9 @@ class TailscaleAdapter extends Adapter {
 
   async isMacAppRunning() {
     const r = await run('/usr/bin/pgrep', ['-x', 'Tailscale'], { timeoutMs: 2000 });
-    return !r.missing && r.code === 0 && Boolean(String(r.out || '').trim());
+    if (!r.missing && r.code === 0 && Boolean(String(r.out || '').trim())) return true;
+    const r2 = await run('/usr/bin/pgrep', ['-f', 'IPNExtension|Tailscale\\.app'], { timeoutMs: 2000 });
+    return !r2.missing && r2.code === 0 && Boolean(String(r2.out || '').trim());
   }
 
   match(node) {
@@ -70,27 +89,32 @@ class TailscaleAdapter extends Adapter {
     if (node._self) { const me = this.hub.devices.find(d => d.self); if (me) return me; }
     const host = norm(node.HostName), dns = norm(node.DNSName).split('.')[0];
     const ips = (node.TailscaleIPs || []).filter(Boolean);
+    const epIp = node.CurAddr ? String(node.CurAddr).replace(/:\d+$/, '') : '';
     const namesOf = (d) => {
       const arr = [];
       if (d.ts) arr.push(...(Array.isArray(d.ts) ? d.ts : [d.ts]));
       for (const ch of (d.reach || [])) if (ch && ch.via === 'tailscale' && ch.name) arr.push(ch.name);
       return arr.map(norm).filter(Boolean);
     };
-    const byName = this.hub.devices.find(d => !d.self && namesOf(d).some(n => n === host || n === dns));
-    if (byName) return byName;
-    // 兜底：若节点 IP 与某台已配置设备的星链在线地址一致（例如手机重装 Tailscale 后改了设备名），直接归并到同一台设备
-    if (ips.length) {
+    const byConfiguredName = this.hub.devices.find(d => !d.self && !d.discovered && namesOf(d).some(n => n === host || n === dns));
+    if (byConfiguredName) return byConfiguredName;
+    // 兜底：若节点 IP 或直连 endpoint 的局域网 IP 与某台已配置设备的星链/reach 地址一致，直接归并到同一台设备
+    if (ips.length || epIp) {
       const sl = this.hub.adapter && this.hub.adapter('starlink');
       const hubMap = (sl && sl.hubMap) || {};
       const bySl = this.hub.devices.find(d => {
         if (d.self || d.discovered) return false;
         const slAddr = this.hub.get(d.id, 'starlink', 'address');
-        if (slAddr && ips.includes(slAddr)) return true;
+        if (slAddr && (ips.includes(slAddr) || (epIp && slAddr === epIp))) return true;
+        const reachHost = this.hub.get(d.id, 'reach', 'host');
+        if (epIp && reachHost && reachHost === epIp) return true;
         const slDev = sl && sl.sl && sl.sl.devices && sl.sl.devices.get(hubMap[d.id]);
-        return !!(slDev && slDev.address && ips.includes(slDev.address));
+        return !!(slDev && slDev.address && (ips.includes(slDev.address) || (epIp && slDev.address === epIp)));
       });
       if (bySl) return bySl;
     }
+    const byDiscovered = this.hub.devices.find(d => !d.self && d.discovered && namesOf(d).some(n => n === host || n === dns));
+    if (byDiscovered) return byDiscovered;
     return null;
   }
 
@@ -108,8 +132,8 @@ class TailscaleAdapter extends Adapter {
     if (this.macAppBinary && this.lastRes && (now - this.lastProbeAt) < this.minProbeMs) return this.lastRes;
 
     // macOS 上直接执行 Tailscale.app/Contents/MacOS/Tailscale 会拉起 GUI 并反复注册/销毁状态栏图标。
-    // 如果 Tailscale.app 本身没在运行，绝不冷启动它；pgrep 开销极低，最多 15 秒复查一次即可。
-    if (this.macAppBinary && !(await this.isMacAppRunning())) {
+    // 如果 100.64/10 隧道网卡未就绪且 Tailscale.app/IPNExtension 均未运行，才跳过冷启动；一旦隧道已在线，绝不误判为 Stopped。
+    if (this.macAppBinary && !ifaceUp && !(await this.isMacAppRunning())) {
       this.failCount = Math.min(this.failCount + 1, 5);
       const backoff = Math.min(15000, 5000 * this.failCount);
       this.lastProbeAt = now;
@@ -195,16 +219,19 @@ class TailscaleAdapter extends Adapter {
         const want = on != null ? !!on : !curOn;
 
         if (d.self) {
+          if (this.macAppBinary && want && !(await this.isMacAppRunning())) {
+            await run('/usr/bin/open', ['-gj', '-a', 'Tailscale'], { timeoutMs: 4000 }).catch(() => {});
+            await new Promise(resolve => setTimeout(resolve, 1200));
+          }
           const r = await run(this.exe, [want ? 'up' : 'down'], this.runOpts(15000));
           if (r.missing) throw new Error('找不到 tailscale：' + this.exe);
           if (r.code && r.code !== 0) throw new Error((r.err || r.out || '执行失败').trim());
-          this.invalidateCache();
-          if (this.hub.poll) this.hub.poll().catch(() => {});
+          this.scheduleRefreshAfterToggle(d.id, want);
           return want ? '已开启本机 Tailscale' : '已关闭本机 Tailscale';
         }
 
         if (d.type === 'pc' || d.agent) {
-          const host = this.hub.get(d.id, 'reach', 'host') || this.hub.get(d.id, 'tailscale', 'ip');
+          const host = this.hub.get(d.id, 'reach', 'host') || this.hub.get(d.id, 'starlink', 'address') || this.hub.get(d.id, 'tailscale', 'ip');
           if (!host) throw new Error(d.name + ' 当前离线，无法远程切换 Tailscale');
           const port = ((this.hub.cfg || {}).http || {}).port || 8787;
           const secret = ((this.hub.cfg || {}).beacon || {}).secret || '';
@@ -213,7 +240,7 @@ class TailscaleAdapter extends Adapter {
             const req = http.request({
               hostname: host, port, path: '/api/action', method: 'POST', timeout: 15000,
               headers: Object.assign({ 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), 'X-Starry': '1' },
-                secret ? { Authorization: 'Bearer ' + secret } : {})
+                secret ? { Authorization: 'Bearer ' + secret, Cookie: 'starry_key=' + encodeURIComponent(secret) } : {})
             }, r => {
               let body = ''; r.on('data', c => { body += c; });
               r.on('end', () => { try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('对端响应异常')); } });
@@ -223,7 +250,7 @@ class TailscaleAdapter extends Adapter {
             req.write(payload); req.end();
           });
           if (!res || !res.ok) throw new Error((res && res.error) || '远程切换失败');
-          if (this.hub.poll) this.hub.poll().catch(() => {});
+          this.scheduleRefreshAfterToggle(d.id, want);
           return want ? '已让 ' + d.name + ' 开启 Tailscale' : '已让 ' + d.name + ' 关闭 Tailscale';
         }
 
@@ -237,7 +264,7 @@ class TailscaleAdapter extends Adapter {
             'if [ -n "$B" ]; then su -c "$B down" 2>&1; else am broadcast -a com.tailscale.ipn.DISCONNECT_VPN -p com.tailscale.ipn 2>&1; fi';
         const r = await adb.adb(['-s', serial, 'shell', cmd], { timeoutMs: 15000 });
         if (r.code && r.code !== 0) throw new Error((r.err || r.out || '执行失败').trim());
-        if (this.hub.poll) this.hub.poll().catch(() => {});
+        this.scheduleRefreshAfterToggle(d.id, want);
         return want ? '已让 ' + d.name + ' 开启 Tailscale' : '已让 ' + d.name + ' 关闭 Tailscale';
       }
     };

@@ -8,6 +8,7 @@ const net = require('net');
 const os = require('os');
 const { run } = require('../../lib/run');
 const mac = require('../../lib/mac');
+const win = require('../../lib/win');
 
 const KEYS = { back: 'input keyevent 4', home: 'input keyevent 3', recents: 'input keyevent 187', notifications: 'cmd statusbar expand-notifications', quick: 'cmd statusbar expand-settings', power: 'input keyevent 26', lock: 'input keyevent 223' };
 const NOTIF_COMP = 'com.starry.link/com.starry.link.android.NotifListener';
@@ -308,10 +309,11 @@ class CtlAdapter extends Adapter {
         if (this.st[device]) this.st[device].chk = 0;
         return '已打开星链控制（手机上要装群星链接 0.6.0 以上）';
       },
-      // Mac 本机权限检测（Mac 端星枢顶部卡片）
+      // 桌面本机权限与运行环境检测（Mac / Windows 星枢顶部卡片共用）
       macPerms: async () => {
         if (mac.MAC) return mac.checkPerms(this.hub);
-        // Windows / 其他桌面平台的兜底诊断
+        if (win.WIN) return win.checkPerms(this.hub);
+        // 其他桌面平台的兜底诊断
         const adbOk = !!this.hub.tool('adb');
         const items = [
           { id: 'hub', name: '群星中台服务', status: 'ok', detail: `${process.platform} · ${os.hostname()} 运行中` },
@@ -325,7 +327,8 @@ class CtlAdapter extends Adapter {
           items
         };
       },
-      openMacPerm: async ({ key }) => mac.openPermSettings(key),
+      openMacPerm: async ({ key }) => (mac.MAC ? mac.openPermSettings(key) : (win.WIN ? win.openPermSettings(key) : mac.openPermSettings(key))),
+      fixWinFirewall: async () => win.fixFirewall(),
       // 手机本机权限检测（手机端星枢顶部卡片，也可在 Mac 端抽查指定手机）
       phonePerms: async ({ device } = {}) => this.inspectPhonePerms(device),
       fixPhonePerms: async ({ device, only } = {}) => this.repairPhonePerms(device, only),

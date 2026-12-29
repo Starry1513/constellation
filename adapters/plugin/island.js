@@ -46,7 +46,51 @@ const APP_META = {
   'com.baidu.BaiduMap': { name: '百度地图', icon: '🗺️', color: '#2932E1' },
   'com.google.android.apps.maps': { name: 'Google Maps', icon: '🗺️', color: '#34A853' },
   'com.maxmpz.audioplayer': { name: 'Poweramp', icon: '🎵', color: '#F59E0B' },
+  'com.starry.music': { name: '群星音乐', icon: '🎵', color: '#C9A7FF' },
+  'com.starry.link': { name: '群星链接', icon: '✦', color: '#8FD3FF' },
+  'com.tencent.wework': { name: '企业微信', icon: '💼', color: '#2B79D7' },
+  'com.ss.android.lark': { name: '飞书', icon: '🕊️', color: '#00D6B9' },
+  'com.taobao.taobao': { name: '淘宝', icon: '🛍️', color: '#FF5000' },
+  'com.jingdong.app.mall': { name: '京东', icon: '🛍️', color: '#E1251B' },
+  'com.eg.android.AlipayGphone': { name: '支付宝', icon: '💳', color: '#1677FF' },
+  'com.sankuai.meituan': { name: '美团', icon: '🛵', color: '#FFD100' },
+  'com.microsoft.office.outlook': { name: 'Outlook', icon: '📧', color: '#0078D4' },
+  'com.wudaokou.hippo': { name: '盒马', icon: '🦛', color: '#00A0E9' },
+  'com.android.settings': { name: '设置', icon: '⚙️', color: '#64748B' },
 };
+
+// 桌面 / 系统界面 / 权限弹窗 / 辅助层包名：不可用于「单窗当前 App」
+const IGNORED_FG_PKGS = new Set([
+  'android',
+  'com.android.systemui',
+  'com.android.launcher',
+  'com.android.launcher3',
+  'com.oppo.launcher',
+  'com.oneplus.launcher',
+  'com.oplus.launcher',
+  'com.miui.home',
+  'com.huawei.android.launcher',
+  'com.hihonor.android.launcher',
+  'com.sec.android.app.launcher',
+  'com.google.android.apps.nexuslauncher',
+  'com.vivo.launcher',
+  'com.bbk.launcher2',
+  'com.android.permissioncontroller',
+  'com.google.android.permissioncontroller',
+  'com.oplus.exserviceui',
+  'com.coloros.smartsidebar',
+  'com.oplus.gesture',
+  'com.oplus.wirelesssettings',
+  'com.android.shell',
+]);
+
+function isIgnoredFgPkg(pkg, line = '') {
+  const k = String(pkg || '').trim();
+  if (!k || IGNORED_FG_PKGS.has(k)) return true;
+  if (/^android\.task\./i.test(k)) return true;
+  if (k === 'com.starry.link' && /ClipReadActivity/.test(String(line || ''))) return true;
+  return false;
+}
 
 const QUICK_APPS = [
   { name: '微信', pkg: 'com.tencent.mm', icon: '💬' },
@@ -108,11 +152,26 @@ function parseVolume(txt) {
   return { volume: Number(m[1]), volumeMax: Number(m[3]) };
 }
 
-function parseForegroundPkg(txt) {
-  const lines = String(txt || '').split('\n');
+function parseForegroundPkg(txt, actTxt = '') {
+  const scan = (raw) => {
+    for (const line of String(raw || '').split('\n')) {
+      const m = line.match(/[ {]([a-zA-Z][\w.]*)\/[\w.$]+[ }]/);
+      if (m && m[1] && !isIgnoredFgPkg(m[1], line)) return m[1];
+    }
+    return null;
+  };
+  return scan(txt) || scan(actTxt) || null;
+}
+
+function parseRecentPkg(recTxt) {
+  const lines = String(recTxt || '').split('\n');
   for (const line of lines) {
-    const m = line.match(/ ([a-zA-Z][\w.]*)\/[\w.$]+[ }]/);
-    if (m && m[1] && m[1] !== 'com.android.systemui') return m[1];
+    let m = line.match(/realActivity=\{([a-zA-Z][\w.]*)\/[\w.$]+\}/);
+    if (m && m[1] && !isIgnoredFgPkg(m[1], line)) return m[1];
+  }
+  for (const line of lines) {
+    let m = line.match(/\bI=([a-zA-Z][\w.]*)\/[\w.$]+/) || line.match(/\bA=\d+:([a-zA-Z][\w.]*)\b/);
+    if (m && m[1] && !isIgnoredFgPkg(m[1], line)) return m[1];
   }
   return null;
 }
@@ -242,16 +301,20 @@ class IslandAdapter extends Adapter {
 
   async _readDevice(dev) {
     const adb = this._adb();
-    const cmd = 'dumpsys media_session | grep -E "^ +package=|state=PlaybackState|description="; echo @@VOL@@; cmd media_session volume --stream 3 --get 2>/dev/null || true; echo @@FG@@; dumpsys window | grep -E "mFocusedApp|mCurrentFocus" | head -n 4';
-    const r = await adb.adb(['-s', dev.serial, 'shell', cmd], { timeoutMs: 4500 });
+    const cmd = 'dumpsys media_session | grep -E "^ +package=|state=PlaybackState|description="; echo @@VOL@@; cmd media_session volume --stream 3 --get 2>/dev/null || true; echo @@FG@@; dumpsys window | grep -E "mFocusedApp|mCurrentFocus" | head -n 6; echo @@ACT@@; dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity|ResumedActivity" | head -n 6; echo @@REC@@; dumpsys activity recents | grep -E "realActivity=|Recent #[0-6]:" | head -n 14';
+    const r = await adb.adb(['-s', dev.serial, 'shell', cmd], { timeoutMs: 5000 });
     if (r.timeout || (r.code !== 0 && !String(r.out || '').trim())) return null;
     const raw = String(r.out || '');
-    const [ms, rest = ''] = raw.split('@@VOL@@');
-    const [volTxt, fgTxt = ''] = rest.split('@@FG@@');
+    const [ms, rest1 = ''] = raw.split('@@VOL@@');
+    const [volTxt, rest2 = ''] = rest1.split('@@FG@@');
+    const [fgTxt, rest3 = ''] = rest2.split('@@ACT@@');
+    const [actTxt, recTxt = ''] = rest3.split('@@REC@@');
     const sessions = parseSessions(ms);
     const vol = parseVolume(volTxt);
-    const fgPkg = parseForegroundPkg(fgTxt);
+    const fgPkg = parseForegroundPkg(fgTxt, actTxt);
     const fgMeta = fgPkg ? appInfo(fgPkg) : null;
+    const recentPkg = parseRecentPkg(recTxt);
+    const recentMeta = recentPkg ? appInfo(recentPkg) : null;
     const devInfo = {
       id: dev.id,
       name: dev.name,
@@ -259,6 +322,8 @@ class IslandAdapter extends Adapter {
       fgAppName: fgMeta ? fgMeta.name : null,
       fgAppIcon: fgMeta ? fgMeta.icon : '',
       fgAppIconUrl: fgMeta ? fgMeta.iconUrl : null,
+      recentPkg: recentPkg || null,
+      recentAppName: recentMeta ? recentMeta.name : null,
       volume: vol.volume,
       volumeMax: vol.volumeMax,
     };
@@ -323,11 +388,14 @@ class IslandAdapter extends Adapter {
         const primaryDevice = (active && valid.find(x => x.devInfo.id === active.device)?.devInfo)
           || (valid[0] && valid[0].devInfo)
           || (devs[0] ? { id: devs[0].id, name: devs[0].name, fgPkg: null, fgAppName: null, fgAppIcon: '📱' } : null);
+        const voiceAd = this.hub && this.hub.adapter('voice');
+        const voiceSnap = (voiceAd && typeof voiceAd.hudSnapshot === 'function') ? voiceAd.hudSnapshot() : null;
         const data = {
           items: results,
           active,
           primaryDevice,
           clipLink: this._activeClipLink(),
+          voice: voiceSnap,
           handoff: {
             pcTab: pcTab ? { url: pcTab.url, title: pcTab.title, positionSec: pcTab.positionSec || 0, positionText: pcTab.positionText || '' } : null,
             phoneTarget: active
@@ -349,6 +417,30 @@ class IslandAdapter extends Adapter {
   }
 
   async control({ device, cmd, value, pkg, name, url } = {}) {
+    // 录音转写灵动岛指令不依赖手机 ADB，单电脑即可直接响应
+    if (cmd === 'voice_dismiss' || cmd === 'voice_cancel' || cmd === 'voice_open_dir' || cmd === 'voice_open_se') {
+      const voiceAd = this.hub && this.hub.adapter('voice');
+      if (!voiceAd) throw new Error('录音转写适配器未启用');
+      let toast = '';
+      if (cmd === 'voice_dismiss') {
+        voiceAd.dismissDone(value);
+        toast = '已收起转写完成提示';
+      } else if (cmd === 'voice_cancel') {
+        await voiceAd.api({ pathname: '/api/voice/cancel' }, { id: value });
+        toast = '已取消当前转写';
+      } else if (cmd === 'voice_open_dir') {
+        const target = value ? voiceAd.itemDirOf(voiceAd.getItem(value)) : voiceAd.settings.storageDir;
+        voiceAd.openPathOnHost(target);
+        toast = '已打开录音目录';
+      } else if (cmd === 'voice_open_se') {
+        voiceAd.openInSubtitleEdit(value);
+        toast = '已启动 Subtitle Edit 校对';
+      }
+      this.cacheAt = 0;
+      const snap = await this.snapshot(false);
+      return Object.assign({}, snap, { toast });
+    }
+
     const adb = this._adb();
     if (!adb) throw new Error('ADB 适配器未启用');
     const devs = this._phoneDevices();
@@ -450,11 +542,26 @@ class IslandAdapter extends Adapter {
       toast = `已在手机切到 ${appInfo(p).name}`;
     } else if (cmd === 'mirror_app') {
       let p = String(pkg || '').trim();
-      if (!p) {
-        const snap = await this.snapshot(false);
-        p = (snap.active && snap.active.pkg) || (snap.primaryDevice && snap.primaryDevice.fgPkg) || '';
+      if (!p || isIgnoredFgPkg(p)) {
+        // 实时重读当前设备：优先真前台 App（不被后台音乐抢占），其次正在播放的媒体 / 最近使用的用户 App
+        const fresh = await this._readDevice(target).catch(() => null);
+        const fg = fresh && fresh.devInfo && fresh.devInfo.fgPkg;
+        const recent = fresh && fresh.devInfo && fresh.devInfo.recentPkg;
+        const media = fresh && fresh.media;
+        p = fg
+          || (media && media.playing && !isIgnoredFgPkg(media.pkg) ? media.pkg : '')
+          || recent
+          || (media && !isIgnoredFgPkg(media.pkg) ? media.pkg : '')
+          || '';
+        if (!p) {
+          const snap = await this.snapshot(true);
+          p = (snap.primaryDevice && snap.primaryDevice.fgPkg)
+            || (snap.primaryDevice && snap.primaryDevice.recentPkg)
+            || (snap.active && !isIgnoredFgPkg(snap.active.pkg) ? snap.active.pkg : '')
+            || '';
+        }
       }
-      if (!p) throw new Error('未识别到当前应用，请点下方快捷应用图标');
+      if (!p) throw new Error('未识别到当前可单窗打开的应用（手机在桌面或锁屏），请先打开目标 App 或点下方快捷图标');
       const label = String(name || '').trim() || appInfo(p).name;
       const acts = adb.actions();
       if (!acts.mirrorApp) throw new Error('当前 ADB 适配器不支持单应用独立窗口');
@@ -511,6 +618,8 @@ class IslandAdapter extends Adapter {
 IslandAdapter.parseSessions = parseSessions;
 IslandAdapter.parseVolume = parseVolume;
 IslandAdapter.parseForegroundPkg = parseForegroundPkg;
+IslandAdapter.parseRecentPkg = parseRecentPkg;
+IslandAdapter.IGNORED_FG_PKGS = IGNORED_FG_PKGS;
 IslandAdapter.appInfo = appInfo;
 IslandAdapter.fmtPos = fmtPos;
 module.exports = IslandAdapter;

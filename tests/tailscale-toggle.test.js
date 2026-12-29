@@ -38,10 +38,12 @@ test('Tailscale toggle 支持通过 ADB 开关安卓设备，未连 ADB 时给�
   await assert.rejects(() => ts.actions().toggle({ device: 'x9', on: true }), /ADB 未连接/);
 });
 
-test('Tailscale toggle 支持通过局域网远程开关 Mac', async () => {
+test('Tailscale toggle 支持通过局域网远程开关 Mac，附带 Cookie 兼容并触发缓存失效与延迟补查', async () => {
   const received = [];
+  const receivedHeaders = [];
   const srv = http.createServer((req, res) => {
     let body = '';
+    receivedHeaders.push(req.headers);
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       received.push(JSON.parse(body));
@@ -54,19 +56,38 @@ test('Tailscale toggle 支持通过局域网远程开关 Mac', async () => {
 
   try {
     const ts = new TailscaleAdapter();
+    ts.macAppBinary = true;
+    ts.lastProbeAt = Date.now();
+    ts.nextProbeAt = Date.now() + 60000;
+    ts.toggleRefreshDelays = [25, 60];
+    let polls = 0;
+    let remoteOnline = false;
     const mac = { id: 'mac', name: 'MacBook Pro', type: 'pc', agent: true };
     ts.hub = {
       cfg: { http: { port }, beacon: { secret: 'sec' } },
       devices: [mac],
       device: (id) => (id === 'mac' ? mac : null),
-      get: (id, a, k) => (id === 'mac' && a === 'reach' && k === 'host' ? '127.0.0.1' : null),
-      poll: async () => {},
+      get: (id, a, k) => {
+        if (id === 'mac' && a === 'reach' && k === 'host') return '127.0.0.1';
+        if (id === 'mac' && a === 'tailscale' && k === 'online') return remoteOnline;
+        return null;
+      },
+      poll: async () => {
+        polls += 1;
+        if (polls >= 2) remoteOnline = true;
+      },
     };
     const msg = await ts.actions().toggle({ device: 'mac', on: true });
     assert.equal(msg, '已让 MacBook Pro 开启 Tailscale');
+    assert.equal(ts.lastProbeAt, 0, '远程切换后必须立即失效 Mac 探测缓存');
     assert.equal(received[0].adapter, 'tailscale');
     assert.equal(received[0].action, 'toggle');
     assert.equal(received[0].args.on, true);
+    assert.equal(receivedHeaders[0].authorization, 'Bearer sec');
+    assert.equal(receivedHeaders[0].cookie, 'starry_key=sec');
+
+    await new Promise((r) => setTimeout(r, 110));
+    assert.equal(polls, 2, '在状态对齐（remoteOnline=true）后应自动停止后续补查');
   } finally {
     srv.close();
   }

@@ -59,10 +59,28 @@ class SystemAdapter extends Adapter {
         config:    { name: '设备配置', file: path.join(hub.root, 'config.json'), run: t => mac.openText(t.file) }
       };
     }
+    if (!WIN && !MAC) {
+      this.targets = {
+        hubLog: { name: '中台日志', file: path.join(hub.root, 'hub.log'), run: () => '无头主机请使用 journalctl 或查看 hub.log' },
+        config: { name: '设备配置', file: path.join(hub.root, 'config.json'), run: () => '无头主机请在设置页或终端编辑配置' }
+      };
+    }
   }
 
   // 本机环境（只查一次）：系统版本、显卡、Python —— 给需要本地 AI 模型的功能（实时字幕等）判断用
   async env() {
+    if (!WIN && !MAC && !this._env) {
+      const py = await run('python3', ['--version'], { timeoutMs: 5000 }).then(r => r.code === 0 ? r.out.trim() : null).catch(() => null);
+      this._env = {
+        os: `${os.type()} ${os.release()} (${os.arch()})`,
+        nvidia: null,
+        py: null,
+        python: py,
+        hw: `${(os.cpus()[0] && os.cpus()[0].model) || 'CPU'} × ${os.cpus().length}\n${Math.round(os.totalmem() / 1073741824)} GB RAM`,
+        android: null,
+      };
+      return this._env;
+    }
     if (MAC && !this._env) {
       const [si, py] = await Promise.all([mac.sysinfo(), mac.exec('python3', ['--version'])]);
       const sdk = [process.env.ANDROID_HOME, path.join(os.homedir(), 'Library', 'Android', 'sdk')].filter(Boolean).find(d => { try { return fs.statSync(d).isDirectory(); } catch (e) { return false; } }) || null;
@@ -158,24 +176,36 @@ class SystemAdapter extends Adapter {
       autostart: async ({ on }) => {
         if (MAC) return mac.autostart(!!on) ? '已开启开机自启（登录后自动打开群星）' : '已关闭开机自启';
         if (!on) { try { fs.unlinkSync(this.startup); } catch (e) {} return '已关闭开机自启'; }
+        const exe = path.join(this.hub.root, '群星.exe');
         const vbs = path.join(this.hub.root, '群星.vbs');
-        const ps = `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${this.startup}');$s.TargetPath='wscript.exe';` +
-          `$s.Arguments='"${vbs}"';$s.WorkingDirectory='${this.hub.root}';$s.IconLocation='${path.join(this.hub.root, 'ui', 'icons', 'starry.ico')},0';$s.Save()`;
+        const useExe = exists(exe);
+        const ico = useExe ? `${exe},0` : `${path.join(this.hub.root, 'ui', 'icons', 'starry.ico')},0`;
+        const ps = useExe
+          ? `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${this.startup}');$s.TargetPath='${exe}';$s.Arguments='';$s.WorkingDirectory='${this.hub.root}';$s.IconLocation='${ico}';$s.Save()`
+          : `$s=(New-Object -ComObject WScript.Shell).CreateShortcut('${this.startup}');$s.TargetPath='wscript.exe';$s.Arguments='"${vbs}"';$s.WorkingDirectory='${this.hub.root}';$s.IconLocation='${ico}';$s.Save()`;
         const r = await run('powershell.exe', ['-NoProfile', '-Command', ps], { timeoutMs: 15000 });
         if (!exists(this.startup)) throw new Error('创建快捷方式失败：' + r.out.slice(0, 120));
         return '已开启开机自启';
       },
-      // 重启群星的托盘 + 面板（换图标、改了 app\starry.ps1 之后用）。中台不受影响：新托盘看到中台活着就直接连上
+      // 重启群星的托盘 + 面板（换图标、更新 群星.exe / app\starry.ps1 之后用）。中台不受影响：新托盘看到中台活着就直接连上
       restartApp: async () => {
-        // Mac：让菜单栏 App 自己重开（它每 0.5 秒看一次 data/app.cmd）
+        // Mac 或原生 Windows 群星.exe：直接写 data/app.cmd = restart 让壳自己优雅重启
+        const exe = path.join(this.hub.root, '群星.exe');
         if (MAC) { fs.writeFileSync(path.join(this.hub.root, 'data', 'app.cmd'), 'restart'); return '群星正在重启'; }
-        const root = this.hub.root.replace(/'/g, "''"), vbs = path.join(this.hub.root, '群星.vbs').replace(/'/g, "''");
+        if (exists(exe) && require('../../lib/win').trayAlive(path.join(this.hub.root, 'data'))) {
+          fs.writeFileSync(path.join(this.hub.root, 'data', 'app.cmd'), 'restart');
+          return '群星界面正在重启';
+        }
+        const root = this.hub.root.replace(/'/g, "''"), vbs = path.join(this.hub.root, '群星.vbs').replace(/'/g, "''"), exeEsc = exe.replace(/'/g, "''");
+        const launchCmd = exists(exe)
+          ? `Start-Process -FilePath '${exeEsc}' -WorkingDirectory '${root}'`
+          : `Start-Process wscript.exe -ArgumentList ('"' + '${vbs}' + '"') -WorkingDirectory '${root}'`;
         const ps = `Start-Sleep -Milliseconds 800; ` +
+          `Get-Process -Name '群星' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; ` +
           `Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object { $_.CommandLine -like '*app\\starry.ps1*' } | ForEach-Object { Write-Output ('kill ' + $_.ProcessId); Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; ` +
-          `Start-Sleep -Milliseconds 1500; ` +
-          // 开机自启的快捷方式也换上新图标
+          `Start-Sleep -Milliseconds 1200; ` +
           `try { $l='${(this.startup || '').replace(/'/g, "''")}'; if (Test-Path $l) { $w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut($l); $s.IconLocation='${path.join(this.hub.root, 'ui', 'icons', 'starry.ico').replace(/'/g, "''")},0'; $s.Save() } } catch {}; ` +
-          `Write-Output ('starting ' + '${vbs}'); Start-Process wscript.exe -ArgumentList ('"' + '${vbs}' + '"') -WorkingDirectory '${root}'; Write-Output 'done'`;
+          `${launchCmd}; Write-Output 'done'`;
         const logf = path.join(this.hub.root, 'data', 'restart.log').replace(/'/g, "''");
         const full = `Start-Transcript -LiteralPath '${logf}' -Force | Out-Null; try { ${ps} } catch { $_ | Out-String | Write-Output }; Stop-Transcript | Out-Null`;
         const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(full, 'utf16le').toString('base64')], { stdio: 'ignore', windowsHide: true });

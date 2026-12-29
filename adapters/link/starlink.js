@@ -7,9 +7,11 @@
 // 电脑上的 KDE Connect 可以同时开着（它占 1716，我们用 1717+）；手机上会看到两个电脑：「MSI」(KDE) 和「群星·MSI」。
 const Adapter = require('../../lib/adapter');
 const { loadOrCreate, saveName } = require('../../lib/starlink/cert');
-const { StarLink, packet, PRESENCE, localAddrs, VIA_LABEL, isTailscaleIp } = require('../../lib/starlink/core');
+const { StarLink, packet, PRESENCE, PEERS, localAddrs, VIA_LABEL, isTailscaleIp } = require('../../lib/starlink/core');
+const { PresenceBook } = require('../../lib/starlink/presence');
 const { classifyNotification } = require('../../lib/notif-classify');
 const webdav = require('../../lib/koofr');
+const hostMode = require('../../lib/host-mode');
 const { spawn } = require('child_process');
 const https = require('https');
 const crypto = require('crypto');
@@ -17,14 +19,14 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const HUBCFG = 'starry.hubcfg', REPORT_REQ = 'starry.report.request', REPORT = 'starry.report';
+const HUBCFG = 'starry.hubcfg', WADB_PAIR = 'starry.wadb.pair', WADB_PAIR_RES = 'starry.wadb.pair.res', REPORT_REQ = 'starry.report.request', REPORT = 'starry.report';
 const USAGE_REQ = 'starry.usage.request', USAGE = 'starry.usage';
 const CTL_REQ = 'starry.ctl.request', CTL = 'starry.ctl';   // 星链控制：让手机读屏幕 / 点 / 输入（手机上的无障碍服务执行）   // 手机自己存的使用记录（电脑没开那几天也能补）
 const CHAT = 'starry.chat', ACK = 'starry.ack', SHARE = 'kdeconnect.share.request', FIND = 'kdeconnect.findmyphone.request', BATTERY = 'kdeconnect.battery';
 // 通知同步（手机通知显示在电脑上，支持分类查看 / 自动提取验证码 / 划掉）+ 电脑命令（手机上点一下让电脑执行）：都是 KDE Connect 的标准包
 const NOTIF = 'kdeconnect.notification', NREQ = 'kdeconnect.notification.request',
   RUNCMD = 'kdeconnect.runcommand', RUNREQ = 'kdeconnect.runcommand.request';
-const CAPS = ['kdeconnect.ping', 'kdeconnect.clipboard', SHARE, FIND, BATTERY, CHAT, ACK, PRESENCE, NOTIF, NREQ, RUNCMD, RUNREQ];
+const CAPS = ['kdeconnect.ping', 'kdeconnect.clipboard', SHARE, FIND, BATTERY, CHAT, ACK, PRESENCE, PEERS, WADB_PAIR, WADB_PAIR_RES, NOTIF, NREQ, RUNCMD, RUNREQ];
 // 默认的电脑命令（「星链」页里能改）。command 以 starry: 开头的是群星内置动作，其它的交给 cmd.exe 执行
 const DEFAULT_CMDS = [
   { key: 'lock', name: '锁屏', command: 'rundll32.exe user32.dll,LockWorkStation' },
@@ -36,6 +38,7 @@ const DEFAULT_CMDS = [
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
 const mac = MAC ? require('../../lib/mac') : null;
+const win = WIN ? require('../../lib/win') : null;
 // Mac 版的默认命令：其它命令交给 /bin/sh 执行
 if (MAC) DEFAULT_CMDS.splice(0, DEFAULT_CMDS.length,
   { key: 'lock', name: 'Mac 锁屏', command: 'pmset displaysleepnow' },
@@ -68,7 +71,22 @@ class StarlinkAdapter extends Adapter {
     const name = cfg.name || ('群星·' + os.hostname().toUpperCase());
     this.me = loadOrCreate(path.join(this.dir, 'id'), name, cfg.type || 'laptop');
     if (this.me.name !== name) { this.me.name = name; saveName(this.me); }
-    this.sl = new StarLink({ identity: this.me, trustDir: path.join(this.dir, 'trusted'), incoming: CAPS, outgoing: CAPS });
+    const hm = hostMode.readRawCfg(hub.root, hub.cfg);
+    this.headless = !!hm.headless;
+    this.hostRelay = hm.role === 'host' && hm.relay !== false;
+    const hostTargets = (hm.role === 'satellite' && hm.effectiveStarlinkHost)
+      ? [{ host: hm.effectiveStarlinkHost, port: hm.starlinkPort || 1716 }]
+      : [];
+    this.sl = new StarLink({
+      identity: this.me,
+      trustDir: path.join(this.dir, 'trusted'),
+      incoming: CAPS,
+      outgoing: CAPS,
+      fixedPort: hm.role === 'host' ? (hm.starlinkPort || 1716) : 0,
+      nodeRole: hm.role,
+      fixedHost: hm.role === 'host' ? hm.effectiveStarlinkHost : '',
+      hostTargets,
+    });
     this.staticUnicast = new Set(cfg.unicast || []);
     for (const h of this.staticUnicast) this.sl.unicast.add(h);
     this._gwAt = 0; this._gws = [];
@@ -98,10 +116,45 @@ class StarlinkAdapter extends Adapter {
     this.sl.on('packet', (d, p) => this.onPacket(d, p).catch(e => this.log('处理 ' + p.type + ' 出错：' + e.message)));
     this.loadChat();
     this.hookClip();
+    this.presence = new PresenceBook({
+      webdav,
+      root: hub.root,
+      getSecret: () => ((this.hub && this.hub.cfg && this.hub.cfg.beacon) || {}).secret || ''
+    });
     try { await this.sl.start(); this.log('我是 ' + this.me.name + '（' + this.me.deviceId + '），TCP ' + this.sl.tcpPort); }
     catch (e) { this.log('启动失败：' + e.message); }
     this.koofrInit().catch(e => { this.koofr = { ok: false, msg: e.message }; });
+    this.syncPresence(true).catch(() => {});
     process.on('exit', () => { try { this.sl.stop(); } catch (e) {} });
+  }
+
+  /** 运行时应用主机模式配置变更（无需重启即可切角色/更新目标固定主机） */
+  applyHostMode() {
+    if (!this.sl || !this.hub) return;
+    const hm = hostMode.readRawCfg(this.hub.root, this.hub.cfg);
+    this.headless = !!hm.headless;
+    this.hostRelay = hm.role === 'host' && hm.relay !== false;
+    this.sl.nodeRole = hm.role;
+    this.sl.fixedHost = hm.role === 'host' ? hm.effectiveStarlinkHost : '';
+    this.sl.hostTargets = (hm.role === 'satellite' && hm.effectiveStarlinkHost)
+      ? [{ host: hm.effectiveStarlinkHost, port: hm.starlinkPort || 1716 }]
+      : [];
+    this.cfgSent = {};
+    this.pushCfg();
+    if (this.hostRelay) this.broadcastPeers();
+    this.sl.announce(false);
+  }
+
+  /** 主机模式：把所有已配对设备的最新局域网地址表推给在线设备（免 Root 辅助同网 P2P 直连升级） */
+  broadcastPeers() {
+    if (!this.hostRelay || !this.sl) return;
+    const dir = this.peerDirectory();
+    if (!dir.peers.length) return;
+    for (const d of this.sl.devices.values()) {
+      if (d.pair !== 'paired' || !this.sl.connected(d) || !this.sl.supports(d, PEERS)) continue;
+      const others = dir.peers.filter(p => p.id !== d.id && p.addrs && p.addrs.length);
+      if (others.length) this.sl.send(d, packet(PEERS, { peers: others }));
+    }
   }
 
   checkNewConnectable() {
@@ -149,18 +202,21 @@ class StarlinkAdapter extends Adapter {
       const ok = orig(text, from);
       if (ok && !clip.paused && !(opts && opts.noRelay)) {
         const skipId = opts && opts.skipStarlinkId ? opts.skipStarlinkId : null;
-        this.sendClip(text, skipId);
+        this.sendClip(text, skipId, opts && opts.relayMeta ? opts.relayMeta : null);
       }
       return ok;
     };
   }
-  sendClip(text, skipId = null) {
+  sendClip(text, skipId = null, relayMeta = null) {
     let n = 0;
     const names = [];
     const now = Date.now();
+    const hop = relayMeta && Number(relayMeta.hop) ? Number(relayMeta.hop) : 0;
+    const body = hop > 0 ? { content: text, hop, originId: relayMeta.originId || this.me.deviceId } : { content: text };
     for (const d of this.sl.devices.values()) {
       if (skipId && d.id === skipId) continue;
-      if (d.pair === 'paired' && this.sl.connected(d) && this.sl.supports(d, 'kdeconnect.clipboard') && this.sl.send(d, packet('kdeconnect.clipboard', { content: text }))) {
+      if (relayMeta && relayMeta.originId && d.id === relayMeta.originId) continue;
+      if (d.pair === 'paired' && this.sl.connected(d) && this.sl.supports(d, 'kdeconnect.clipboard') && this.sl.send(d, packet('kdeconnect.clipboard', body))) {
         n++;
         names.push(d.name);
         this.lastClipSend[d.id] = { at: now, len: text.length, preview: preview(text) };
@@ -191,6 +247,45 @@ class StarlinkAdapter extends Adapter {
       const w = this.waiting['c' + (p.body || {}).rid]; if (w) { delete this.waiting['c' + p.body.rid]; w(p.body); }
       return;
     }
+    if (p.type === WADB_PAIR) {
+      if (d.pair !== 'paired') return;
+      const code = String(b.code || '').replace(/\D/g, '');
+      const ip = String(b.ip || d.address || '').trim();
+      let port = Number(b.port) || 0;
+      const adb = this.hub.adapter('adb');
+      const wadb = adb && (adb.w || adb.wadb);
+      const reply = (ok, msg) => this.sl.send(d, packet(WADB_PAIR_RES, { ok, msg }));
+      if (!adb || !wadb) return reply(false, '电脑端未启用无线 ADB 模块');
+      if (code.length !== 6) return reply(false, '配对码必须是 6 位数字');
+      try {
+        if (!port) {
+          const svcs = await wadb.mdns(true);
+          const hit = svcs.find(s => s.type === 'pairing' && (!ip || s.ip === ip)) || svcs.find(s => s.type === 'pairing');
+          if (hit) port = hit.port;
+        }
+        if (!ip || !port) return reply(false, '未自动扫到手机无线调试配对端口，请确认已点开「使用配对码配对设备」弹窗');
+        await wadb.pair(`${ip}:${port}`, code);
+        this.log(`收到 ${d.name} 通知栏 6 位码，无线 ADB 配对成功（${ip}:${port}）`);
+        await new Promise(r => setTimeout(r, 2000));
+        await adb.probe().catch(() => {});
+        const hid = this.hubIdOf(d.id);
+        const serial = hid && adb.serial && adb.serial[hid];
+        if (serial) {
+          await adb.adb(['-s', serial, 'shell',
+            'pm grant com.starry.link android.permission.WRITE_SECURE_SETTINGS; '
+            + 'appops set com.starry.link WRITE_CLIPBOARD allow; '
+            + 'appops set com.starry.link READ_CLIPBOARD allow; '
+            + 'settings put global adb_allowed_connection_time 0'
+          ], { timeoutMs: 12000 }).catch(() => {});
+          const phoneClipd = require('../../lib/phone-clipd');
+          await phoneClipd.ensureDevice(adb, serial).catch(() => {});
+        }
+        return reply(true, '无线 ADB 配对成功，已自动放行剪贴板后台写入与自愈权限！');
+      } catch (e) {
+        this.log(`${d.name} 无线 ADB 配对失败：${e.message}`);
+        return reply(false, e.message);
+      }
+    }
     if (p.type === USAGE) {
       const w = this.waiting['u' + (p.body || {}).rid]; if (w) { delete this.waiting['u' + p.body.rid]; w(p.body); }
       return;
@@ -209,11 +304,14 @@ class StarlinkAdapter extends Adapter {
       const clip = this.hub.adapter('clip');
       this.lastClipRecv[d.id] = { at: Date.now(), len: String(b.content).length, preview: preview(b.content) };
       this.log('剪贴板 ← ' + d.name + '：' + preview(b.content));
+      const inHop = Number(b.hop) || 0;
+      const originId = b.originId || d.id;
+      const noRelay = inHop >= 1; // 防多主机/网状中继回环
       if (clip) {
         const from = this.hubIdOf(d.id) || d.name || 'starlink';
-        clip.set(b.content, from, { skipStarlinkId: d.id });
-      } else {
-        this.sendClip(b.content, d.id);
+        clip.set(b.content, from, { skipStarlinkId: d.id, noRelay, relayMeta: { hop: inHop + 1, originId } });
+      } else if (!noRelay) {
+        this.sendClip(b.content, d.id, { hop: inHop + 1, originId });
       }
     } else if (p.type === SHARE) {
       if (p.payloadSize >= 0) return this.receiveFile(d, p);
@@ -234,11 +332,15 @@ class StarlinkAdapter extends Adapter {
       this.push();
     } else if (p.type === CHAT) {
       this.sl.send(d, packet(ACK, { id: b.msgId }));
-      if (this.addIncoming(b.msgId, d.id, b.fromName || d.name, b.text || '', +b.ts || Date.now())) {
+      if (this.addIncoming(b.msgId, b.originId || d.id, b.fromName || d.name, b.text || '', +b.ts || Date.now())) {
         this.toast('群星聊天 · ' + (b.fromName || d.name), b.text || '');
-        // 转发给其它在线的群星设备（它们没直接收到时）
-        for (const o of this.sl.devices.values())
-          if (o.id !== d.id && o.pair === 'paired' && this.sl.connected(o) && this.sl.supports(o, CHAT)) this.sl.send(o, packet(CHAT, b));
+        // 转发给其它在线的群星设备（带 hop 与 originId 防环）
+        const inHop = Number(b.hop) || 0;
+        if (inHop < 1) {
+          const relayBody = Object.assign({}, b, { hop: inHop + 1, originId: b.originId || d.id });
+          for (const o of this.sl.devices.values())
+            if (o.id !== d.id && o.id !== relayBody.originId && o.pair === 'paired' && this.sl.connected(o) && this.sl.supports(o, CHAT)) this.sl.send(o, packet(CHAT, relayBody));
+        }
       }
     } else if (p.type === NOTIF) {
       this.onNotif(d, b);
@@ -388,17 +490,36 @@ class StarlinkAdapter extends Adapter {
     const hid = Object.keys(this.hubMap || {}).find(k => this.hubMap[k] === d.id) || '';
     const adb = this.hub.adapter('adb');
     const hasAdb = !!(hid && adb && ((adb.usbFor && adb.usbFor(hid)) || (adb.wifiFor && adb.wifiFor(hid))));
-    const adbLocal = hasAdb ? '127.0.0.1' : null;
-    // 按当前星链实际通路排优先顺序：ADB 隧道优先 127.0.0.1，Tailscale 优先 100.x（避免手机在 5G/外网先撞不可达的内网 IP 卡死）
-    const list = (d.via === 'usb' || d.via === 'wadb')
-      ? [adbLocal, ts, ...lan]
-      : (d.via === 'tailscale' ? [ts, adbLocal, ...lan] : [...lan, ts, adbLocal]);
-    const hubs = [...new Set(list.filter(Boolean))].map(ip => ip + ':' + port).join(',');
+    const adbLocal = (hasAdb && (d.via === 'usb' || d.via === 'wadb')) ? '127.0.0.1' : null;
+    const hm = hostMode.readRawCfg(this.hub.root, this.hub.cfg);
+    const hostUrls = hm.role !== 'standalone' ? hostMode.resolveHubUrls(hm) : [];
+    // 按稳定优先级构造地址列表（内网直连 → 常驻主机 → Tailscale；仅 ADB 隧道连接时把 127.0.0.1 放最前），
+    // 避免 d.via / hasAdb 瞬时抖动引起 hubs 顺序翻转而反复向旧版安卓客户端推送变更触发 recreate()
+    const baseList = (d.via === 'usb' || d.via === 'wadb')
+      ? [adbLocal, ...lan, ...hostUrls, ts]
+      : (d.via === 'host'
+        ? [...hostUrls, ...lan, ts]
+        : [...lan, ...hostUrls, ts]);
+    // 归一化为 host:port（仅保留 https:// 前缀），避免 http://ip:port 与 ip:port 重复，同时 100% 兼容旧版安卓客户端
+    const normHubEntry = x => {
+      const s = String(x || '').trim().replace(/\/+$/, '');
+      if (!s) return '';
+      if (/^https:\/\//i.test(s)) return s;
+      const bare = s.replace(/^http:\/\//i, '');
+      if (!bare) return '';
+      return /:\d+$/.test(bare) || bare.includes('/') ? bare : (bare + ':' + port);
+    };
+    const hubs = [...new Set(baseList.filter(Boolean).map(normHubEntry).filter(Boolean))].join(',');
+    const starlinkHost = (hm.role !== 'standalone' && hm.effectiveStarlinkHost)
+      ? (hm.effectiveStarlinkHost + ':' + (hm.starlinkPort || this.sl.tcpPort || 1716))
+      : '';
     const clip = this.hub.adapter('clip');
     const clipNotify = !clip || clip.notify !== false;
-    const sig = hubs + '|' + hid + '|' + (clipNotify ? 1 : 0);
+    const sig = hubs + '|' + hid + '|' + (clipNotify ? 1 : 0) + '|' + starlinkHost;
     if (this.cfgSent[d.id] === sig) return;
-    if (this.sl.send(d, packet(HUBCFG, { hubs, key, id: hid, clipNotify }))) { this.cfgSent[d.id] = sig; this.log('把群星面板地址发给了 ' + d.name + (hid ? '（中台里是 ' + hid + '）' : '')); }
+    const payload = { hubs, key, id: hid, clipNotify };
+    if (starlinkHost) payload.starlinkHost = starlinkHost;
+    if (this.sl.send(d, packet(HUBCFG, payload))) { this.cfgSent[d.id] = sig; this.log('把群星面板地址发给了 ' + d.name + (hid ? '（中台里是 ' + hid + '）' : '')); }
   }
   pushCfg() { for (const d of this.sl.devices.values()) try { this.hubCfg(d); } catch (e) {} }
 
@@ -601,11 +722,11 @@ class StarlinkAdapter extends Adapter {
       // 如果这台设备还没连上群星链接，按优先级自动走四条路（同局域网 → 有线 ADB → 无线 ADB → Tailscale）
       const slDev = this.sl.devices.get((this.hubMap || {})[hd.id]);
       if (slDev && this.sl.connected(slDev)) continue;
-      if (!hd.adb && !tsIp) continue;
       if (now - (this.autoAt[hd.id] || 0) < 20000) continue;
+      const rs = this.routesOf(hd, slDev);
+      if (!hd.adb && !tsIp && !rs.some(x => x.ok)) continue;
       this.autoAt[hd.id] = now;
       const order = [];
-      const rs = this.routesOf(hd, slDev);
       if (rs.find(x => x.via === 'lan' && x.reachable)) order.push('lan');
       if (rs.find(x => x.via === 'usb' && x.ok)) order.push('usb');
       if (rs.find(x => x.via === 'wadb' && x.ok)) order.push('wadb');
@@ -655,6 +776,7 @@ class StarlinkAdapter extends Adapter {
   onPaired(d) {
     delete this.requests[d.id];
     this.cfgSent[d.id] = null; this.hubCfg(d);
+    if (this.hostRelay) this.broadcastPeers();
     if (this.sl.supports(d, REPORT_REQ)) this.sl.send(d, packet(REPORT_REQ, { rid: 'connect' }));   // 连上就先要一份，手机离线时面板也有得看
     for (const m of this.chat) if (m.out && m.pending.includes(d.id)) {
       if (!this.sl.supports(d, CHAT)) { this.acked(m.id, d.id); continue; }
@@ -681,11 +803,32 @@ class StarlinkAdapter extends Adapter {
     for (let k = 1; fs.existsSync(f); k++) f = path.join(dir, name.replace(/(\.[^.]*)?$/, ` (${k})$1`));
     this.log('开始接收 ' + name + ' ← ' + d.name);
     const t0 = Date.now();
+    const extraHosts = [];
     try {
-      const n = await this.sl.receivePayload(d, p, fs.createWriteStream(f));
+      const hid = this.hubIdOf(d.id);
+      if (hid && this.hub) {
+        const rh = this.hub.get(hid, 'reach', 'host');
+        if (rh) extraHosts.push(rh);
+        const chs = this.hub.get(hid, 'reach', 'channels');
+        if (Array.isArray(chs)) for (const c of chs) if (c && c.ok && c.host) extraHosts.push(c.host);
+        const tsIp = this.hub.get(hid, 'tailscale', 'ip');
+        if (tsIp) extraHosts.push(tsIp);
+      }
+    } catch (e) {}
+    try {
+      const n = await this.sl.receivePayload(d, p, fs.createWriteStream(f), null, { extraHosts });
       const s = Math.max(1, Date.now() - t0) / 1000;
       this.log('收到 ' + path.basename(f) + '（' + (n / 1048576).toFixed(1) + ' MB，' + (n / 1048576 / s).toFixed(1) + ' MB/s）→ ' + dir);
       this.toast('收到 ' + path.basename(f), '来自 ' + d.name + ' · 存至 ' + dir, 'file://' + (MAC ? '' : '/') + f.replace(/\\/g, '/'));
+      const voice = this.hub && this.hub.adapter && this.hub.adapter('voice');
+      if (voice && typeof voice.onStarlinkFile === 'function') {
+        try {
+          const vr = voice.onStarlinkFile(f, { device: this.hubIdOf(d.id) || d.name || 'starlink', deviceName: d.name || '', size: n });
+          if (vr && vr.queued) this.log('星链音频已自动加入录音转写：' + path.basename(f) + ' → 分类「' + vr.category + '」');
+        } catch (ve) {
+          this.log('星链音频自动转写入队失败：' + ve.message);
+        }
+      }
     } catch (e) {
       this.log('接收 ' + name + ' 失败：' + e.message);
       try { fs.unlinkSync(f); } catch (x) {}
@@ -694,6 +837,7 @@ class StarlinkAdapter extends Adapter {
 
   // ---------- 找电脑：响 30 秒 ----------
   ring(from) {
+    if (this.headless) { this.log('无头主机收到找设备请求（来自 ' + from + '），已记录'); return; }
     this.toast('✨ ' + from + ' 在找这台电脑', '响铃 30 秒');
     if (MAC) return mac.ring(30);
     if (!WIN) return;
@@ -703,10 +847,20 @@ class StarlinkAdapter extends Adapter {
   }
 
   toast(title, body, url, opts) {
+    if (this.headless) return;
     if (MAC) return mac.notify(title, body, url, opts);
     if (!WIN) return;
+    if (win && this.hub && this.hub.root && !(opts && opts.skipTray)) {
+      const dataDir = path.join(this.hub.root, 'data');
+      const hasActions = !!(opts && opts.actions && Object.keys(opts.actions).length);
+      if (hasActions || win.trayAlive(dataDir)) {
+        if (win.queueToast(title, body, url, opts, dataDir)) return;
+      }
+    }
     const xe = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
-    const launch = url ? ` launch="${xe(url)}" activationType="protocol"` : '';
+    let safeUrl = '';
+    if (url) { try { safeUrl = encodeURI(String(url)); } catch (e) { safeUrl = String(url); } }
+    const launch = safeUrl ? ` launch="${xe(safeUrl)}" activationType="protocol"` : '';
     const xml = `<toast${launch}><visual><binding template="ToastGeneric"><text>${xe(title)}</text><text>${xe(String(body).slice(0, 300))}</text></binding></visual></toast>`;
     const ps = "$x=New-Object Windows.Data.Xml.Dom.XmlDocument;[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime];" +
       "$x.LoadXml($env:STARRY_TOAST);$t=[Windows.UI.Notifications.ToastNotification]::new($x);" +
@@ -840,6 +994,42 @@ class StarlinkAdapter extends Adapter {
     this.push();
   }
 
+  /** 同步端到端加密 WebDAV 设备地址簿：发布本机最新 IP，并为离线已配对设备拉取最新 IP 后并发直连 */
+  async syncPresence(force = false) {
+    if (!this.presence || !this.sl || !this.presence.configured()) return { ok: false, skipped: true };
+    const addrs = localAddrs();
+    const self = this.hub && this.hub.devices && this.hub.devices.find(x => x.self);
+    const selfTs = self && this.hub.get(self.id, 'tailscale', 'ip');
+    if (selfTs && !addrs.includes(selfTs)) addrs.push(selfTs);
+    await this.presence.publish({
+      id: this.me.deviceId,
+      name: this.me.name,
+      type: this.me.type,
+      tcpPort: this.sl.tcpPort || 1716,
+      addrs,
+      force
+    }).catch(() => {});
+
+    const offlineIds = this.sl.trust.all()
+      .filter(e => !this.sl.connected(this.sl.devices.get(e.id)))
+      .map(e => e.id);
+    if (!offlineIds.length) return { ok: true, found: 0 };
+
+    const hits = await this.presence.pullPeers(offlineIds, { force }).catch(() => []);
+    for (const h of hits) {
+      this.sl.trust.remember(h.id, h.addrs, h.tcpPort);
+      const hid = this.hubIdOf(h.id);
+      for (const ip of h.addrs) {
+        this.sl.unicast.add(ip);
+        if (hid && this.hub && this.hub.hint && !isTailscaleIp(ip)) this.hub.hint(hid, ip);
+      }
+      this.log(`云端加密地址簿发现 ${h.name} 最新地址（${h.addrs.slice(0, 2).join(', ')}），并发直连`);
+      this.sl.raceDialDevice(h.id, h.addrs, h.tcpPort).catch(() => {});
+    }
+    if (hits.length) this.push();
+    return { ok: true, found: hits.length };
+  }
+
   // ---------- 给界面 ----------
   note() {
     const mine = new Set(localAddrs());   // 电脑自己的 KDE Connect（从本机 IP 连进来、没配对）不显示
@@ -848,15 +1038,16 @@ class StarlinkAdapter extends Adapter {
       const hd = hid && this.hub ? this.hub.device(hid) : null;
       const online = this.sl.connected(d);
       const via = online ? d.via : null;
-      return { id: d.id, hubId: hid, name: d.name, type: d.type, address: d.address, via, viaLabel: via ? (VIA_LABEL[via] || via) : null, viaSerial: online ? (d.viaSerial || null) : null, v: d.protocolVersion,
+      return { id: d.id, hubId: hid, name: d.name, type: d.type, role: d.role || 'standalone', address: d.address, via, viaLabel: via ? (VIA_LABEL[via] || via) : null, viaSerial: online ? (d.viaSerial || null) : null, v: d.protocolVersion,
         online, pair: d.pair, starry: d.incoming.includes(PRESENCE), canRing: d.incoming.includes(FIND),
         supportsClip: this.sl.supports(d, 'kdeconnect.clipboard'),
         lastClipSend: this.lastClipSend[d.id] || null, lastClipRecv: this.lastClipRecv[d.id] || null,
         routes: hd ? this.routesOf(hd, d) : null,
         key: d.pair === 'peer' || d.pair === 'us' ? this.sl.verifyKey(d) : '', battery: this.battery[d.id] || null };
     });
-    return { me: { id: this.me.deviceId, name: this.me.name, port: this.sl.tcpPort }, devices: devs,
+    return { me: { id: this.me.deviceId, name: this.me.name, port: this.sl.tcpPort, role: this.sl.nodeRole || 'standalone', relay: !!this.hostRelay }, devices: devs,
       ble: { state: this.ble.state, scanning: this.ble.scanning, lastAt: this.ble.lastAt, peers: Object.values(this.ble.peers) },
+      discovery: { mdns: !!(this.sl && this.sl.mdns && this.sl.mdns.running), lanScan: this.sl ? this.sl.lanScanStats : null, presence: this.presence ? this.presence.status : null },
       chat: this.chat.slice(-60).map(m => ({ id: m.id, from: m.fromName, text: m.text, ts: m.ts, out: m.out, pending: m.pending.length })),
       koofr: this.koofr, log: this.logs.slice(-20), notifs: this.notifList(), notifPrefs: this.notifPrefs || { mode: 'all', otpAutoCopy: true }, saveDir: this.getSaveDir(), isDefaultSaveDir: !this.customSaveDir, commands: this.cmds };
   }
@@ -909,7 +1100,11 @@ class StarlinkAdapter extends Adapter {
         const d0 = m[0], online = this.sl.connected(d0);
         this.hubMap[hd.id] = d0.id;
         if (this.savedHubMap[hd.id] !== d0.id) { this.savedHubMap[hd.id] = d0.id; mapChanged = true; }
-        res[hd.id] = { id: d0.id, name: d0.name, online, address: online ? d0.address : null, pair: d0.pair, key: this.requests[d0.id] || (d0.pair === 'us' ? this.sl.verifyKey(d0) : ''), via: online ? d0.via : null, viaLabel: online && d0.via ? (VIA_LABEL[d0.via] || d0.via) : null, supportsClip: this.sl.supports(d0, 'kdeconnect.clipboard'), lastClipSend: this.lastClipSend[d0.id] || null, lastClipRecv: this.lastClipRecv[d0.id] || null, notifSync: this.notifSyncEnabled(hd.id), routes: this.routesOf(hd, d0) };
+        // 星链拿到真实局域网 IP 后反哺给 reach（即使防火墙拦了 kdeScan，reach / clip / UI 也能立刻识别同局域网）
+        if (online && d0.via === 'lan' && d0.address && !isTailscaleIp(d0.address) && this.hub && this.hub.hint) {
+          this.hub.hint(hd.id, d0.address);
+        }
+        res[hd.id] = { id: d0.id, name: d0.name, role: d0.role || 'standalone', online, address: online ? d0.address : null, pair: d0.pair, key: this.requests[d0.id] || (d0.pair === 'us' ? this.sl.verifyKey(d0) : ''), via: online ? d0.via : null, viaLabel: online && d0.via ? (VIA_LABEL[d0.via] || d0.via) : null, supportsClip: this.sl.supports(d0, 'kdeconnect.clipboard'), lastClipSend: this.lastClipSend[d0.id] || null, lastClipRecv: this.lastClipRecv[d0.id] || null, notifSync: this.notifSyncEnabled(hd.id), routes: this.routesOf(hd, d0) };
       } else {
         res[hd.id] = { id: null, name: hd.name, online: false, pair: 'none', via: null, viaLabel: null, notifSync: this.notifSyncEnabled(hd.id), routes: this.routesOf(hd, null) };
       }
@@ -920,6 +1115,7 @@ class StarlinkAdapter extends Adapter {
     try { this.onlineSync(); } catch (e) {}
     this.maintainRoutes().catch(() => {});
     this.keepAlive(res).catch(() => {});
+    this.syncPresence(false).catch(() => {});
     res._note = this.note();
     return res;
   }
@@ -1151,8 +1347,16 @@ class StarlinkAdapter extends Adapter {
       },
       shareFile: ({ id, device, file }) => this.actions().sendFile({ id: need(id, device).id, file }),
       chat: ({ text }) => this.sendChat(text),
-      announce: () => { this.sl.announce(true); return '已广播'; },
-      meshSync: async () => this.meshSync(),
+      announce: () => { this.sl.announce(true); this.syncPresence(true).catch(() => {}); return '已触发多路广播、mDNS、子网快扫与云端地址簿发现'; },
+      scanLan: async () => {
+        const found = await this.sl.scanLanFallback({ full: true, force: true });
+        return found.length ? `局域网 1716 快扫发现 ${found.length} 台：${found.join('、')}` : '局域网 1716 快扫完成（无新增离线设备响应）';
+      },
+      presenceSync: async () => {
+        const r = await this.syncPresence(true);
+        return r.skipped ? '未配置 WebDAV 或口令，跳过云端地址簿' : `云端加密地址簿已同步（发现 ${r.found || 0} 台离线设备最新地址）`;
+      },
+      meshSync: async () => { this.syncPresence(true).catch(() => {}); return this.meshSync(); },
       bleReport: async ({ state, scanning, peers } = {}) => {
         if (state) this.ble.state = String(state);
         if (scanning !== undefined) this.ble.scanning = !!scanning;
@@ -1201,6 +1405,24 @@ class StarlinkAdapter extends Adapter {
         return '已发送 ' + mb;
       },
     };
+  }
+  /** 收到 Windows BLE v2 加密广播解密出的局域网 IP + 端口 → 同步写入 ble 状态并主动直连 */
+  onBleDiscovered(ip, port, shortId, rssi) {
+    if (!this.sl || !ip || !port) return false;
+    const tag = String(shortId || ip);
+    this.ble.state = 'poweredOn';
+    this.ble.scanning = true;
+    this.ble.lastAt = Date.now();
+    this.ble.peers[tag] = { ip, port, tag, at: Date.now() };
+    if (this.staticUnicast) this.staticUnicast.add(ip);
+    this.sl.unicast.add(ip);
+    for (const d of this.sl.devices.values()) {
+      if (this.sl.connected(d) && d.address === ip) return false;
+    }
+    this.log(`蓝牙加密发现 ${ip}:${port}（id=${tag}，${rssi ?? '?'} dBm），主动尝试直连`);
+    this.sl.connectTo(ip, port, null, { via: 'lan' }).catch(() => {});
+    this.push();
+    return true;
   }
 }
 module.exports = StarlinkAdapter;

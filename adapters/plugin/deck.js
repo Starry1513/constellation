@@ -11,7 +11,7 @@ const DEFAULT_TILES = [
   { id: 'vol_down', label: '音量 -', sub: '降低媒体音量', icon: 'vol_down', color: '#38BDF8', cap: 'media.control', args: { cmd: 'vol_down' } },
   { id: 'ho_to_pc', label: '手机 → 电脑', sub: '接力视频 / 网页', icon: 'laptop', color: '#34D399', cap: 'raw:handoff.toPc', args: {} },
   { id: 'ho_to_phone', label: '电脑 → 手机', sub: '推当前标签页', icon: 'phone', color: '#2DD4BF', cap: 'raw:handoff.toPhone', args: {} },
-  { id: 'pull_shot', label: '最新截图进剪贴板', sub: '直接 ⌘V 粘贴', icon: 'image', color: '#F59E0B', cap: 'raw:clip.pullLatestShot', args: {} },
+  { id: 'pull_shot', label: '最新截图进剪贴板', sub: process.platform === 'darwin' ? '直接 ⌘V 粘贴' : '直接 Ctrl+V 粘贴', icon: 'image', color: '#F59E0B', cap: 'raw:clip.pullLatestShot', args: {} },
   { id: 'test_clip', label: '测剪贴板同步', sub: '双向写入校验', icon: 'clip', color: '#FBBF24', cap: 'raw:clip.testSync', args: {} },
   { id: 'win_wx', label: '独立窗 · 微信', sub: '不抢占手机屏', icon: 'app:com.tencent.mm', color: '#07C160', cap: 'app.mirror', args: { pkg: 'com.tencent.mm', name: '微信' } },
   { id: 'win_xhs', label: '独立窗 · 小红书', sub: '不抢占手机屏', icon: 'app:com.xingin.xhs', color: '#FF2442', cap: 'app.mirror', args: { pkg: 'com.xingin.xhs', name: '小红书' } },

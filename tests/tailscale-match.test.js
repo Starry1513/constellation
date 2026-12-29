@@ -23,6 +23,10 @@ test('TailscaleAdapter.match matches d.ts array, reach tailscale name, and live 
   assert.equal(a.match({ HostName: 'realme-rmx8899', DNSName: 'realme-rmx8899.tail.ts.net.' }).id, 'neo8');
   assert.equal(a.match({ HostName: '真我Neo8', DNSName: 'neo8.tail.ts.net.' }).id, 'neo8');
   assert.equal(a.match({ HostName: 'OnePlus Pad 2 Pro', DNSName: 'oneplus-pad-2-pro.tail.ts.net.', TailscaleIPs: ['100.78.139.108'] }).id, 'pad');
+
+  // 通过 Tailscale peer 直连 endpoint 的局域网 IP 归并（解决设备重装 Tailscale 后换新名导致旧卡片一直显示关闭）
+  a.hub.get = (id, ad, k) => (id === 'neo8' && ad === 'reach' && k === 'host' ? '192.168.101.85' : null);
+  assert.equal(a.match({ HostName: 'unknown-new-name', DNSName: 'unknown-new-name.tail.ts.net.', CurAddr: '192.168.101.85:52366', TailscaleIPs: ['100.72.74.86'] }).id, 'neo8');
 });
 
 test('samePrivateFamily allows campus cross-subnet 10.x but rejects mismatched families', () => {

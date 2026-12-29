@@ -7,6 +7,7 @@ const path = require('path');
 const LAYERS = ['link', 'service', 'plugin'];
 const os = require('os');
 const webdav = require('./lib/koofr');
+const hostMode = require('./lib/host-mode');
 
 const ROOT = __dirname;
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
@@ -25,9 +26,10 @@ const DEFAULT_SETTINGS = {
   accent: '#c9a7ff',    // 强调色
   theme: 'nebula',      // 主题：nebula 星云紫 / aurora 极光 / gold 星辉金 / crimson 绯红 / ice 冰蓝 / deep 深空
   nebula: 60,           // 星云浓度 %
-  size: 'normal',       // normal / large
+  size: 'normal',       // mini / normal / large
   autoHide: true,       // 失去焦点自动收起
-  topmost: true         // 面板置顶
+  topmost: true,        // 面板置顶
+  island: true          // 桌面顶栏悬浮灵动岛小窗
 };
 const settingsFile = path.join(DATA, 'settings.json');
 function loadSettings() { try { return Object.assign({}, DEFAULT_SETTINGS, JSON.parse(fs.readFileSync(settingsFile, 'utf8'))); } catch (e) { return Object.assign({}, DEFAULT_SETTINGS); } }
@@ -96,6 +98,8 @@ class Hub {
   }
   device(id) { return this.devices.find(d => d.id === id); }
   adapter(id) { return this.adapters.find(a => a.id === id); }
+  hostCfg() { return hostMode.readRawCfg(this.root, this.cfg); }
+  isHeadless() { return !!this.hostCfg().headless; }
 
   // 适配器发现了配置里没有的设备（比如新加入 tailnet 的电脑）→ 自动加进来
   discover(id, info) {
@@ -147,7 +151,7 @@ class Hub {
 
   async _poll() {
     const meta = d => ({ id: d.id, name: d.name, type: d.type, discovered: !!d.discovered, self: !!d.self });
-    this.next = { ts: Date.now(), version: VERSION, devices: {}, adapters: {} };
+    this.next = { ts: Date.now(), version: VERSION, host: hostMode.readPublicCfg(this.root, this.cfg), devices: {}, adapters: {} };
     for (const d of this.devices) this.next.devices[d.id] = meta(d);
     for (const a of this.adapters) {
       const t0 = Date.now();
@@ -282,14 +286,38 @@ const shared = new (require('./lib/shared').SharedRemote)(hub, (cfg.http && cfg.
 const marks = require('./lib/marks');
 marks.init(ROOT, hub);
 
-function keyOk(k) {
+const loginLimiter = hostMode.createRateLimiter();
+
+function keyOk(k, requiredScope = null) {
   const key = String((cfg.beacon || {}).secret || '');
   k = String(k || '');
-  return !!key && k.length === key.length && require('crypto').timingSafeEqual(Buffer.from(k), Buffer.from(key));
+  if (key && k.length === key.length && require('crypto').timingSafeEqual(Buffer.from(k), Buffer.from(key))) return true;
+  return !!hostMode.verifyDeviceToken(ROOT, k, requiredScope);
 }
 function cookie(req, name) {
   const m = String(req.headers.cookie || '').match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
   return m ? decodeURIComponent(m[1]) : '';
+}
+function bearerOf(req) {
+  return String((req && req.headers && req.headers.authorization) || '').replace(/^Bearer\s+/i, '').trim();
+}
+function reqIp(req) {
+  return hostMode.clientIpOf(req, hub.hostCfg().trustProxy);
+}
+function reqAllowed(req) {
+  const hm = hub.hostCfg();
+  const ip = hostMode.clientIpOf(req, hm.trustProxy);
+  if (hm.strictAuth) return ip === '::1' || ip.startsWith('127.');
+  return allowed(ip);
+}
+function subRouteAuth(req, u0) {
+  const ip = reqIp(req);
+  const tok = marks.token();
+  const hdrTok = String(req.headers['x-starry-token'] || '');
+  const okTok = (tok && (hdrTok === tok || u0.searchParams.get('k') === tok))
+    || keyOk(hdrTok, 'device') || keyOk(cookie(req, 'starry_key'), 'device') || keyOk(bearerOf(req), 'device');
+  const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+  return { ip, okTok, lan, ok: okTok || reqAllowed(req) };
 }
 
 // ---------- 群星代理（Mac）：共享剪贴板 + 传文件 ----------
@@ -330,15 +358,12 @@ async function deliverFile(device, file) {
 }
 
 function agentRoute(req, res) {
-  const crypto = require('crypto');
   const u = new URL(req.url, 'http://x');
-  const key = String((cfg.beacon || {}).secret || '');
-  const got = String(req.headers['authorization'] || '').replace(/^Bearer\s+/i, '');
-  const ok = key && got.length === key.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(key));
-  if (!ok) { res.writeHead(401); return res.end('need key'); }
+  const got = bearerOf(req);
+  if (!keyOk(got, 'satellite')) { res.writeHead(401); return res.end('need key'); }
   const clip = hub.adapter('clip');
   const id = String(u.searchParams.get('id') || 'mac').replace(/[^\w-]/g, '');
-  const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  const ip = reqIp(req);
   if (ip && !ip.startsWith('100.') && !ip.startsWith('127.')) hub.hint(id, ip);
 
   if (u.pathname === '/api/agent/ping') return json(res, 200, { ok: true, hub: os.hostname(), device: !!hub.device(id) });
@@ -431,8 +456,9 @@ const handler = async (req, res) => {
   // 共享主机：音乐 / 英语笔记本 / 单词复习 / 英语标记 转给主机那台中台，所有设备共用一份数据。
   // 只替本机和已认证的请求转（局域网里没口令的设备不能借这台的口令去访问主机）；别的中台转过来的一定在本机处理
   if (req.url.startsWith('/api/shared/_host')) {
-    const v = shared.view(), ip = req.socket.remoteAddress;
-    return json(res, 200, Object.assign({ ok: true }, allowed(ip) ? v : { instance: v.instance, mode: v.mode }));
+    const v = shared.view();
+    const okAuth = reqAllowed(req) || keyOk(cookie(req, 'starry_key')) || keyOk(bearerOf(req), 'readonly');
+    return json(res, 200, Object.assign({ ok: true }, okAuth ? v : { instance: v.instance, mode: v.mode, hostRole: v.hostRole, hostName: v.hostName }));
   }
   // MCP OAuth 2.0 发现与授权端点 + /mcp 入口（置于最顶层，确保 Tailscale Funnel 严格隔离）
   if (req.url.startsWith('/.well-known/oauth-') || req.url.startsWith('/.well-known/openid-configuration') || req.url.startsWith('/oauth/')) {
@@ -441,7 +467,7 @@ const handler = async (req, res) => {
   if (req.url === '/mcp' || req.url.startsWith('/mcp?')) {
     const mcpOAuth = require('./lib/mcp-oauth');
     const sec = (cfg.beacon || {}).secret || '';
-    const mcpKeyOk = tok => keyOk(tok) || mcpOAuth.verifyToken(sec, tok);
+    const mcpKeyOk = tok => keyOk(tok, 'mcp') || mcpOAuth.verifyToken(sec, tok);
     return require('./lib/mcp').route(hub, mcpKeyOk, req, res);
   }
   // 安全隔离：经 Tailscale Funnel 公网进来的请求，只允许访问 /mcp 与 OAuth 端点，绝不暴露群星私有面板/密钥
@@ -451,11 +477,17 @@ const handler = async (req, res) => {
   }
   // 群星 v1 多设备共享统一对外接口（Device Mesh API：/v1/devices, /v1/events, /v1/capabilities, /v1/devices/:id/{invoke,screen,files}）
   if (req.url === '/v1' || req.url.startsWith('/v1/') || req.url.startsWith('/v1?')) {
-    return require('./lib/api-v1').route(hub, { allowed, keyOk, token: () => marks.token() }, req, res);
+    return require('./lib/api-v1').route(hub, {
+      clientIp: reqIp,
+      allowed: () => reqAllowed(req),
+      keyOk: tok => keyOk(tok, 'device'),
+      cookieOk: rq => keyOk(cookie(rq, 'starry_key'), 'device'),
+      token: () => marks.token()
+    }, req, res);
   }
   if (shared.enabled() && !req.headers['x-starry-proxied'] && shared.handles(req.url)) {
     const u0 = new URL(req.url, 'http://x'), tok = marks.token();
-    const authed = allowed(req.socket.remoteAddress) || keyOk(cookie(req, 'starry_key')) || req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
+    const authed = reqAllowed(req) || keyOk(cookie(req, 'starry_key')) || keyOk(bearerOf(req), 'device') || req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
     const base = authed ? await shared.target().catch(() => null) : null;
     if (base) return shared.forward(req, res, base);
   }
@@ -470,14 +502,17 @@ const handler = async (req, res) => {
       const host = String(rq.headers.host || '').replace(/[^\w.:-]/g, '');
       return [...new Set([host, ...lan.map(ip => ip + ':' + port), ts && ts + ':' + port].filter(Boolean))].filter(h => !/^(127\.|localhost)/.test(h)).concat('127.0.0.1:' + port);
     };
-    if (await marks.route(req, res, { allowed, json, hubAddrs })) return;
+    if (await marks.route(req, res, {
+      clientIp: reqIp,
+      allowed: ip => hub.hostCfg().strictAuth ? (ip === '::1' || String(ip || '').startsWith('127.')) : allowed(ip),
+      json,
+      hubAddrs
+    })) return;
   }
   // 单词复习（vocab 适配器）：电脑直接开 /vocab.html；平板、手机在局域网 / tailnet 里开 /vocab?k=口令
   if (req.url.startsWith('/api/vocab') || req.url === '/vocab' || req.url.startsWith('/vocab?')) {
-    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
-    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    const u0 = new URL(req.url, 'http://x'), au = subRouteAuth(req, u0), okTok = au.okTok;
+    if (!au.ok) { res.writeHead(au.lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
     if (u0.pathname === '/vocab') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return fs.createReadStream(path.join(UI, 'vocab.html')).pipe(res);
@@ -496,10 +531,8 @@ const handler = async (req, res) => {
   // 英语笔记本（notebook 适配器）：电脑开 /notebook；平板、手机在局域网 / tailnet 里开 /notebook?k=口令；手机「分享 → 收进群星」带 X-Starry-Token
   // 统一 API 设置（keys 适配器）：/keys 页面 + /api/keys；鉴权同笔记本
   if (req.url === '/keys' || req.url.startsWith('/keys?') || req.url.startsWith('/api/keys')) {
-    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
-    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    const u0 = new URL(req.url, 'http://x'), au = subRouteAuth(req, u0), okTok = au.okTok;
+    if (!au.ok) { res.writeHead(au.lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
     if (u0.pathname === '/keys') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return fs.createReadStream(path.join(UI, 'keys.html')).pipe(res);
@@ -517,10 +550,8 @@ const handler = async (req, res) => {
   }
   // 媒体登录中枢（media 适配器 · Agent Reach）：/media 页面 + /api/media；鉴权同 keys
   if (req.url === '/media' || req.url.startsWith('/media?') || req.url.startsWith('/api/media')) {
-    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
-    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    const u0 = new URL(req.url, 'http://x'), au = subRouteAuth(req, u0), okTok = au.okTok;
+    if (!au.ok) { res.writeHead(au.lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
     if (u0.pathname === '/media') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return fs.createReadStream(path.join(UI, 'media.html')).pipe(res);
@@ -539,10 +570,8 @@ const handler = async (req, res) => {
   }
   // 群星 Stream Deck 快捷面板 Mod（/deck + /api/deck*；通过 /v1/ 统一总线驱动设备）
   if (req.url === '/deck' || req.url.startsWith('/deck?') || req.url.startsWith('/api/deck')) {
-    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok || keyOk(cookie(req, 'starry_key'));
-    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    const u0 = new URL(req.url, 'http://x'), au = subRouteAuth(req, u0), okTok = au.okTok;
+    if (!au.ok) { res.writeHead(au.lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
     if (u0.pathname === '/deck') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return fs.createReadStream(path.join(UI, 'deck.html')).pipe(res);
@@ -560,10 +589,8 @@ const handler = async (req, res) => {
   }
   // 安卓灵动岛 API（/api/island）
   if (req.url.startsWith('/api/island')) {
-    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
-    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    const u0 = new URL(req.url, 'http://x'), au = subRouteAuth(req, u0), okTok = au.okTok;
+    if (!au.ok) { res.writeHead(au.lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
     const v = hub.adapter('island');
     if (!v) return json(res, 503, { ok: false, error: 'island 适配器没开' });
     if (req.method === 'POST' && !okTok && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
@@ -576,10 +603,8 @@ const handler = async (req, res) => {
     return;
   }
   if (req.url === '/notebook' || req.url.startsWith('/notebook?') || req.url.startsWith('/notebook/icon/') || req.url.startsWith('/api/notebook')) {
-    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok;
-    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    const u0 = new URL(req.url, 'http://x'), au = subRouteAuth(req, u0), okTok = au.okTok;
+    if (!au.ok) { res.writeHead(au.lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
     if (u0.pathname === '/notebook') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return fs.createReadStream(path.join(UI, 'notebook.html')).pipe(res);
@@ -599,12 +624,32 @@ const handler = async (req, res) => {
     });
     return;
   }
+  // 群星录音转写与目录归档（voice 适配器）：/voice 页面 + /api/voice*；支持本机、Tailscale、手机 Cookie 及口令鉴权
+  if (req.url === '/voice' || req.url.startsWith('/voice?') || req.url.startsWith('/api/voice')) {
+    const u0 = new URL(req.url, 'http://x'), au = subRouteAuth(req, u0), okTok = au.okTok;
+    if (!au.ok) { res.writeHead(au.lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    if (u0.pathname === '/voice') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return fs.createReadStream(path.join(UI, 'voice.html')).pipe(res);
+    }
+    const v = hub.adapter('voice');
+    if (!v) return json(res, 503, { ok: false, error: 'voice 适配器没开' });
+    if (req.method === 'POST' && !okTok && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
+    if (u0.pathname.startsWith('/api/voice/audio/')) return v.audio(path.basename(u0.pathname), req, res);
+    if (u0.pathname.startsWith('/api/voice/download/')) return v.download(path.basename(u0.pathname), u0, res);
+    if (u0.pathname === '/api/voice/upload' && req.method === 'POST') return v.upload(u0, req, res, json);
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 4e6) req.destroy(); });
+    req.on('end', async () => {
+      try { json(res, 200, Object.assign({ ok: true }, await v.api(u0, body ? JSON.parse(body) : {}, req))); }
+      catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
+  }
   // 群星音乐（music 适配器）：遥控 CA1000T + 看歌词。电脑开 /music；平板、手机在局域网 / tailnet 里开 /music?k=口令
   if (req.url === '/music' || req.url.startsWith('/music?') || req.url.startsWith('/api/music')) {
-    const u0 = new URL(req.url, 'http://x'), ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const tok = marks.token(), okTok = req.headers['x-starry-token'] === tok || u0.searchParams.get('k') === tok || keyOk(cookie(req, 'starry_key'));
-    const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-    if (!okTok && !allowed(ip)) { res.writeHead(lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+    const u0 = new URL(req.url, 'http://x'), au = subRouteAuth(req, u0), okTok = au.okTok;
+    if (!au.ok) { res.writeHead(au.lan ? 401 : 403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
     if (u0.pathname === '/music') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       // 群星音乐已经拆成独立项目 D:\\android\\starry_music；有就用那边的界面
@@ -645,11 +690,9 @@ const handler = async (req, res) => {
   // 统一 WebDAV 拉取入口（/api/webdav/pull 与向后兼容别名 /api/koofr/pull，供安卓 / Mac 切入后台时自动触发）
   const reqPath = req.url.split('?')[0];
   if ((reqPath === '/api/webdav/pull' || reqPath === '/api/koofr/pull') && req.method === 'POST') {
-    const ip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-    const tokHdr = String(req.headers['x-starry-token'] || '');
-    const okTok = (tokHdr && tokHdr === marks.token()) || keyOk(tokHdr) || keyOk(cookie(req, 'starry_key'));
-    if (!allowed(ip) && !okTok) return json(res, 403, { ok: false, error: '未授权访问' });
-    if (!okTok && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
+    const au = subRouteAuth(req, new URL(req.url, 'http://x'));
+    if (!au.ok) return json(res, 403, { ok: false, error: '未授权访问' });
+    if (!au.okTok && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
     let body = '';
     req.on('data', c => { body += c; if (body.length > 64e3) req.destroy(); });
     req.on('end', async () => {
@@ -660,21 +703,97 @@ const handler = async (req, res) => {
     });
     return;
   }
-  // 安卓群星 App：在局域网里用口令登录一次，之后靠 cookie（不开 Tailscale 也能用面板）
-  if (req.url.startsWith('/login?')) {
-    const k = new URL(req.url, 'http://x').searchParams.get('key') || '';
-    if (!keyOk(k)) { res.writeHead(403); return res.end('口令不对'); }
-    res.writeHead(302, { 'Set-Cookie': `starry_key=${encodeURIComponent(k)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict`, Location: '/' });
-    return res.end();
+  // 卫星节点上报本机前台活动给常驻主机（Bearer 鉴权，支持跨网安全上报）
+  if (reqPath === '/api/node/fg' && req.method === 'POST') {
+    if (!keyOk(bearerOf(req), 'satellite')) return json(res, 401, { ok: false, error: '需要有效口令或 satellite 设备凭证' });
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 16e3) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const s = hub.adapter('study');
+        if (s && s.setForeground) s.setForeground(JSON.parse(body || '{}'));
+        json(res, 200, { ok: true });
+      } catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
   }
-  if (!allowed(req.socket.remoteAddress) && !keyOk(cookie(req, 'starry_key'))) { res.writeHead(403); return res.end('群星只对本机和你的 tailnet 开放'); }
+  // 登录入口：兼容安卓 App 的 GET /login?key=…，并新增公网安全 POST /login 表单页（含防爆破限流与条件 Secure Cookie）
+  if (reqPath === '/login') {
+    const uLogin = new URL(req.url, 'http://x');
+    const hm = hub.hostCfg();
+    const cip = hostMode.clientIpOf(req, hm.trustProxy);
+    const isHttps = hostMode.isSecureReq(req, hm.trustProxy);
+    const cookieOf = k => `starry_key=${encodeURIComponent(k)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+    const safeNext = n => {
+      const s = String(n == null ? '' : n).trim();
+      return (s.startsWith('/') && !s.startsWith('//')) ? s : '/';
+    };
+    if (req.method === 'GET') {
+      const k = uLogin.searchParams.get('key');
+      if (k === null) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(hostMode.renderLoginPage({ next: safeNext(uLogin.searchParams.get('next')), hostName: hm.name, isHttps }));
+      }
+      const lim = loginLimiter.check(cip);
+      if (!lim.ok) { res.writeHead(429, { 'Retry-After': String(lim.retryAfterSec), 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('尝试次数过多，请稍后再试'); }
+      if (!keyOk(k, 'device')) { loginLimiter.fail(cip); res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('口令不对'); }
+      loginLimiter.reset(cip);
+      res.writeHead(302, { 'Set-Cookie': cookieOf(k), Location: safeNext(uLogin.searchParams.get('next')) });
+      return res.end();
+    }
+    if (req.method === 'POST') {
+      const lim = loginLimiter.check(cip);
+      if (!lim.ok) {
+        if (String(req.headers.accept || '').includes('application/json')) return json(res, 429, { ok: false, error: '尝试次数过多，请稍后再试', retryAfterSec: lim.retryAfterSec });
+        res.writeHead(429, { 'Retry-After': String(lim.retryAfterSec), 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(hostMode.renderLoginPage({ err: `尝试次数过多，请 ${lim.retryAfterSec} 秒后再试`, hostName: hm.name, isHttps }));
+      }
+      let body = '';
+      req.on('data', c => { body += c; if (body.length > 16e3) req.destroy(); });
+      req.on('end', () => {
+        const ct = String(req.headers['content-type'] || '').toLowerCase();
+        let data = {};
+        try {
+          data = ct.includes('application/json') ? JSON.parse(body || '{}') : Object.fromEntries(new URLSearchParams(body).entries());
+        } catch (e) {}
+        const k = String(data.key || '').trim();
+        const next = safeNext(data.next);
+        if (!keyOk(k, 'device')) {
+          const st = loginLimiter.fail(cip);
+          const errMsg = st.blocked ? `尝试次数过多，已锁定 ${st.retryAfterSec} 秒` : `口令或设备凭证不正确（还可重试 ${st.remaining} 次）`;
+          if (ct.includes('application/json')) return json(res, 403, { ok: false, error: errMsg });
+          res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+          return res.end(hostMode.renderLoginPage({ err: errMsg, next, hostName: hm.name, isHttps }));
+        }
+        loginLimiter.reset(cip);
+        if (ct.includes('application/json')) {
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Set-Cookie': cookieOf(k) });
+          return res.end(JSON.stringify({ ok: true, next }));
+        }
+        res.writeHead(302, { 'Set-Cookie': cookieOf(k), Location: next });
+        return res.end();
+      });
+      return;
+    }
+  }
+  const authedCookieOrBearer = keyOk(cookie(req, 'starry_key'), 'device') || keyOk(bearerOf(req), 'device');
+  if (!reqAllowed(req) && !authedCookieOrBearer) {
+    const hm = hub.hostCfg();
+    const wantsHtml = req.method === 'GET' && String(req.headers.accept || '').includes('text/html') && !reqPath.startsWith('/api/');
+    if (hm.allowPublic && wantsHtml) {
+      res.writeHead(302, { Location: '/login?next=' + encodeURIComponent(req.url) });
+      return res.end();
+    }
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end(hm.allowPublic ? '需要登录验证（请访问 /login 或提供 Authorization: Bearer）' : '群星只对本机和你的 tailnet 开放');
+  }
   const u = new URL(req.url, 'http://x');
 
   // 所有会改东西的请求都必须带 X-Starry 头：网页里的恶意脚本没法跨站带自定义头，防止被别的网站偷偷调用
   if (req.method === 'POST' && req.headers['x-starry'] !== '1') return json(res, 403, { ok: false, error: '缺少 X-Starry 头' });
 
   const clientIdFor = () => {
-    const cip = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    const cip = reqIp(req);
     if (cip === '127.0.0.1' || cip === '::1') {
       const me = hub.devices.find(d => d.self);
       return me ? me.id : null;
@@ -768,6 +887,65 @@ const handler = async (req, res) => {
     let body = '';
     req.on('data', c => { body += c; if (body.length > 1e5) req.destroy(); });
     req.on('end', () => { try { const st = saveSettings(JSON.parse(body || '{}')); json(res, 200, { ok: true, settings: st }); } catch (e) { json(res, 400, { ok: false, error: e.message }); } });
+    return;
+  }
+
+  // 主机模式（常驻固定 IP / 域名）与独立设备凭证管理
+  if (u.pathname === '/api/host') {
+    if (req.method !== 'POST') {
+      return json(res, 200, { ok: true, config: hostMode.readPublicCfg(ROOT, cfg), tokens: hostMode.listDeviceTokens(ROOT), shared: shared.view() });
+    }
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 64e3) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const j = JSON.parse(body || '{}');
+        const config = hostMode.saveCfg(ROOT, j, cfg);
+        shared.reset();
+        const sl = hub.adapter('starlink');
+        if (sl && typeof sl.applyHostMode === 'function') sl.applyHostMode();
+        log('[host-mode] 配置已更新：role=' + config.role + (config.publicUrl ? ' public=' + config.publicUrl : ''));
+        json(res, 200, { ok: true, config, tokens: hostMode.listDeviceTokens(ROOT), shared: shared.view() });
+      } catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
+  }
+  if (u.pathname === '/api/host/test' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 64e3) req.destroy(); });
+    req.on('end', async () => {
+      try {
+        const j = body ? JSON.parse(body) : {};
+        json(res, 200, await hostMode.testHostConnection(ROOT, j, cfg));
+      } catch (e) { json(res, 400, { ok: false, msg: e.message, error: e.message }); }
+    });
+    return;
+  }
+  if (u.pathname === '/api/host/tokens') {
+    if (req.method !== 'POST') return json(res, 200, { ok: true, tokens: hostMode.listDeviceTokens(ROOT), scopes: hostMode.TOKEN_SCOPES });
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 16e3) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const j = JSON.parse(body || '{}');
+        const created = hostMode.createDeviceToken(ROOT, j);
+        log('[host-mode] 已签发独立设备凭证：' + created.record.name + '（scope=' + created.record.scope + '）');
+        json(res, 200, { ok: true, token: created.token, record: created.record, tokens: hostMode.listDeviceTokens(ROOT) });
+      } catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
+    return;
+  }
+  if (u.pathname === '/api/host/tokens/revoke' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 8e3) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const j = JSON.parse(body || '{}');
+        const record = hostMode.revokeDeviceToken(ROOT, String(j.id || ''));
+        log('[host-mode] 已吊销设备凭证：' + record.name + '（' + record.id + '）');
+        json(res, 200, { ok: true, record, tokens: hostMode.listDeviceTokens(ROOT) });
+      } catch (e) { json(res, 400, { ok: false, error: e.message }); }
+    });
     return;
   }
 
@@ -890,7 +1068,13 @@ const server = http.createServer(handler);
   const host = (cfg.http && cfg.http.host) || '0.0.0.0';
   const port = (cfg.http && cfg.http.port) || 8787;
   server.on('error', e => { log('[hub] 端口', port, '启动失败：', e.message); process.exit(1); });
-  server.listen(port, host, () => log(`[hub] 已启动 → http://127.0.0.1:${port}  （tailnet 里用 http://<电脑的 100.x>:${port}）`));
+  server.listen(port, host, () => {
+    const hm = hub.hostCfg();
+    const roleTag = hm.role === 'host'
+      ? ` [主机模式${hm.headless ? ' · 无头服务器' : ''}${hm.publicUrl ? ' · ' + hm.publicUrl : ''}]`
+      : (hm.role === 'satellite' ? ` [卫星模式 → ${hm.publicUrl || hm.internalUrl || 'auto'}]` : '');
+    log(`[hub] 已启动${roleTag} → http://127.0.0.1:${port}  （tailnet 里用 http://<电脑的 100.x>:${port}）`);
+  });
   // HTTPS：同一套处理，证书用星链那张（自签名，第一次打开浏览器会提示「不安全」，点继续即可；之后在局域网里传口令就是加密的）
   const sport = (cfg.https && cfg.https.port) || 8788;
   if (!(cfg.https && cfg.https.enabled === false)) {
@@ -920,13 +1104,36 @@ const server = http.createServer(handler);
     setTimeout(tick, (cfg.poll && cfg.poll.intervalMs) || 10000);
   };
   tick();
-  // 代码或配置改了 → 自动退出，托盘会立刻拉起新版（不用手动"重启中台"）
+  // 代码或配置改了 → 自动退出，托盘会立刻拉起新版（无头服务器/systemd 下禁用自杀热重启）
+  if (hub.isHeadless() || process.env.STARRY_NO_WATCH === '1') {
+    log('[hub] 无头/守护模式已跳过 fs.watch 热重载（交由 systemd / Docker / PM2 管理进程）');
+    return;
+  }
+  // 记录每个被监视文件的 mtimeMs:size，过滤 Windows NTFS 访问时间/杀软扫描触发的假 change 事件
   let pending = null;
+  const watchSig = new Map();
+  const statSig = p => {
+    try { const st = fs.statSync(p); return `${Math.floor(st.mtimeMs)}:${st.size}`; } catch (e) { return null; }
+  };
+  const shouldWatchFile = (dir, f) => {
+    if (!f || !/\.(js|json)$/.test(f) || /^state\.json/.test(f) || f === 'package.json') return false;
+    if (dir === '' && !['hub.js', 'config.json'].includes(f)) return false;
+    return true;
+  };
   for (const dir of ['', 'adapters/link', 'adapters/service', 'adapters/plugin', 'channels', 'lib', '../starry_music/core', '../starry_music/integrations']) {
+    const absDir = path.join(ROOT, dir);
     try {
-      fs.watch(path.join(ROOT, dir), (ev, f) => {
-        if (!f || !/\.(js|json)$/.test(f) || /^state\.json/.test(f) || f === 'package.json') return;
-        if (dir === '' && !['hub.js', 'config.json'].includes(f)) return;
+      for (const f of fs.readdirSync(absDir)) {
+        if (!shouldWatchFile(dir, f)) continue;
+        const full = path.join(absDir, f);
+        watchSig.set(full, statSig(full));
+      }
+      fs.watch(absDir, (ev, f) => {
+        if (!shouldWatchFile(dir, f)) return;
+        const full = path.join(absDir, f);
+        const cur = statSig(full);
+        if (watchSig.has(full) && watchSig.get(full) === cur) return;
+        watchSig.set(full, cur);
         clearTimeout(pending);
         pending = setTimeout(() => { log('[hub] 检测到更新：' + path.join(dir, f) + '，自动重启'); process.exit(0); }, 1500);
       });

@@ -14,6 +14,7 @@ const phoneClipd = require('../../lib/phone-clipd');
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
 const mac = MAC ? require('../../lib/mac') : null;
+const win = WIN ? require('../../lib/win') : null;
 const MAX = 1024 * 1024; // 单条最多 1MB 文字
 const SHOT_PROBE_CMD = 'for d in /sdcard/Pictures/Screenshots /sdcard/DCIM/Screenshots; do [ -d "$d" ] || continue; f=$(ls -t "$d" 2>/dev/null | grep -iE "\\.(png|jpe?g|webp)$" | grep -vE "^\\.(pending|trashed)" | head -n 1); [ -n "$f" ] && stat -c "%Y|%s|$d/$f" "$d/$f" 2>/dev/null; done | sort -t"|" -k1,1nr | head -n 1';
 
@@ -38,17 +39,24 @@ class ClipAdapter extends Adapter {
       if (c.notify !== undefined) this.notify = !!c.notify;
       if (c.shotSync !== undefined) this.shotSync = !!c.shotSync;
     } catch (e) {}
-    if (WIN) this.watchPc();
-    else if (MAC) this.watchMac();
-    if (MAC || WIN) this.startShotWatch();
+    this.headless = !!(hub && typeof hub.isHeadless === 'function' && hub.isHeadless());
+    if (!this.headless) {
+      if (WIN) this.watchPc();
+      else if (MAC) this.watchMac();
+      if (MAC || WIN) this.startShotWatch();
+    }
   }
   saveCfg() { try { if (this.file) fs.writeFileSync(this.file, JSON.stringify({ notify: this.notify, shotSync: this.shotSync })); } catch (e) {} }
   pcToast(title, body) {
     if (WIN && this.hub && this.hub.root) {
-      try { fs.writeFileSync(path.join(this.hub.root, 'data', 'toast.cmd'), JSON.stringify({ title, body }), 'utf8'); } catch (e) {}
+      const dataDir = path.join(this.hub.root, 'data');
+      if (win && win.trayAlive(dataDir)) {
+        if (win.queueToast(title, body, '', null, dataDir)) return;
+      }
+      try { fs.writeFileSync(path.join(dataDir, 'toast.cmd'), JSON.stringify({ title, body }), 'utf8'); } catch (e) {}
     }
     const sl = this.hub && this.hub.adapter('starlink');
-    if (sl && sl.toast) sl.toast(title, body);
+    if (sl && sl.toast) sl.toast(title, body, null, { skipTray: true });
   }
 
   // 常驻一个 PowerShell，每 0.7 秒看一眼 Windows 剪贴板，变了就输出一行（base64，避开中文编码问题）
@@ -197,7 +205,7 @@ class ClipAdapter extends Adapter {
     this.history.unshift({ text, from, at: this.cur.at });
     this.history.length = Math.min(this.history.length, 20);
     if (this.paused) return true;
-    if (from !== 'pc') {
+    if (from !== 'pc' && !this.headless) {
       this.setPc(text).catch(() => {});
       if (this.notify && this.hub) {
         const dev = this.hub.device && this.hub.device(from);
@@ -392,7 +400,7 @@ class ClipAdapter extends Adapter {
         this.saveCfg();
         if (this.shotSync) this.pollPhoneShots().catch(() => {});
         if (this.hub && this.hub.poll) this.hub.poll().catch(() => {});
-        return this.shotSync ? '已开启：手机截图将自动放进电脑剪贴板（直接 ⌘V 粘贴）' : '已关闭手机截图自动进剪贴板';
+        return this.shotSync ? `已开启：手机截图将自动放进电脑剪贴板（直接 ${MAC ? '⌘V' : 'Ctrl+V'} 粘贴）` : '已关闭手机截图自动进剪贴板';
       },
       // 手动立刻拉取手机最新一张截图进电脑剪贴板
       pullLatestShot: async ({ device } = {}) => {

@@ -1,0 +1,25 @@
+# 群星（Constellation）常驻主机 systemd 单元模板
+# 安装方法（Ubuntu / Debian）：
+#   sudo cp docs/deploy/starry-hub.service /etc/systemd/system/starry-hub.service
+#   sudo sed -i 's|/opt/constellation|/你的实际路径/constellation|g' /etc/systemd/system/starry-hub.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now starry-hub
+#   journalctl -u starry-hub -f
+
+[Unit]
+Description=Constellation Starry Hub (Host Mode)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/constellation
+Environment=STARRY_HEADLESS=1
+Environment=STARRY_NO_WATCH=1
+ExecStart=/usr/bin/node /opt/constellation/hub.js
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>群星 · 录音转写</title>
+<script>
+if (window.StarryNative || /StarryHubAndroid|Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
+  document.documentElement.classList.add('is-mobile');
+}
+if (new URLSearchParams(location.search).get('embed') === '1') {
+  document.documentElement.classList.add('is-embed');
+}
+</script>
+<style>
+:root{
+  --bg:#0b0f1e; --bg2:#10152a; --card:#151b33; --card2:#1b2342;
+  --line:#283154; --tx:#e9ecf8; --mu:#8f98ba; --acc:#c9a7ff;
+  --gold:#ffd98a; --g:#7ee8b0; --b:#8ad1ff; --r:#ff8a8a;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:radial-gradient(1100px 540px at 78% -12%, rgba(92,70,180,.28), transparent),
+             radial-gradient(800px 420px at 10% 100%, rgba(44,120,175,.16), transparent),
+             var(--bg);
+  color:var(--tx);
+  font:14.5px/1.6 system-ui,-apple-system,"Microsoft YaHei UI","PingFang SC",sans-serif;
+  display:flex; flex-direction:column;
+}
+html.is-mobile [data-pc]{display:none!important}
+header{
+  display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+  padding:10px 14px; border-bottom:1px solid var(--line);
+  background:rgba(11,15,30,.75); backdrop-filter:blur(12px);
+}
+h1{font-size:16.5px; font-weight:600; margin:0; white-space:nowrap; display:flex; align-items:center; gap:7px}
+h1 span{color:var(--acc)}
+.sp{flex:1}
+input,textarea,select{
+  font:inherit; color:var(--tx); background:#0e1326;
+  border:1px solid var(--line); border-radius:10px; padding:6px 10px;
+}
+input:focus,textarea:focus,select:focus{outline:none; border-color:var(--acc)}
+textarea{width:100%; resize:vertical}
+button{
+  font:inherit; color:var(--tx); background:var(--card);
+  border:1px solid var(--line); border-radius:10px; padding:6px 12px;
+  cursor:pointer; white-space:nowrap; transition:.15s;
+}
+button:hover{border-color:var(--acc)}
+button.pri{
+  background:linear-gradient(135deg, rgba(201,167,255,.26), rgba(138,209,255,.18));
+  border-color:rgba(201,167,255,.65); color:#fff; font-weight:500;
+}
+button.pri:hover{background:linear-gradient(135deg, rgba(201,167,255,.38), rgba(138,209,255,.26))}
+button.danger{border-color:rgba(255,138,138,.45); color:var(--r)}
+button.danger:hover{background:rgba(255,138,138,.12); border-color:var(--r)}
+button.sm{padding:3px 9px; font-size:12.5px; border-radius:8px}
+.pill{
+  display:inline-flex; align-items:center; gap:5px;
+  font-size:12px; padding:2px 9px; border-radius:999px;
+  border:1px solid var(--line); background:var(--card2); color:var(--mu);
+}
+.pill.ok{color:var(--g); border-color:rgba(126,232,176,.4); background:rgba(126,232,176,.1)}
+.pill.warn{color:var(--gold); border-color:rgba(255,217,138,.4); background:rgba(255,217,138,.1)}
+.pill.err{color:var(--r); border-color:rgba(255,138,138,.4); background:rgba(255,138,138,.1)}
+.small{font-size:12px; color:var(--mu)}
+
+.wrap{flex:1; display:flex; min-height:0}
+aside{
+  width:248px; border-right:1px solid var(--line); overflow:auto;
+  padding:10px 8px 16px; flex:none; display:flex; flex-direction:column; gap:2px;
+  background:rgba(13,17,34,.55);
+}
+.sec{font-size:11.5px; color:var(--mu); margin:12px 8px 4px; display:flex; align-items:center; justify-content:space-between}
+.nav-it{
+  display:flex; align-items:center; gap:7px; padding:6px 9px;
+  border-radius:10px; cursor:pointer; font-size:13.5px; color:var(--tx);
+}
+.nav-it:hover,.nav-it.on{background:var(--card2)}
+.nav-it.on{border:1px solid rgba(201,167,255,.35)}
+.nav-it .cnt{margin-left:auto; font-size:12px; color:var(--mu)}
+.nav-it .ops{display:none; gap:3px; margin-left:4px}
+.nav-it:hover .ops{display:inline-flex}
+.nav-it .icbtn{background:none; border:0; padding:0 3px; color:var(--mu); font-size:12px}
+.nav-it .icbtn:hover{color:var(--acc)}
+.tags-box{display:flex; flex-wrap:wrap; gap:5px; padding:4px 6px}
+.tag-chip{
+  font-size:12px; padding:2px 8px; border-radius:999px; cursor:pointer;
+  border:1px solid var(--line); background:var(--card); color:var(--b);
+}
+.tag-chip:hover,.tag-chip.on{background:var(--b); color:#0b0f1e; border-color:var(--b); font-weight:500}
+.side-foot{
+  margin-top:auto; padding:10px 8px 4px; border-top:1px solid var(--line);
+  display:flex; flex-direction:column; gap:7px; font-size:12px; color:var(--mu);
+}
+.toggle-row{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:6px 8px; border-radius:10px; background:var(--card); border:1px solid var(--line);
+}
+.sw{
+  width:34px; height:19px; border-radius:999px; background:#2b3358;
+  position:relative; cursor:pointer; flex:none; transition:.18s; border:0; padding:0;
+}
+.sw::after{
+  content:''; position:absolute; top:2px; left:2px; width:15px; height:15px;
+  border-radius:50%; background:#fff; transition:.18s;
+}
+.sw.on{background:var(--g)}
+.sw.on::after{left:17px}
+
+main{flex:1; overflow:auto; padding:14px; min-width:0; display:flex; flex-direction:column; gap:12px}
+
+.up-bar{
+  background:linear-gradient(135deg, rgba(25,31,60,.88), rgba(18,24,46,.88));
+  border:1.5px dashed rgba(201,167,255,.38); border-radius:14px;
+  padding:12px 14px; display:flex; flex-direction:column; gap:9px;
+  transition:.15s;
+}
+.up-bar.over{border-color:var(--acc); background:rgba(201,167,255,.12)}
+.up-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.up-meta{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.up-meta select,.up-meta input{padding:4px 9px; font-size:13px}
+
+.jobs{display:flex; flex-direction:column; gap:8px}
+.job-card{
+  background:rgba(255,217,138,.08); border:1px solid rgba(255,217,138,.35);
+  border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:6px;
+}
+.job-h{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.bar{height:5px; border-radius:99px; background:rgba(255,255,255,.1); overflow:hidden}
+.bar i{display:block; height:100%; background:linear-gradient(90deg, var(--acc), var(--gold)); transition:width .3s}
+
+.list{display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); gap:11px}
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:14px;
+  padding:12px 14px; cursor:pointer; display:flex; flex-direction:column; gap:7px;
+  transition:transform .14s, border-color .14s;
+}
+.card:hover{transform:translateY(-2px); border-color:rgba(201,167,255,.55)}
+.card-h{display:flex; align-items:flex-start; gap:8px}
+.card-t{
+  font-weight:600; font-size:15px; line-height:1.35; flex:1; min-width:0;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.chips{display:flex; gap:5px; flex-wrap:wrap; align-items:center}
+.chip{font-size:11.5px; padding:1px 8px; border-radius:999px; border:1px solid var(--line); background:var(--card2); color:var(--mu)}
+.chip.cat{color:var(--acc); border-color:rgba(201,167,255,.4); background:rgba(201,167,255,.12)}
+.chip.tg{color:var(--b); border-color:rgba(138,209,255,.35); background:rgba(138,209,255,.09)}
+.chip.sl{color:var(--g); border-color:rgba(126,232,176,.35); background:rgba(126,232,176,.1)}
+.preview{
+  font-size:13px; color:#c8d0eb; line-height:1.5;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+}
+.card-f{display:flex; align-items:center; gap:6px; margin-top:auto; padding-top:4px; border-top:1px solid rgba(255,255,255,.05); font-size:12px; color:var(--mu)}
+.empty{color:var(--mu); text-align:center; padding:48px 16px; font-size:14px; line-height:1.8}
+
+/* 详情抽屉 */
+#det{position:fixed; inset:0; background:rgba(4,6,15,.65); display:none; justify-content:flex-end; z-index:20}
+#det.show{display:flex}
+#det .pane{
+  width:min(840px,100%); height:100%; background:#0f1429;
+  border-left:1px solid var(--line); overflow:auto; padding:14px 18px 42px;
+  display:flex; flex-direction:column; gap:10px;
+}
+.row{display:flex; gap:7px; align-items:center; flex-wrap:wrap}
+.det-sticky{
+  position:sticky; top:0; z-index:4; background:#0f1429;
+  padding:4px 0 8px; border-bottom:1px solid var(--line);
+}
+audio{width:100%; height:40px; margin-top:8px; border-radius:10px}
+.meta-box{
+  background:var(--card); border:1px solid var(--line); border-radius:12px;
+  padding:10px 12px; display:grid; grid-template-columns:76px 1fr; gap:8px 10px; align-items:center;
+}
+.meta-box label{font-size:12.5px; color:var(--mu)}
+.tr-list{display:flex; flex-direction:column; gap:2px}
+.ln{
+  display:flex; gap:10px; align-items:flex-start; padding:6px 9px;
+  border-radius:9px; cursor:pointer; transition:.12s;
+}
+.ln:hover{background:var(--card)}
+.ln.cur{background:rgba(201,167,255,.16); border-left:3px solid var(--acc); padding-left:6px}
+.ln.star{background:rgba(255,217,138,.12)}
+.ln .tm{font-size:12px; color:var(--mu); width:48px; flex:none; font-variant-numeric:tabular-nums; padding-top:2px}
+.ln .tx{flex:1; min-width:0; color:var(--tx); line-height:1.55}
+.ln.star .tx{color:var(--gold)}
+.ln .stbtn{background:none; border:0; padding:0 4px; color:var(--mu); font-size:14px; opacity:.55}
+.ln:hover .stbtn,.ln.star .stbtn{opacity:1; color:var(--gold)}
+.plain-box{
+  background:var(--card); border:1px solid var(--line); border-radius:12px;
+  padding:12px 14px; white-space:pre-wrap; line-height:1.75; user-select:text;
+}
+.seg-tabs{display:inline-flex; background:#0b0f1e; border:1px solid var(--line); border-radius:10px; padding:2px}
+.seg-tabs button{border:0; background:none; padding:4px 10px; font-size:12.5px; color:var(--mu); border-radius:8px}
+.seg-tabs button.on{background:var(--card2); color:#fff}
+
+/* 弹窗 */
+#modal{position:fixed; inset:0; background:rgba(4,6,15,.68); display:none; align-items:center; justify-content:center; z-index:30}
+#modal.show{display:flex}
+#modal .box{
+  width:min(640px,94%); max-height:90vh; overflow:auto;
+  background:#11162e; border:1px solid var(--line); border-radius:16px;
+  padding:16px 18px; display:flex; flex-direction:column; gap:11px;
+}
+.grid2{display:grid; grid-template-columns:125px 1fr; gap:8px 10px; align-items:center}
+.grid2 label{font-size:13px; color:var(--mu)}
+pre.mdview{
+  background:#0b0f1e; border:1px solid var(--line); border-radius:10px;
+  padding:12px; white-space:pre-wrap; word-break:break-word;
+  font:12.5px/1.6 ui-monospace,Consolas,monospace; max-height:60vh; overflow:auto; margin:0;
+}
+
+#dropAll{
+  position:fixed; inset:0; background:rgba(11,15,30,.9); display:none;
+  align-items:center; justify-content:center; z-index:40;
+  font-size:22px; color:var(--acc); border:3px dashed var(--acc);
+}
+#dropAll.show{display:flex}
+#toast{
+  position:fixed; bottom:18px; left:50%; transform:translateX(-50%);
+  background:#283154; color:#fff; padding:8px 16px; border-radius:999px;
+  display:none; z-index:50; font-size:13.5px; box-shadow:0 6px 24px rgba(0,0,0,.45);
+}
+#menuBtn{display:none}
+@media(max-width:780px){
+  #menuBtn{display:inline-flex}
+  aside{display:none}
+  aside.show{display:flex; position:fixed; inset:52px 0 0 0; width:auto; z-index:15; background:var(--bg2)}
+  #q{order:9; min-width:100%!important; max-width:none!important}
+  .list{grid-template-columns:1fr}
+  .meta-box,.grid2{grid-template-columns:1fr}
+}
+/* 托盘窄小窗紧凑模式（380~480px，对标 Vibe 极简拖拽单窗） */
+@media(max-width:520px){
+  header{padding:8px 10px; gap:6px}
+  h1{font-size:14.5px}
+  header button{padding:5px 9px; font-size:12.5px}
+  #seBadge{font-size:11px; padding:2px 7px}
+  main{padding:10px; gap:9px}
+  .up-bar{padding:10px 11px; gap:7px; cursor:pointer}
+  .up-bar #upHint{display:none}
+  .up-meta{gap:6px}
+  .up-meta input{width:128px!important}
+  .card{padding:10px 11px; gap:5px}
+  .card-t{font-size:14px}
+  .preview{-webkit-line-clamp:2; font-size:12.5px}
+  #det .pane{padding:10px 12px 32px}
+}
+html.is-embed header{padding:8px 10px}
+</style>
+</head>
+<body>
+<header>
+  <button id="menuBtn" onclick="document.getElementById('side').classList.toggle('show')">☰</button>
+  <h1>✦ 群星 · <span>录音转写</span></h1>
+  <input id="q" placeholder="搜标题 / 标签 / 备注 / 转写全文…" style="min-width:190px;flex:1;max-width:340px">
+  <span id="seBadge" class="pill">检测引擎中…</span>
+  <div class="sp"></div>
+  <button class="pri" onclick="pickUpload()">＋ 上传录音</button>
+  <button onclick="openCatalog()">目录.md</button>
+  <button data-pc="1" onclick="openHost('root')">打开文件夹</button>
+  <button onclick="openSettings()">设置</button>
+</header>
+
+<div class="wrap">
+  <aside id="side"></aside>
+  <main>
+    <div id="upBar" class="up-bar">
+      <div class="up-top">
+        <strong style="font-size:14px">导入录音 → 自动经 Subtitle Edit 转文字 → 归档目录</strong>
+        <span class="sp"></span>
+        <span class="small" id="upHint">支持拖拽或点击多选：mp3 / m4a / wav / aac / ogg / opus / amr / flac / mp4</span>
+        <button class="pri sm" onclick="pickUpload()">选择音频文件</button>
+      </div>
+      <div class="up-meta">
+        <span class="small">导入分类：</span>
+        <select id="upCat"></select>
+        <span class="small">标签：</span>
+        <input id="upTags" placeholder="逗号分隔，如 面试,复盘" style="width:170px">
+        <span class="small">语言：</span>
+        <select id="upLang"></select>
+        <span class="small">模型：</span>
+        <select id="upModel"></select>
+      </div>
+    </div>
+
+    <div id="jobs" class="jobs"></div>
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" style="display:none">
+      还没有录音记录。<br>
+      点击上方「选择音频文件」或直接把录音拖进来；<br>
+      也可以在手机上通过「分享 → 群星」走星链发给电脑自动转写并归档目录。
+    </div>
+  </main>
+</div>
+
+<div id="det" onclick="if(event.target===this)closeDet()"><div class="pane" id="pane"></div></div>
+<div id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="mbox"></div></div>
+<div id="dropAll">松手即上传并调用 Subtitle Edit 转写</div>
+<div id="toast"></div>
+<input type="file" id="fileIn" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.opus,.flac,.amr,.3gp,.wma,.webm,.mp4" multiple style="display:none">
+
+<script>
+const K = new URLSearchParams(location.search).get('k') || '';
+const H = Object.assign({ 'Content-Type': 'application/json' }, K ? { 'X-Starry-Token': K } : { 'X-Starry': '1' });
+const qs = obj => {
+  const u = new URLSearchParams();
+  if (K) u.set('k', K);
+  for (const [k, v] of Object.entries(obj || {})) if (v !== '' && v != null) u.set(k, String(v));
+  const s = u.toString();
+  return s ? '?' + s : '';
+};
+async function api(path, body) {
+  const r = await fetch(path + (path.includes('?') ? (K ? '&k=' + encodeURIComponent(K) : '') : (K ? '?k=' + encodeURIComponent(K) : '')),
+    body !== undefined ? { method: 'POST', headers: H, body: JSON.stringify(body) } : { headers: H });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const escJs = s => esc(JSON.stringify(String(s == null ? '' : s)));
+function toast(m) {
+  const t = document.getElementById('toast');
+  t.textContent = m;
+  t.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.style.display = 'none'; }, 2400);
+}
+function fmtClock(sec) {
+  sec = Math.max(0, Math.round(+sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h > 0 ? h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') : String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+}
+async function copyText(text, label) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(label || '已复制到剪贴板');
+  } catch (e) {
+    const a = document.createElement('textarea');
+    a.value = text;
+    document.body.appendChild(a);
+    a.select();
+    document.execCommand('copy');
+    a.remove();
+    toast(label || '已复制');
+  }
+}
+function clientDevice() {
+  const ua = navigator.userAgent || '';
+  if (/PMA110/i.test(ua)) return 'X9';
+  if (/OPD2413|Pad/i.test(ua)) return '平板';
+  if (/RMX8899/i.test(ua)) return 'Neo8';
+  if (/RMX3888/i.test(ua)) return 'GT5 Pro';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'Mac';
+  if (/Android/i.test(ua)) return '手机';
+  if (/Windows/i.test(ua)) return '电脑';
+  return '';
+}
+
+const S = { category: '', tag: '', status: '', q: '', view: 'lines', onlyStar: false };
+let D = null;
+let CUR = null;
+let pollTimer = null;
+let uploadLock = false;
+
+async function load(silent) {
+  try {
+    const q = qs({ category: S.category, tag: S.tag, status: S.status, q: S.q });
+    const r = await fetch('/api/voice' + q, { headers: H });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || r.status);
+    D = j;
+    renderHeader();
+    renderUploadBar();
+    renderSide();
+    renderJobs();
+    renderList();
+    if (CUR && (CUR.status === 'queued' || CUR.status === 'running')) {
+      const hit = (D.items || []).find(x => x.id === CUR.id);
+      if (hit && hit.status !== CUR.status) openDet(CUR.id);
+    }
+    schedulePoll();
+  } catch (e) {
+    if (!silent) toast('加载失败：' + e.message);
+  }
+}
+
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  const busy = D && ((D.activeJobs || []).length > 0);
+  pollTimer = setTimeout(() => load(true), busy ? 2000 : 12000);
+}
+
+function renderHeader() {
+  const b = document.getElementById('seBadge');
+  const se = D.se || {};
+  const active = (D.activeJobs || []).length;
+  if (active > 0) {
+    const run = D.activeJobs.find(x => x.status === 'running') || D.activeJobs[0];
+    b.className = 'pill warn';
+    b.textContent = run.status === 'running' ? ('转写中 ' + (run.progress || 0) + '% · 队列 ' + active) : ('排队中 ' + active);
+  } else if (se.hasXxl) {
+    const mdl = D.settings.model || (se.seDefaults && se.seDefaults.model) || 'large-v3-turbo';
+    b.className = 'pill ok';
+    b.textContent = 'SE 引擎就绪 · ' + mdl;
+  } else {
+    b.className = 'pill err';
+    b.textContent = '未检测到 Subtitle Edit 引擎';
+  }
+}
+
+function renderUploadBar() {
+  const catSel = document.getElementById('upCat');
+  const prevCat = catSel.value || S.category || '收件箱';
+  const cats = (D.settings && D.settings.categories) || ['收件箱'];
+  catSel.innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  catSel.value = cats.includes(prevCat) ? prevCat : cats[0];
+
+  const langSel = document.getElementById('upLang');
+  if (!langSel.options.length) {
+    langSel.innerHTML = (D.langs || []).map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
+    langSel.value = D.settings.lang || '';
+  }
+
+  const modSel = document.getElementById('upModel');
+  const models = (D.se && D.se.models) || [];
+  const defM = (D.se && D.se.seDefaults && D.se.seDefaults.model) || 'large-v3-turbo';
+  const curM = modSel.value;
+  modSel.innerHTML = `<option value="">跟随 SE (${esc(defM)})</option>` + models.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  if (curM) modSel.value = curM;
+}
+
+function renderSide() {
+  const totalAll = (D.categories || []).reduce((s, c) => s + c.count, 0);
+  const activeN = (D.activeJobs || []).length;
+  const cats = D.categories || [];
+  const tags = D.tags || [];
+  const slOn = !!(D.settings && D.settings.starlinkAuto);
+  const el = document.getElementById('side');
+  el.innerHTML = `
+    <div class="nav-it ${!S.category && !S.tag && !S.status ? 'on' : ''}" onclick="setFilter({category:'',tag:'',status:''})">
+      <span>全部录音</span><span class="cnt">${totalAll}</span>
+    </div>
+    <div class="nav-it ${S.status === 'active' ? 'on' : ''}" onclick="setFilter({category:'',tag:'',status:'active'})">
+      <span>转写队列</span><span class="cnt" style="${activeN ? 'color:var(--gold);font-weight:600' : ''}">${activeN}</span>
+    </div>
+    <div class="sec"><span>分类目录</span><button class="sm" onclick="addCat()">＋ 新建</button></div>
+    ${cats.map(c => `
+      <div class="nav-it ${S.category === c.name ? 'on' : ''}" onclick="setFilter({category:${escJs(c.name)},status:''})">
+        <span>📁 ${esc(c.name)}</span>
+        <span class="cnt">${c.count}</span>
+        ${c.name !== '收件箱' ? `<span class="ops" onclick="event.stopPropagation()">
+          <button class="icbtn" title="重命名分类" onclick="renameCat(${escJs(c.name)})">✎</button>
+          <button class="icbtn" title="删除分类" onclick="delCat(${escJs(c.name)})">✕</button>
+        </span>` : ''}
+      </div>`).join('')}
+    <div class="sec"><span>标签筛选</span>${S.tag ? `<button class="sm" onclick="setFilter({tag:''})">清除</button>` : ''}</div>
+    <div class="tags-box">
+      ${tags.length ? tags.map(t => `<span class="tag-chip ${S.tag === t.name ? 'on' : ''}" onclick="setFilter({tag:S.tag===${escJs(t.name)}?'':${escJs(t.name)}})">#${esc(t.name)} (${t.count})</span>`).join('') : '<span class="small" style="padding:2px 4px">暂无标签</span>'}
+    </div>
+    <div class="side-foot">
+      <div class="toggle-row" title="开启后，手机经星链分享音频给电脑会自动复制入队并转写">
+        <div>
+          <div style="color:var(--tx);font-size:12.5px">星链音频自动转写</div>
+          <div class="small">进「${esc((D.settings && D.settings.starlinkCategory) || '收件箱')}」</div>
+        </div>
+        <button class="sw ${slOn ? 'on' : ''}" onclick="toggleStarlinkAuto()"></button>
+      </div>
+      <div data-pc="1" style="padding:2px 4px;word-break:break-all">
+        <div class="small">归档根目录：</div>
+        <code style="font-size:11.5px;color:var(--tx)">${esc(D.storageDir || '')}</code>
+        <div class="row" style="margin-top:6px">
+          <button class="sm" style="flex:1" onclick="openHost('root')">打开目录</button>
+          <button class="sm" style="flex:1" onclick="openHost('index')">打开目录.md</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderJobs() {
+  const box = document.getElementById('jobs');
+  const jobs = D.activeJobs || [];
+  if (!jobs.length) { box.innerHTML = ''; return; }
+  box.innerHTML = jobs.map(j => `
+    <div class="job-card">
+      <div class="job-h">
+        <span class="pill warn">${j.status === 'running' ? ('转写中 ' + (j.progress || 0) + '%') : '排队中'}</span>
+        <strong>${esc(j.title)}</strong>
+        <span class="chip cat">${esc(j.category)}</span>
+        <span class="small">${esc(j.statusMsg)}</span>
+        <span class="sp"></span>
+        <button class="sm danger" onclick="cancelJob('${esc(j.id)}')">取消</button>
+      </div>
+      <div class="bar"><i style="width:${j.status === 'running' ? Math.max(4, j.progress || 0) : 2}%"></i></div>
+      ${j.livePreview ? `<div class="small" style="color:var(--tx)">实时识别：${esc(j.livePreview)}</div>` : ''}
+    </div>`).join('');
+}
+
+function statusBadge(it) {
+  if (it.status === 'done') return '<span class="pill ok">已完成</span>';
+  if (it.status === 'running') return `<span class="pill warn">转写 ${it.progress || 0}%</span>`;
+  if (it.status === 'queued') return '<span class="pill warn">排队中</span>';
+  if (it.status === 'cancelled') return '<span class="pill">已取消</span>';
+  return '<span class="pill err">失败</span>';
+}
+
+function renderList() {
+  const items = D.items || [];
+  const box = document.getElementById('list');
+  const empty = document.getElementById('empty');
+  if (!items.length) {
+    box.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  box.innerHTML = items.map(it => `
+    <div class="card" onclick="openDet('${esc(it.id)}')">
+      <div class="card-h">
+        <div class="card-t">${esc(it.title)}</div>
+        ${statusBadge(it)}
+      </div>
+      <div class="chips">
+        <span class="chip cat">📁 ${esc(it.category)}</span>
+        ${it.source === 'starlink' ? '<span class="chip sl">星链导入</span>' : ''}
+        <span class="chip">${esc(it.device || '电脑')}</span>
+        ${it.duration ? `<span class="chip">${fmtClock(it.duration)}</span>` : ''}
+        ${(it.tags || []).map(t => `<span class="chip tg">#${esc(t)}</span>`).join('')}
+      </div>
+      ${it.preview ? `<div class="preview">${esc(it.preview)}</div>` : `<div class="small">${esc(it.statusMsg || '')}</div>`}
+      <div class="card-f">
+        <span>${esc(it.dateText || '')}</span>
+        ${it.segCount ? `<span>· ${it.segCount} 句</span>` : ''}
+        <span class="sp"></span>
+        ${it.status === 'done' ? `<button class="sm" onclick="event.stopPropagation();quickCopy('${esc(it.id)}')">复制全文</button>` : ''}
+        ${it.status === 'error' || it.status === 'cancelled' ? `<button class="sm" onclick="event.stopPropagation();retryJob('${esc(it.id)}')">重试</button>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function setFilter(patch) {
+  Object.assign(S, patch);
+  if (patch.category) {
+    const sel = document.getElementById('upCat');
+    if (sel) sel.value = patch.category;
+  }
+  document.getElementById('side').classList.remove('show');
+  load();
+}
+
+let qTimer = null;
+document.getElementById('q').addEventListener('input', e => {
+  S.q = e.target.value.trim();
+  clearTimeout(qTimer);
+  qTimer = setTimeout(() => load(true), 240);
+});
+
+function pinHost(on) {
+  const msg = on ? 'pin:on' : 'pin:off';
+  try { if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*'); } catch (e) {}
+  try { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg); } catch (e) {}
+}
+
+function pickUpload() {
+  pinHost(true);
+  const release = () => {
+    window.removeEventListener('focus', release);
+    setTimeout(() => pinHost(false), 450);
+  };
+  window.addEventListener('focus', release);
+  const inp = document.getElementById('fileIn');
+  inp.value = '';
+  inp.click();
+}
+document.getElementById('fileIn').addEventListener('change', e => {
+  setTimeout(() => pinHost(false), 300);
+  if (e.target.files && e.target.files.length) uploadFiles([...e.target.files]);
+});
+
+async function uploadFiles(files) {
+  if (uploadLock) return toast('正在上传上一批录音…');
+  uploadLock = true;
+  const cat = document.getElementById('upCat').value || S.category || '收件箱';
+  const tags = document.getElementById('upTags').value.trim();
+  const lang = document.getElementById('upLang').value;
+  const model = document.getElementById('upModel').value;
+  const dev = clientDevice();
+  let okCount = 0;
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      toast(`正在上传 (${i + 1}/${files.length})：${f.name}`);
+      const q = qs({ name: f.name, category: cat, tags, lang, model, device: dev });
+      const hdr = K ? { 'X-Starry-Token': K } : { 'X-Starry': '1' };
+      const r = await fetch('/api/voice/upload' + q, { method: 'POST', headers: hdr, body: f });
+      const j = await r.json();
+      if (!j.ok) throw new Error(f.name + '：' + (j.error || r.status));
+      okCount++;
+    }
+    if (okCount) toast(`已导入 ${okCount} 条录音，Subtitle Edit 引擎开始转写`);
+    await load();
+  } catch (e) {
+    toast('上传失败：' + e.message);
+  } finally {
+    uploadLock = false;
+  }
+}
+
+// 拖拽上传
+let dragN = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragN++; pinHost(true); document.getElementById('dropAll').classList.add('show'); });
+window.addEventListener('dragover', e => { e.preventDefault(); });
+window.addEventListener('dragleave', () => { dragN = Math.max(0, dragN - 1); if (!dragN) { document.getElementById('dropAll').classList.remove('show'); pinHost(false); } });
+window.addEventListener('drop', e => {
+  e.preventDefault(); dragN = 0;
+  document.getElementById('dropAll').classList.remove('show');
+  pinHost(false);
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files]);
+});
+
+async function quickCopy(id) {
+  try {
+    const r = await api('/api/voice/item?id=' + encodeURIComponent(id));
+    const txt = (r.item.text || (r.item.segments || []).map(s => s.text).join('\n')).trim();
+    if (!txt) return toast('还没有转写文字');
+    await copyText(txt, '已复制纯文本逐字稿');
+  } catch (e) { toast(e.message); }
+}
+
+async function cancelJob(id) {
+  try { await api('/api/voice/cancel', { id }); toast('已取消任务'); load(); }
+  catch (e) { toast(e.message); }
+}
+
+async function retryJob(id) {
+  try { await api('/api/voice/retry', { id }); toast('已重新加入转写队列'); load(); }
+  catch (e) { toast(e.message); }
+}
+
+async function toggleStarlinkAuto() {
+  try {
+    const next = !(D.settings && D.settings.starlinkAuto);
+    await api('/api/voice/settings', { starlinkAuto: next });
+    toast(next ? '已开启：手机经星链分享音频自动转写' : '已关闭星链音频自动转写');
+    load();
+  } catch (e) { toast(e.message); }
+}
+
+async function addCat() {
+  const name = prompt('新建分类目录名称（例如：工作例会、外语口语）：');
+  if (!name || !name.trim()) return;
+  try { await api('/api/voice/categories', { op: 'add', name: name.trim() }); toast('已新建分类：' + name.trim()); load(); }
+  catch (e) { toast(e.message); }
+}
+
+async function renameCat(oldName) {
+  const newName = prompt('重命名分类「' + oldName + '」为：', oldName);
+  if (!newName || !newName.trim() || newName.trim() === oldName) return;
+  try {
+    await api('/api/voice/categories', { op: 'rename', oldName, newName: newName.trim() });
+    if (S.category === oldName) S.category = newName.trim();
+    toast('已重命名分类并同步文件夹');
+    load();
+  } catch (e) { toast(e.message); }
+}
+
+async function delCat(name) {
+  if (!confirm('删除分类「' + name + '」？该分类下的录音会自动移入「收件箱」，不会删除文件。')) return;
+  try {
+    await api('/api/voice/categories', { op: 'del', name });
+    if (S.category === name) S.category = '';
+    toast('已删除分类，录音已移至收件箱');
+    load();
+  } catch (e) { toast(e.message); }
+}
+
+async function openHost(kind, id) {
+  try { await api('/api/voice/open', { kind, id }); toast(kind === 'se' ? '已启动 Subtitle Edit' : '已在资源管理器打开'); }
+  catch (e) { toast(e.message); }
+}
+
+// ---------- 详情页 ----------
+async function openDet(id) {
+  try {
+    const r = await api('/api/voice/item?id=' + encodeURIComponent(id));
+    CUR = r.item;
+    renderDet();
+    document.getElementById('det').classList.add('show');
+  } catch (e) { toast(e.message); }
+}
+function closeDet() {
+  const au = document.getElementById('detAudio');
+  if (au) try { au.pause(); } catch (e) {}
+  CUR = null;
+  document.getElementById('det').classList.remove('show');
+}
+
+function renderDet() {
+  if (!CUR) return;
+  const it = CUR;
+  const cats = (D && D.settings && D.settings.categories) || [it.category];
+  const audioUrl = '/api/voice/audio/' + encodeURIComponent(it.id) + (K ? '?k=' + encodeURIComponent(K) : '');
+  const dlUrl = fmt => '/api/voice/download/' + encodeURIComponent(it.id) + qs({ fmt });
+  const segs = it.segments || [];
+  const stars = new Set(it.stars || []);
+  const shownSegs = S.onlyStar ? segs.filter(s => stars.has(s.t)) : segs;
+
+  const pane = document.getElementById('pane');
+  pane.innerHTML = `
+    <div class="det-sticky">
+      <div class="row">
+        <button class="sm" onclick="closeDet()">← 关闭</button>
+        ${statusBadge(it)}
+        <span class="small">${esc(it.dateText)} · ${esc(it.device)} · ${fmtBytes(it.size)} · ${it.model || '默认'} / ${it.lang || 'auto'}</span>
+        <span class="sp"></span>
+        <button class="sm" onclick="retryJob('${esc(it.id)}')">重新转写</button>
+        <button class="sm danger" onclick="delItem('${esc(it.id)}')">删除</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="sm pri" onclick="copyPlain()">复制纯文本</button>
+        <button class="sm" onclick="copyMd()">复制 Markdown</button>
+        <a href="${dlUrl('txt')}" download><button class="sm" type="button">下载 .txt</button></a>
+        ${it.srtFile ? `<a href="${dlUrl('srt')}" download><button class="sm" type="button">下载 .srt</button></a>` : ''}
+        <a href="${dlUrl('md')}" download><button class="sm" type="button">下载 .md</button></a>
+        <span class="sp"></span>
+        <button class="sm" data-pc="1" onclick="openHost('item','${esc(it.id)}')">打开文件夹</button>
+        <button class="sm" data-pc="1" onclick="openHost('se','${esc(it.id)}')">Subtitle Edit 校对</button>
+        ${it.srtFile ? `<button class="sm" data-pc="1" onclick="reloadSrt('${esc(it.id)}')">重读 .srt 同步</button>` : ''}
+      </div>
+      ${it.audioFile ? `<audio id="detAudio" controls preload="metadata" src="${audioUrl}"></audio>` : ''}
+    </div>
+
+    <div class="meta-box">
+      <label>标题</label>
+      <input id="edTitle" value="${esc(it.title)}">
+      <label>分类目录</label>
+      <select id="edCat">${cats.map(c => `<option value="${esc(c)}" ${c === it.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <label>标签</label>
+      <input id="edTags" value="${esc((it.tags || []).join(', '))}" placeholder="逗号分隔，如 面试,安卓,待复盘">
+      <label>一句话摘要</label>
+      <input id="edSum" value="${esc(it.summary || '')}" placeholder="写入目录.md 与笔记头部">
+      <label>备注</label>
+      <textarea id="edNote" rows="2" placeholder="记录录音背景、关键结论或待办…">${esc(it.note || '')}</textarea>
+      <label>磁盘目录</label>
+      <div class="row" style="justify-content:space-between">
+        <code class="small" style="word-break:break-all;color:var(--tx)">${esc(it.folderPath || it.folderRel || '')}</code>
+        <button class="sm pri" onclick="saveMeta()">保存标记并更新目录</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:4px">
+      <strong style="font-size:14px">转写正文（${segs.length} 句）</strong>
+      <span class="small">${esc(it.statusMsg || '')}</span>
+      <span class="sp"></span>
+      <div class="seg-tabs">
+        <button class="${S.view === 'lines' ? 'on' : ''}" onclick="S.view='lines';renderDet()">时间戳分段</button>
+        <button class="${S.view === 'plain' ? 'on' : ''}" onclick="S.view='plain';renderDet()">纯文本</button>
+      </div>
+      ${S.view === 'lines' ? `<button class="sm ${S.onlyStar ? 'pri' : ''}" onclick="S.onlyStar=!S.onlyStar;renderDet()">★ 星标 (${stars.size})</button>` : ''}
+    </div>
+
+    ${S.view === 'plain'
+      ? `<div class="plain-box">${esc(it.text || segs.map(s => s.text).join('\n') || '暂无转写文字')}</div>`
+      : `<div class="tr-list" id="trList">${
+          shownSegs.length
+            ? shownSegs.map(s => `
+              <div class="ln ${stars.has(s.t) ? 'star' : ''}" data-t="${s.t}" onclick="seekTo(${s.t})">
+                <span class="tm">${fmtClock(s.t)}</span>
+                <span class="tx">${esc(s.text)}</span>
+                <button class="stbtn" title="星标/取消星标" onclick="event.stopPropagation();toggleStar(${s.t})">★</button>
+              </div>`).join('')
+            : `<div class="empty" style="padding:26px">${S.onlyStar ? '还没有星标句子，点每行右侧 ★ 收藏重点。' : esc(it.statusMsg || '等待转写完成…')}</div>`
+        }</div>`
+    }
+  `;
+
+  const au = document.getElementById('detAudio');
+  if (au && S.view === 'lines' && segs.length) {
+    au.ontimeupdate = () => {
+      const ct = au.currentTime;
+      let activeT = null;
+      for (const s of segs) { if (ct >= s.t - 0.15) activeT = s.t; else break; }
+      document.querySelectorAll('#trList .ln').forEach(el => {
+        el.classList.toggle('cur', activeT != null && +el.dataset.t === activeT);
+      });
+    };
+  }
+}
+
+function seekTo(sec) {
+  const au = document.getElementById('detAudio');
+  if (!au) return;
+  au.currentTime = Math.max(0, +sec || 0);
+  au.play().catch(() => {});
+}
+
+async function toggleStar(t) {
+  if (!CUR) return;
+  try {
+    const r = await api('/api/voice/update', { id: CUR.id, star: t });
+    CUR = r.item;
+    renderDet();
+  } catch (e) { toast(e.message); }
+}
+
+async function saveMeta() {
+  if (!CUR) return;
+  try {
+    const r = await api('/api/voice/update', {
+      id: CUR.id,
+      title: document.getElementById('edTitle').value.trim(),
+      category: document.getElementById('edCat').value,
+      tags: document.getElementById('edTags').value,
+      summary: document.getElementById('edSum').value.trim(),
+      note: document.getElementById('edNote').value
+    });
+    CUR = r.item;
+    renderDet();
+    toast('已保存标记并同步更新文件夹与目录.md');
+    load(true);
+  } catch (e) { toast('保存失败：' + e.message); }
+}
+
+async function reloadSrt(id) {
+  try {
+    const r = await api('/api/voice/reload-srt', { id });
+    CUR = r.item;
+    renderDet();
+    toast('已重新读取 .srt 并同步 .txt / .md / 目录');
+    load(true);
+  } catch (e) { toast(e.message); }
+}
+
+async function delItem(id) {
+  if (!confirm('确定删除这条录音及其本地归档文件夹吗？')) return;
+  try {
+    await api('/api/voice/delete', { id, removeFiles: true });
+    closeDet();
+    toast('已删除并更新目录');
+    load();
+  } catch (e) { toast(e.message); }
+}
+
+function copyPlain() {
+  if (!CUR) return;
+  const txt = (CUR.text || (CUR.segments || []).map(s => s.text).join('\n')).trim();
+  if (!txt) return toast('还没有转写正文');
+  copyText(txt, '已复制纯文本');
+}
+
+async function copyMd() {
+  if (!CUR) return;
+  try {
+    const r = await fetch('/api/voice/download/' + encodeURIComponent(CUR.id) + qs({ fmt: 'md' }), { headers: H });
+    const txt = await r.text();
+    await copyText(txt, '已复制 Markdown 笔记');
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- 目录预览 & 设置弹窗 ----------
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+async function openCatalog() {
+  try {
+    const r = await api('/api/voice/catalog');
+    const box = document.getElementById('mbox');
+    box.innerHTML = `
+      <div class="row">
+        <strong>总目录 · 目录.md</strong>
+        <span class="sp"></span>
+        <button class="sm" onclick="copyText(window._catMd,'已复制目录.md')">复制目录</button>
+        <button class="sm" onclick="rebuildCatalog()">重建索引</button>
+        <button class="sm" data-pc="1" onclick="openHost('index')">本地打开</button>
+        <button class="sm" onclick="closeModal()">关闭</button>
+      </div>
+      <div class="small" style="word-break:break-all">${esc(r.path || '')}</div>
+      <pre class="mdview">${esc(r.markdown || '')}</pre>
+    `;
+    window._catMd = r.markdown || '';
+    document.getElementById('modal').classList.add('show');
+  } catch (e) { toast(e.message); }
+}
+
+async function rebuildCatalog() {
+  try {
+    await api('/api/voice/rebuild', {});
+    toast('目录索引已重建');
+    openCatalog();
+    load(true);
+  } catch (e) { toast(e.message); }
+}
+
+function openSettings() {
+  const s = D.settings || {};
+  const se = D.se || {};
+  const cats = s.categories || ['收件箱'];
+  const models = se.models || [];
+  const box = document.getElementById('mbox');
+  box.innerHTML = `
+    <div class="row">
+      <strong>录音转写与目录设置</strong>
+      <span class="sp"></span>
+      <button class="sm" onclick="closeModal()">关闭</button>
+    </div>
+    <div class="pill ${se.hasXxl ? 'ok' : 'err'}" style="align-self:flex-start">
+      ${se.hasXxl ? ('已对接 Subtitle Edit：' + esc(se.seDir)) : '未找到 Subtitle Edit 的 Faster-Whisper-XXL，请填写安装目录'}
+    </div>
+    <div class="grid2">
+      <label>归档根目录</label>
+      <div class="row">
+        <input id="stDir" value="${esc(s.storageDir || '')}" style="flex:1;min-width:160px">
+        <button class="sm" data-pc="1" onclick="pickDir()">自选路径</button>
+      </div>
+      <label data-pc="1">Subtitle Edit 目录</label>
+      <input id="stSeDir" data-pc="1" value="${esc(s.seDir || se.seDir || '')}" placeholder="留空自动探测 D:\\coding\\Subtitle Edit">
+      <label>默认识别模型</label>
+      <select id="stModel">
+        <option value="">跟随 Subtitle Edit (${esc((se.seDefaults && se.seDefaults.model) || 'large-v3-turbo')})</option>
+        ${models.map(m => `<option value="${esc(m)}" ${s.model === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+      </select>
+      <label>默认识别语言</label>
+      <select id="stLang">
+        ${(D.langs || []).map(l => `<option value="${esc(l.id)}" ${(s.lang || '') === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}
+      </select>
+      <label>额外 CLI 参数</label>
+      <input id="stExtra" value="${esc(s.extraArgs || '')}" placeholder="留空继承 SE（${esc((se.seDefaults && se.seDefaults.extraArgs) || '--standard --compute_type float16')}）">
+      <label>提示词 Prompt</label>
+      <input id="stPrompt" value="${esc(s.initialPrompt || '')}" placeholder="可选，如：以下是简体中文面试复盘记录。">
+      <label>星链自动转写</label>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:6px;color:var(--tx);cursor:pointer">
+          <input type="checkbox" id="stSlAuto" ${s.starlinkAuto ? 'checked' : ''}> 手机经星链分享音频时自动入队转写
+        </label>
+      </div>
+      <label>星链默认分类</label>
+      <select id="stSlCat">${cats.map(c => `<option value="${esc(c)}" ${c === s.starlinkCategory ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:4px">
+      <button onclick="closeModal()">取消</button>
+      <button class="pri" onclick="saveSettings()">保存设置</button>
+    </div>
+  `;
+  document.getElementById('modal').classList.add('show');
+}
+
+async function pickDir() {
+  try {
+    const r = await api('/api/voice/pick-dir', {});
+    if (!r.cancelled && r.storageDir) {
+      document.getElementById('stDir').value = r.storageDir;
+      toast('归档目录已更新：' + r.storageDir);
+      load(true);
+    }
+  } catch (e) { toast(e.message); }
+}
+
+async function saveSettings() {
+  try {
+    const seEl = document.getElementById('stSeDir');
+    await api('/api/voice/settings', {
+      storageDir: document.getElementById('stDir').value.trim(),
+      seDir: seEl ? seEl.value.trim() : undefined,
+      model: document.getElementById('stModel').value,
+      lang: document.getElementById('stLang').value,
+      extraArgs: document.getElementById('stExtra').value.trim(),
+      initialPrompt: document.getElementById('stPrompt').value.trim(),
+      starlinkAuto: document.getElementById('stSlAuto').checked,
+      starlinkCategory: document.getElementById('stSlCat').value
+    });
+    closeModal();
+    toast('设置已保存');
+    load();
+  } catch (e) { toast('保存失败：' + e.message); }
+}
+
+load();
+</script>
+<script src="/android-koofr.js"></script>
+</body>
+</html>

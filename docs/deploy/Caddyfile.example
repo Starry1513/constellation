@@ -1,0 +1,14 @@
+# 群星（Constellation）常驻主机 Caddy 自动 HTTPS 反代模板（推荐）
+# 原理：hub.js 仅绑定 127.0.0.1:8787（零公网明文暴露），由 Caddy 自动签发并续期 Let's Encrypt 证书。
+# 注意：确保 data/host.json 中 trustProxy=true、allowPublic=true；同时防火墙放行 TCP 443 与星链固定端口 TCP 1716。
+
+starry.example.com {
+    encode zstd gzip
+
+    reverse_proxy 127.0.0.1:8787 {
+        # SSE 长连接（/api/stream、/v1/events、/api/agent/stream）实时刷出不缓冲
+        flush_interval -1
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Forwarded-For {remote_host}
+    }
+}

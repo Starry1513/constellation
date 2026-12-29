@@ -159,6 +159,62 @@ input[type=range]{width:140px;accent-color:var(--acc)}
 .btn.loading{pointer-events:none;opacity:.68}
 .dev-sws{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.06)}
 .dev-sw{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim)}
+.host-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:500;cursor:pointer;border:1px solid rgba(255,217,138,.42);background:linear-gradient(135deg,rgba(255,217,138,.16),rgba(201,167,255,.10));color:#ffe29e;font-family:inherit;transition:.18s;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.host-pill:hover{border-color:rgba(255,217,138,.75);background:linear-gradient(135deg,rgba(255,217,138,.24),rgba(201,167,255,.16));box-shadow:0 0 14px rgba(255,217,138,.2)}
+.host-pill.sat{border-color:rgba(138,216,255,.4);background:rgba(138,216,255,.12);color:#a8e2ff}
+.host-pill .hp-dot{width:6px;height:6px;border-radius:50%;background:#ffd98a;box-shadow:0 0 8px #ffd98a;flex:none}
+.host-pill.sat .hp-dot{background:#8ad8ff;box-shadow:0 0 8px #8ad8ff}
+.chip.host-chip{color:#ffe29e;border-color:rgba(255,217,138,.46);background:rgba(255,217,138,.13);font-weight:600}
+.chip.sat-chip{color:#a8e2ff;border-color:rgba(138,216,255,.38);background:rgba(138,216,255,.11)}
+.dev.is-host{border-color:rgba(255,217,138,.38);box-shadow:0 0 26px rgba(255,217,138,.09),inset 0 1px 0 rgba(255,217,138,.28)}
+.dev.is-host .ico{color:#ffd98a;border-color:rgba(255,217,138,.36);background:rgba(255,217,138,.10)}
+.hm-mini-btn{border:1px solid var(--edge);background:rgba(255,255,255,.05);color:var(--dim);border-radius:7px;padding:1px 7px;font-size:11px;cursor:pointer;font-family:inherit;margin-left:4px}
+.hm-mini-btn:hover{color:var(--text);border-color:rgba(255,217,138,.45)}
+@keyframes hmGlow{0%{box-shadow:0 0 0 0 rgba(255,217,138,.55)}100%{box-shadow:0 0 0 14px rgba(255,217,138,0)}}
+#host-mode-card.flash{animation:hmGlow .9s ease-out 2;border-color:rgba(255,217,138,.65)}
+.hm-role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-bottom:10px}
+.hm-role-card{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--edge);background:rgba(255,255,255,.035);color:var(--text);cursor:pointer;font-family:inherit;transition:.18s;display:flex;flex-direction:column;gap:4px}
+.hm-role-card:hover{border-color:rgba(255,255,255,.26);background:rgba(255,255,255,.06)}
+.hm-role-card .hmr-t{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.hm-role-card .hmr-d{font-size:11.5px;color:var(--dim);line-height:1.45}
+.hm-role-card.on{border-color:color-mix(in srgb,var(--acc) 70%,transparent);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.hm-role-card[data-hmr="host"].on{border-color:rgba(255,217,138,.62);background:linear-gradient(135deg,rgba(255,217,138,.14),rgba(201,167,255,.08));box-shadow:0 0 18px rgba(255,217,138,.12)}
+.hm-role-card[data-hmr="host"].on .hmr-t{color:#ffe29e}
+.hm-role-card[data-hmr="satellite"].on{border-color:rgba(138,216,255,.58);background:rgba(138,216,255,.11);box-shadow:0 0 18px rgba(138,216,255,.10)}
+.hm-role-card[data-hmr="satellite"].on .hmr-t{color:#a8e2ff}
+.hm-sec-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 7px;font-size:12.5px;font-weight:600;color:var(--text)}
+.hm-sec-h small{font-weight:400;font-size:11.5px;color:var(--dim)}
+.hm-cap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:8px;margin-bottom:10px}
+.hm-cap{padding:9px 11px;border-radius:11px;border:1px solid var(--edge);background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:5px;transition:.18s}
+.hm-cap.active{border-color:rgba(255,217,138,.34);background:rgba(255,217,138,.055)}
+.hm-cap.sat{border-color:rgba(138,216,255,.32);background:rgba(138,216,255,.05)}
+.hm-cap.locked{border-style:dashed;opacity:.76}
+.hm-cap-h{display:flex;align-items:center;gap:6px;justify-content:space-between;font-size:12.5px;font-weight:600}
+.hm-cap-dep{font-size:10.5px;font-weight:500;padding:1px 6px;border-radius:999px;border:1px solid rgba(255,217,138,.36);color:#ffe29e;background:rgba(255,217,138,.10);white-space:nowrap}
+.hm-cap.locked .hm-cap-dep{border-color:var(--edge);color:var(--faint);background:rgba(255,255,255,.04)}
+.hm-cap.sat .hm-cap-dep{border-color:rgba(138,216,255,.38);color:#a8e2ff;background:rgba(138,216,255,.10)}
+.hm-cap-d{font-size:11.5px;color:var(--dim);line-height:1.45;flex:1}
+.hm-cap-f{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;padding-top:4px;border-top:1px solid rgba(255,255,255,.06);color:var(--dim)}
+.hm-scopes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.hm-scope{border:1px solid var(--edge);background:rgba(255,255,255,.04);color:var(--dim);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:inherit;transition:.16s;display:inline-flex;align-items:center;gap:5px}
+.hm-scope:hover{border-color:rgba(255,217,138,.45);color:var(--text)}
+.hm-scope.on{border-color:rgba(255,217,138,.55);background:rgba(255,217,138,.14);color:#ffe29e;font-weight:500}
+.hm-scope.sat.on{border-color:rgba(138,216,255,.55);background:rgba(138,216,255,.14);color:#a8e2ff}
+.hm-adv{margin-top:8px;padding:6px 10px;border-radius:10px;border:1px solid var(--edge);background:rgba(255,255,255,.02)}
+.hm-adv summary{cursor:pointer;font-size:12px;color:var(--dim);padding:3px 0;user-select:none}
+.hm-adv[open] summary{color:var(--text);margin-bottom:4px}
+.hm-onboard{margin-top:12px;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,217,138,.28);background:linear-gradient(135deg,rgba(255,217,138,.075),rgba(201,167,255,.04))}
+.hm-ob-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid rgba(255,255,255,.06);font-size:12px}
+.hm-ob-row:first-of-type{border-top:0;padding-top:2px}
+.hm-ob-row .hm-ob-k{font-weight:600;min-width:118px;color:var(--text)}
+.hm-ob-row .hm-ob-v{flex:1;min-width:160px;color:var(--dim);line-height:1.45}
+.hm-ob-row code{font-family:var(--mono);font-size:11.5px;color:#ffe29e}
+.hm-ctx-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;font-size:12px;line-height:1.45;background:rgba(255,217,138,.08);border:1px solid rgba(255,217,138,.25);margin-bottom:8px;color:#f3e6c4}
+.hm-ctx-bar.sat{background:rgba(138,216,255,.08);border-color:rgba(138,216,255,.26);color:#cfefff}
+.hm-ctx-bar.muted-bar{background:rgba(255,255,255,.035);border-color:var(--edge);color:var(--dim)}
+.hm-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid rgba(255,217,138,.4);background:rgba(255,217,138,.12);color:#ffe29e;white-space:nowrap}
+.hm-tag.sat{border-color:rgba(138,216,255,.4);background:rgba(138,216,255,.12);color:#a8e2ff}
+.hm-tag.local{border-color:var(--edge);background:rgba(255,255,255,.04);color:var(--dim)}
 .colors{display:flex;gap:8px}
 .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-bottom:6px}
 .themes button{height:62px;border-radius:14px;border:2px solid transparent;cursor:pointer;position:relative;overflow:hidden;box-shadow:inset 0 0 20px rgba(0,0,0,.5)}
@@ -506,6 +562,7 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
     </div>
     <div class="isl-foot">
       <button onclick="islCmd('mirror_app')"><svg class="isl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="2"/><rect x="7" y="8" width="14" height="12" rx="2"/></svg><span>单窗当前 App</span></button>
+      <button onclick="goTab('voice');islToggle(false)"><svg class="isl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0"/><line x1="12" y1="17.5" x2="12" y2="21.5"/></svg><span>录音转写</span></button>
       <button onclick="islCmd('open_app')"><svg class="isl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg><span>手机切到前台</span></button>
     </div>
   </div>
@@ -519,6 +576,7 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
       <div><b>群星</b><small>Starry Hub</small></div>
     </div>
     <span id="pagetitle"></span>
+    <button type="button" class="host-pill" id="host-pill" style="display:none" onclick="openHostSettings()"></button>
     <div class="grow"></div>
     <button class="btn" id="musicwin" data-pc="1" title="在独立窗口打开群星音乐" style="display:none;padding:0 8px;font-size:12px" onclick="open_('music')">独立窗口 ↗</button>
     <span class="muted" id="upd"></span>
@@ -539,6 +597,7 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
     <button data-tab="study" data-need="study"><img class="ui-ico" src="/icons/ui/study.svg" alt=""><span class="ntxt">学习计时</span><span class="ntag">内置</span></button>
     <button data-tab="stats" data-need="study"><img class="ui-ico" src="/icons/ui/stats.svg" alt=""><span class="ntxt">学习统计</span><span class="ntag">AI细分</span></button>
     <button data-tab="english" data-need="notebook"><img class="ui-ico" src="/icons/ui/english.svg" alt=""><span class="ntxt">英语笔记本</span><span class="ntag">内置</span></button>
+    <button data-tab="voice" data-need="voice"><img class="ui-ico" src="/icons/ui/voice.svg" alt=""><span class="ntxt">录音转写</span><span class="ntag">SE</span></button>
     <button data-tab="cap" data-need="caption"><img class="ui-ico" src="/icons/ui/caption.svg" alt=""><span class="ntxt">实时字幕</span><span class="ntag">内置</span></button>
     <button data-tab="mem" data-need="memory"><img class="ui-ico" src="/icons/ui/memory.svg" alt=""><span class="ntxt">内存管家</span><span class="ntag">内置</span></button>
     <button data-tab="modpg" data-need="modules"><img class="ui-ico" src="/icons/ui/tablet.svg" alt=""><span class="ntxt">平板模块</span><span class="ntag">内置</span></button>
@@ -556,6 +615,7 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
       <div class="devs" id="devs"></div>
       <div class="glass card"><div class="h">群星链接 · 发现与配对<span class="grow"></span><span id="slble" class="chip" style="font-size:11px">蓝牙：等待检测</span><span id="slme" class="muted"></span>
         <button class="btn" id="slnative" style="display:none" onclick="StarryNative.openLink()">本机星链</button><button class="btn" title="打开星枢 · 权限检测与无线 ADB" onclick="goTab('wadb')">无线 ADB</button><button class="btn" title="实测电脑到手机的剪贴板同步（校验手机是否真正写入）" onclick="act('clip','testSync')">测剪贴板</button><button class="btn" title="修复已连 ADB 的手机自动剪贴板同步（拔线后也有效）" onclick="act('clip','fixPhoneClip')">修剪贴板</button><button class="btn" title="同步所有设备最新地址并唤醒设备间直连（离电脑也能互相连）" onclick="act('starlink','meshSync')">设备互连</button><button class="btn" onclick="act('starlink','announce')">重新发现</button></div>
+        <div id="slhostbar" class="hm-ctx-bar" style="display:none"></div>
         <div id="sldevs"><div class="muted">等待数据…</div></div>
         <div data-pc="1" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.07);font-size:12px">
           <span class="muted">接收文件保存路径：</span>
@@ -594,6 +654,16 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
       </div>
       <div class="glass card" style="padding:0;margin-bottom:0;overflow:hidden"><iframe id="engframe" title="群星学习 · 英语" style="display:block;width:100%;height:calc(100vh - 190px);min-height:480px;border:0;background:transparent" allow="autoplay; fullscreen; clipboard-write" allowtransparency="true"></iframe></div>
     </section>
+    <section id="voice">
+      <div class="glass card" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px">
+        <span style="font-weight:600;font-size:13px">群星录音转写 · 目录归档</span>
+        <span class="eco-badge in">Subtitle Edit</span>
+        <span class="muted" id="voicehost" style="font-size:12px">上传或星链分享音频 → 自动转文字并归档目录</span>
+        <span class="grow" style="flex:1"></span>
+        <button class="btn" style="padding:3px 10px" onclick="window.open('/voice','_blank')">在浏览器里开</button>
+      </div>
+      <div class="glass card" style="padding:0;margin-bottom:0;overflow:hidden"><iframe id="voiceframe" title="群星录音转写" style="display:block;width:100%;height:calc(100vh - 190px);min-height:500px;border:0;background:transparent" allow="autoplay; clipboard-write" allowtransparency="true"></iframe></div>
+    </section>
     <section id="study">
       <div class="glass card"><div class="h">群星学习<span class="grow"></span><span id="splan" class="muted"></span></div>
         <div class="acts" style="margin:0"><button class="btn pri" onclick="goStats('stats')"><img class="ui-ico" src="/icons/ui/stats.svg" alt=""> 统计（每台设备干了啥）</button><button class="btn" onclick="goStats('ai')"><img class="ui-ico" src="/icons/ui/ai.svg" alt=""> AI 细分类（DeepSeek）</button><button class="btn" onclick="goStats('plan')"><img class="ui-ico" src="/icons/ui/plan.svg" alt=""> 今日计划 / 复盘</button><button class="btn" onclick="goStats('list')">UP 主名单</button><button class="btn" title="安装油猴脚本：把群星学习（双语字幕/问 AI/收表达/计时/单词卡）直接嵌进 YouTube" onclick="window.open('/marks/starry-youtube.user.js')"><img class="ui-ico" src="/icons/ui/play.svg" alt=""> YouTube 油猴插件</button></div><div id="saway"></div></div>
@@ -616,7 +686,7 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
       <div class="glass card" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:8px">
         <span style="font-weight:600;font-size:13px">群星 Stream Deck 快捷面板</span>
         <span class="eco-badge v1">v1 接口</span>
-        <span class="muted" style="font-size:12px">平板或旧手机浏览器打开 <code>/deck</code> 即可全屏当桌面大按钮控制台</span>
+        <span class="muted" id="deckhost" style="font-size:12px">平板或旧手机浏览器打开 <code>/deck</code> 即可全屏当桌面大按钮控制台</span>
         <span class="grow" style="flex:1"></span>
         <button class="btn pri" style="padding:3px 10px" onclick="window.open('/deck','_blank')">独立全屏打开</button>
       </div>
@@ -644,7 +714,7 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
             <span class="ep-tag">手机通知使用权</span>
             <span class="ep-tag">悬浮窗（B站胶囊）</span>
             <span class="ep-tag">ADB + scrcpy（单窗）</span>
-            <span class="ep-tag">Mac 浏览器自动化（接力）</span>
+            <span class="ep-tag">浏览器接力（Mac 自动化 / Win UIA）</span>
           </div>
           <div class="eco-apps" data-pc="1">
             <button class="eco-app" onclick="islCmd('mirror_app','com.tencent.mm','微信')" title="独立窗口打开微信（不抢占手机屏）"><img src="/icons/apps/com.tencent.mm.png" alt=""><span>微信</span></button>
@@ -674,7 +744,7 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
           </div>
           <div class="eco-perms">
             <span class="ep-lbl">所需权限</span>
-            <span class="ep-tag">Mac 辅助功能（窗口识别）</span>
+            <span class="ep-tag">窗口识别（Mac 辅助功能 / Win 前台）</span>
             <span class="ep-tag">手机应用使用情况</span>
             <span class="ep-tag">DeepSeek Key（AI 分类可选）</span>
           </div>
@@ -703,10 +773,10 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
               <div class="cb-sub">跨端控屏 · 统一对外 API · AI 操控</div>
             </div>
             <span class="grow"></span>
-            <span class="cb-pill ok" id="ctl-bar-bus" onclick="navigator.clipboard&&navigator.clipboard.writeText('http://127.0.0.1:8787/mcp').then(()=>toast('已复制 MCP 地址'))" title="点击复制 MCP 地址">● v1 &amp; MCP :8787</span>
+            <span class="cb-pill ok" id="ctl-bar-bus" onclick="copyMcpUrl()" title="点击复制 MCP 地址">● v1 &amp; MCP :8787</span>
           </div>
           <div class="cb-acts">
-            <button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('http://127.0.0.1:8787/mcp').then(()=>toast('已复制 MCP 地址'))">复制 MCP</button>
+            <button class="btn" onclick="copyMcpUrl()">复制 MCP</button>
             <button class="btn" onclick="act('adb','wadbRefresh')">重扫链路</button>
             <span class="grow"></span>
             <button class="btn" id="ctl-dev-btn" onclick="toggleDevMode()">测试视图：关</button>
@@ -761,7 +831,7 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
           <button class="btn" onclick="ctlLoadPerms(true)">重新检测</button>
           <button class="btn pri" id="ctl-perms-fixall" style="display:none" onclick="ctlFixPhonePerms()">一键修复全部</button>
         </div>
-        <div class="muted" id="ctl-perms-sub" style="font-size:12px;margin-bottom:10px">在手机上检测并修复当前手机权限，在 Mac 上检测并直达 Mac 系统权限。</div>
+        <div class="muted" id="ctl-perms-sub" style="font-size:12px;margin-bottom:10px">在手机上检测并修复当前手机权限，在电脑端（Windows / Mac）检测运行环境并直达系统设置。</div>
         <div id="ctl-perms-list"><div class="muted">正在检测本机权限…</div></div>
       </div>
 
@@ -870,8 +940,112 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
     <section id="settings">
       <div class="glass card" style="padding:0;overflow:hidden"><img src="/icons/starry_cover_small.jpg" srcset="/icons/starry_cover_small.jpg 800w, /icons/starry_cover.png 1600w" sizes="(max-width:800px) 100vw, 800px" alt="群星 Constellation · Starry Hub" style="display:block;width:100%;height:auto">
         <div style="padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12px">关于群星 · 把你所有的设备，连成一片星空</span><span class="grow"></span><button class="btn" onclick="useStarryWall()">用群星星云当背景</button></div></div>
+      <div class="glass card" id="host-mode-card">
+        <div class="h"><img class="ui-ico" src="/icons/ui/mesh.svg" alt="">主机模式 · 常驻节点<span class="grow"></span><span id="hm-badge" class="wdbadge">读取中</span></div>
+        <div class="muted" style="font-size:12px;margin-bottom:10px;line-height:1.55">把家里常开电脑或云服务器设为「常驻主机」后，你的手机、平板和另一台电脑就拥有了统一的固定入口、跨网中继与共享数据中心。不开启时各项本地互联照常独立运行；配置保存在本机 <code style="font-family:var(--mono);font-size:11px">data/host.json</code>（不入库）。</div>
+        <div class="hm-role-grid" id="hm-roles">
+          <button type="button" class="hm-role-card on" data-hmr="standalone" onclick="hmPickRole('standalone')">
+            <span class="hmr-t">独立模式（默认）</span>
+            <span class="hmr-d">这台电脑只管自己和连着它的设备，不作为其他电脑的数据中心或外网中继。</span>
+          </button>
+          <button type="button" class="hm-role-card" data-hmr="host" onclick="hmPickRole('host')">
+            <span class="hmr-t">✦ 设为常驻主机</span>
+            <span class="hmr-d">把这台设为 24×7 中心节点：解锁跨网登录、星链中继、多端共享数据与独立设备门禁卡。</span>
+          </button>
+          <button type="button" class="hm-role-card" data-hmr="satellite" onclick="hmPickRole('satellite')">
+            <span class="hmr-t">◎ 连向常驻主机（卫星机）</span>
+            <span class="hmr-d">如日常携带的 Mac：音乐/笔记/录音转写自动走主机，本地继续保留 ADB、投屏与剪贴板。</span>
+          </button>
+        </div>
+        <div class="wd-hint" id="hm-hint"></div>
+
+        <div class="hm-sec-h">哪些功能因「主机模式」而存在<small id="hm-cap-sub">以下能力依赖常驻主机运行，切换角色或开关会实时反映生效状态</small></div>
+        <div class="hm-cap-grid" id="hm-cap-list"></div>
+
+        <div id="hm-fields" style="display:none">
+          <div class="hm-sec-h" id="hm-addr-title">主机连接地址<small>在家优先走局域网直连，离家自动切往常驻地址</small></div>
+          <div class="wd-grid">
+            <div class="wd-field full">
+              <label for="hm-pub">常驻访问地址（离家 / 跨网兜底 · 支持 Tailscale IP、公网 IP 或 https:// 域名）</label>
+              <input id="hm-pub" type="url" placeholder="http://100.x.x.x:8787 或 https://starry.example.com" autocomplete="off" oninput="hmRenderCaps()">
+            </div>
+            <div class="wd-field full">
+              <label for="hm-int">家里局域网地址（可选 · 同 Wi-Fi 下优先直连，更快且不绕公网）</label>
+              <input id="hm-int" type="url" placeholder="http://192.168.x.x:8787" autocomplete="off" oninput="hmRenderCaps()">
+            </div>
+            <div class="wd-field">
+              <label for="hm-slhost">星链固定地址（手机主动回连用 · 留空则沿用上方常驻主机名）</label>
+              <input id="hm-slhost" type="text" placeholder="100.x.x.x 或 starry.example.com" autocomplete="off" oninput="hmRenderCaps()">
+            </div>
+            <div class="wd-field">
+              <label for="hm-slport">星链固定端口（默认 1716，填 0 自动分配）</label>
+              <input id="hm-slport" type="number" min="0" max="65535" value="1716" oninput="hmRenderCaps()">
+            </div>
+            <div class="wd-field full" id="hm-token-wrap" style="display:none">
+              <label for="hm-token">主机接入凭证（在常驻主机下方签发的「卫星电脑」sdt_… 门禁卡，留空沿用已保存值）</label>
+              <input id="hm-token" type="password" placeholder="sdt_… 或主机主口令" autocomplete="new-password">
+            </div>
+          </div>
+
+          <div id="hm-scopes-box" style="margin-top:8px">
+            <div class="hm-sec-h"><span id="hm-scopes-title">主机对外共享哪些功能</span><small id="hm-scopes-sub">选中的模块由常驻主机集中存放与运算，多设备共用同一份数据</small></div>
+            <div class="hm-scopes" id="hm-scopes"></div>
+            <div class="muted" style="font-size:11.5px;line-height:1.45;margin-bottom:6px">硬件级功能（ADB 控屏、投屏、灵动岛单窗、桌面剪贴板监听、实时字幕）始终留在各台电脑本地执行，不受主机转发影响。</div>
+          </div>
+
+          <div id="hm-host-opts">
+            <div class="hm-sec-h">主机专属能力开关<small>这些功能仅在「设为常驻主机」时生效</small></div>
+            <div class="set"><label>允许通过登录页跨网访问<small>开启后可在公网 / 异地用浏览器通过口令或门禁卡登录（内置防爆破限流）；关掉则仅放行本机与 Tailnet</small></label><div class="sw on" id="hm-allowpub" onclick="hmToggleOpt(this)"></div></div>
+            <div class="set"><label>星链中继与同网直连升级<small>不在同一 Wi-Fi 时由主机自动中转聊天与剪贴板；回到同一 Wi-Fi 后广播局域网地址帮设备自动切回高速直连</small></label><div class="sw on" id="hm-relay" onclick="hmToggleOpt(this)"></div></div>
+            <details class="hm-adv" id="hm-adv">
+              <summary>高级服务器与安全选项（反代 HTTPS / 无头 VPS / 严格鉴权）</summary>
+              <div class="set"><label>信任反向代理转发头（X-Forwarded-For / Proto）<small>在前面套了 Caddy / Nginx 反代 HTTPS 时开启，仅信任来自本机或内网代理的转发头</small></label><div class="sw on" id="hm-proxy" onclick="hmToggleOpt(this)"></div></div>
+              <div class="set"><label>无头服务器模式（VPS / NAS 专用）<small>关闭桌面剪贴板监听、前台窗口识别、系统弹窗与文件热重载自退（普通电脑如 MSI 保持关闭）</small></label><div class="sw" id="hm-headless" onclick="hmToggleOpt(this)"></div></div>
+              <div class="set"><label>严格鉴权（仅本机 127.0.0.1 免密）<small>开启后连 Tailscale 内网访问也必须携带口令或独立设备门禁卡</small></label><div class="sw" id="hm-strict" onclick="hmToggleOpt(this)"></div></div>
+            </details>
+          </div>
+        </div>
+
+        <div class="acts" style="margin-top:10px;display:flex;gap:7px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn pri" onclick="hmSave()"><img class="ui-ico" src="/icons/ui/save.svg" alt="">保存主机设置</button>
+          <button type="button" class="btn" id="hm-test-btn" onclick="hmTest()"><img class="ui-ico" src="/icons/ui/health.svg" alt="">测试 HTTP + 星链连通</button>
+          <span class="grow"></span>
+          <button type="button" class="btn" onclick="hmReset()" style="color:#ff9b9b">恢复独立模式</button>
+        </div>
+        <div id="hm-msg" class="wd-feedback"></div>
+
+        <div id="hm-onboard-box" class="hm-onboard" style="display:none">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+            <b style="font-size:12.5px;color:#ffe29e">✦ 其他设备怎么连上这台主机</b>
+            <span class="muted" style="font-size:11.5px">已设为主机后，按设备类型一键接入</span>
+          </div>
+          <div id="hm-onboard-rows"></div>
+        </div>
+
+        <div id="hm-tokens-box" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--edge);display:none">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px">
+            <b style="font-size:12.5px">独立设备门禁卡（仅主机模式 · 按设备单独吊销）</b>
+            <span class="grow"></span>
+          </div>
+          <div class="muted" style="font-size:11.5px;margin-bottom:8px">给手机、Mac 或 AI 工具各发一张独立凭证（本机仅存 SHA-256 哈希）。设备丢失或不再使用时单独吊销，不影响其他设备。</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <input id="hm-tok-name" type="text" placeholder="给这张卡起个名字（如：Find X9 / MacBook / Claude）" style="flex:1;min-width:170px;padding:6px 9px;border-radius:8px;border:1px solid var(--edge);background:rgba(0,0,0,.22);color:var(--fg);font:inherit;font-size:12px">
+            <select id="hm-tok-scope" style="padding:6px 8px;border-radius:8px;border:1px solid var(--edge);background:rgba(0,0,0,.35);color:var(--fg);font:inherit;font-size:12px">
+              <option value="device">手机 / 平板（面板与操控）</option>
+              <option value="satellite">卫星电脑（如 MacBook）</option>
+              <option value="mcp">AI 工具（远程 MCP）</option>
+              <option value="full">完全权限</option>
+              <option value="readonly">只读查看</option>
+            </select>
+            <button type="button" class="btn pri" onclick="hmCreateToken()">签发门禁卡</button>
+          </div>
+          <div id="hm-tok-new" class="wd-feedback"></div>
+          <div id="hm-tok-list" style="display:flex;flex-direction:column;gap:5px"></div>
+        </div>
+      </div>
       <div class="glass card" id="webdav-card">
         <div class="h"><img class="ui-ico" src="/icons/ui/mesh.svg" alt="">WebDAV 云同步<span class="grow"></span><span id="wd-badge" class="wdbadge">读取中</span></div>
+        <div id="wd-host-note" class="hm-ctx-bar muted-bar" style="display:none"></div>
         <div class="muted" style="font-size:12px;margin-bottom:6px">支持 Koofr、坚果云、Nextcloud、Alist / NAS 或任意标准 WebDAV。统一同步学习统计、自定义分类规则、星链加密聊天与英语笔记；凭据仅保存在本机 <code style="font-family:var(--mono);font-size:11px">data/webdav.json</code>（不入库）。</div>
         <div class="wd-presets" id="wd-presets"></div>
         <div class="wd-hint" id="wd-hint"></div>
@@ -907,7 +1081,7 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
           </div>
         </div>
         <div class="set"><label>启用 WebDAV 云同步<small>关闭后暂停所有自动拉取与上传，已填凭据仍会保留</small></label><div class="sw on" id="wd-enabled" onclick="this.classList.toggle('on')"></div></div>
-        <div class="set"><label>进入后台自动拉取（安卓 / Mac）<small>手机和 Mac 切回后台时自动拉取云端最新数据，多设备实时对齐</small></label><div class="sw on" id="wd-bgpull" onclick="this.classList.toggle('on')"></div></div>
+        <div class="set"><label>进入后台自动拉取（安卓 / 桌面端）<small>手机与电脑托盘小窗切回后台时自动拉取云端最新数据，多设备实时对齐</small></label><div class="sw on" id="wd-bgpull" onclick="this.classList.toggle('on')"></div></div>
         <div class="acts" style="margin-top:10px;display:flex;gap:7px;flex-wrap:wrap;align-items:center">
           <button type="button" class="btn pri" onclick="wdSave()"><img class="ui-ico" src="/icons/ui/save.svg" alt="">保存设置</button>
           <button type="button" class="btn" id="wd-test-btn" onclick="wdTest()"><img class="ui-ico" src="/icons/ui/health.svg" alt="">测试连接</button>
@@ -924,12 +1098,13 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
         <div id="alkinds"></div><div id="allog"></div></div>
       <div class="glass card"><div class="h">窗口<span class="grow"></span></div>
         <div class="set"><label>面板浓度<small>越低越透，能看到后面的桌面</small></label><input type="range" min="20" max="100" data-k="opacity"><output></output></div>
-        <div class="set"><label>面板大小</label><div class="seg" data-k="size"><button data-v="normal">标准</button><button data-v="large">大</button></div></div>
+        <div class="set"><label>面板大小<small>在桌面小窗模式下切换紧凑 / 标准 / 大尺寸</small></label><div class="seg" data-k="size"><button data-v="mini">小窗</button><button data-v="normal">标准</button><button data-v="large">大</button></div></div>
+        <div class="set" data-pc="1"><label>顶栏悬浮灵动岛<small>屏幕顶部居中贴边隐藏，悬停展开控播、跨端接力与单应用独立窗口</small></label><div class="sw on" data-k="island"></div></div>
         <div class="set"><label>点别处自动收起<small>关掉后面板会一直留着</small></label><div class="sw" data-k="autoHide"></div></div>
         <div class="set"><label>置顶</label><div class="sw" data-k="topmost"></div></div>
         <div class="set"><label>开机自动启动</label><div class="sw" id="autostart"></div></div>
         <div class="set"><label>共享剪贴板通知（所有设备）</label><div class="sw" id="clipnotify"></div></div>
-        <div class="set" data-pc="1"><label>手机截图自动进电脑剪贴板<small>手机截屏后自动写入电脑图片剪贴板，直接 ⌘V 粘贴</small></label><div class="sw" id="clipshot"></div></div>
+        <div class="set" data-pc="1"><label>手机截图自动进电脑剪贴板<small id="clipshot-hint">手机截屏后自动写入电脑图片剪贴板，直接粘贴</small></label><div class="sw" id="clipshot"></div></div>
         <div class="set"><label>开发者 / 完整测试模式<small>开启后显示全部测试按钮（测剪贴板 / 四路检测）、v1 &amp; MCP 详情、保活方案与实时日志</small></label><div class="sw" id="devmode"></div></div>
       </div>
       <div class="glass card"><div class="h">背景<span class="grow"></span></div>
@@ -950,6 +1125,8 @@ html:not(.dev-mode):not(.is-mobile) #ctl-perms-card:not(.open){display:none !imp
       <div class="glass card"><div class="h">关于<span class="grow"></span></div>
         <div class="mini"><span>版本</span><span id="ver">—</span></div>
         <div class="mini"><span>本机打开</span><span style="font-family:var(--mono)">http://127.0.0.1:8787</span></div>
+        <div class="mini" id="about-host-row" style="display:none"><span>常驻主机地址</span><span style="font-family:var(--mono)" id="about-host-url">—</span></div>
+        <div class="mini" id="about-int-row" style="display:none"><span>家里局域网地址</span><span style="font-family:var(--mono)" id="about-int-url">—</span></div>
         <div class="mini"><span>手机经 Tailscale 打开</span><span style="font-family:var(--mono)" id="tsurl">—</span></div>
         <div class="acts"><button class="btn" onclick="open_('config')">编辑设备配置</button><button class="btn" onclick="open_('hubLog')">中台日志</button><button class="btn" onclick="open_('folder')">项目文件夹</button></div>
       </div>
@@ -975,7 +1152,11 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=null, CFG={};
 const IS_MOBILE=document.documentElement.classList.contains('is-mobile');
+const IS_MAC=/Macintosh|Mac OS X/i.test(navigator.userAgent);
+const IS_WIN=/Windows/i.test(navigator.userAgent);
 const WV=window.chrome&&window.chrome.webview, APP=!!WV&&new URLSearchParams(location.search).has('app');
+if(APP) document.documentElement.classList.add('is-app');
+if($('#clipshot-hint')) $('#clipshot-hint').textContent=`手机截屏后自动写入电脑图片剪贴板，直接 ${IS_MAC?'⌘V':'Ctrl+V'} 粘贴`;
 const tell=m=>{ try{ WV&&WV.postMessage(m); }catch(e){} };
 
 /* ---------- 图标 ---------- */
@@ -1131,9 +1312,10 @@ $$('nav button').forEach(b=>b.onclick=()=>{ $$('nav button').forEach(x=>x.classL
   if(b.dataset.tab==='media'&&!IS_MOBILE&&!$('#mediaframe').src) $('#mediaframe').src='/media?embed=1';
   if(b.dataset.tab==='deck'&&!$('#deckframe').src) $('#deckframe').src='/deck';
   if(b.dataset.tab==='english'&&!$('#engframe').src) engOpen('/notebook');
+  if(b.dataset.tab==='voice'&&!$('#voiceframe').src) voiceOpen();
   if(b.dataset.tab==='control'){ setTimeout(()=>ctlLoadPerms(false), 0); setTimeout(()=>loadV1Bus(), 0); }
   if(b.dataset.tab==='plugins') renderEcoCenter();
-  if(b.dataset.tab==='settings') loadWebdav();
+  if(b.dataset.tab==='settings'){ loadHostMode(); loadWebdav(); }
   if($('#musicwin')) $('#musicwin').style.display=(!IS_MOBILE&&b.dataset.tab==='music')?'':'none';
   try{ localStorage.setItem('tab',b.dataset.tab); }catch(e){}
   $('#pagetitle').textContent=b.textContent; $('.app').classList.remove('menu');
@@ -1143,13 +1325,26 @@ $$('nav button').forEach(b=>b.onclick=()=>{ $$('nav button').forEach(x=>x.classL
   drawSubnav(g,b.dataset.tab);
   $('#pagetitle').textContent=g?GROUPS[g].name:b.textContent; });
 $('#menubtn').onclick=e=>{ e.stopPropagation(); $('.app').classList.toggle('menu'); };
-/* 英语：英语笔记本（聚合收视频、字幕、AI 标注）/ 单词复习 / 标记收件箱。Mac 上这些转给共享主机（Windows），显示数据在哪台 */
+/* 英语：英语笔记本（聚合收视频、字幕、AI 标注）/ 单词复习 / 标记收件箱。主机模式下清晰标明数据归属 */
 function engOpen(src){ $('#engframe').src=src; $$('#engseg button').forEach(x=>x.classList.toggle('on',x.dataset.src===src));
-  setTimeout(()=>fetch('/api/shared/_host').then(r=>r.json()).then(h=>{ $('#enghost').textContent=h.host?('数据在 '+h.host.replace(/^https?:\/\//,'').replace(/:\d+$/,'')):(h.mode&&h.mode!=='local'?'主机没连上 · 用本机':''); }).catch(()=>{}),1500); }
+  drawHostContexts();
+  setTimeout(()=>fetch('/api/shared/_host').then(r=>r.json()).then(h=>{
+    const H=(S&&S.host)||{};
+    if(h.host&&$('#enghost')) $('#enghost').innerHTML=`<span class="hm-tag sat" title="由常驻主机统一存储，多设备共用">◎ 由主机托管 · ${esc(hostShortAddr(h.host))}</span>`;
+    else if(H.role==='host') drawHostContexts();
+    else if(h.mode&&h.mode!=='local'&&$('#enghost')) $('#enghost').innerHTML='<span class="hm-tag local">⚠ 主机暂未连上 · 临时用本机</span>';
+  }).catch(()=>{}),1200); }
 $$('#engseg button').forEach(b=>b.onclick=()=>engOpen(b.dataset.src));
+function voiceOpen(){ $('#voiceframe').src='/voice?embed=1';
+  drawHostContexts();
+  setTimeout(()=>fetch('/api/shared/_host').then(r=>r.json()).then(h=>{
+    const H=(S&&S.host)||{};
+    if(h.host&&$('#voicehost')) $('#voicehost').innerHTML=`<span class="hm-tag sat" title="音频转发至常驻主机进行转写归档">◎ 由主机转写 · ${esc(hostShortAddr(h.host))}</span>`;
+    else if(H.role==='host') drawHostContexts();
+  }).catch(()=>{}),1200); }
 const GROUPS={
   core:{name:'核心底座',tabs:[['overview','群星互联'],['control','星枢总线']]},
-  plugins:{name:'扩展生态',tabs:[['plugins','生态中心'],['media','媒体登录'],['music','群星音乐'],['study','学习计时'],['stats','学习统计'],['english','英语笔记本']]},
+  plugins:{name:'扩展生态',tabs:[['plugins','生态中心'],['voice','录音转写'],['media','媒体登录'],['music','群星音乐'],['study','学习计时'],['stats','学习统计'],['english','英语笔记本']]},
   runtime:{name:'底座与系统',tabs:[['feat','依赖与模块'],['console','控制台'],['settings','设置']]}
 };
 const grpOf=t=>Object.keys(GROUPS).find(k=>GROUPS[k].tabs.some(x=>x[0]===t))||null;
@@ -1198,32 +1393,216 @@ function visibleDevs(devs){
   });
 }
 
+function hostShortAddr(u){
+  return String(u||'').replace(/^https?:\/\//i,'').replace(/\/.*$/,'').replace(/:8787$/,'');
+}
+function hostInfoOf(d){
+  const H=(S&&S.host)||{};
+  if(H.role==='host'&&d.self) return 'host';
+  if(H.role==='satellite'){
+    if(d.self) return 'satellite';
+    if(d.starlink&&d.starlink.role==='host') return 'host';
+    const targets=[H.internalUrl,H.publicUrl,H.effectiveStarlinkHost].map(x=>hostShortAddr(x).replace(/:\d+$/,'')).filter(Boolean);
+    const ips=[d.reach&&d.reach.host,d.tailscale&&d.tailscale.ip,d.starlink&&d.starlink.address].filter(Boolean);
+    if(d.type==='pc'&&targets.length&&ips.some(ip=>targets.includes(ip))) return 'host';
+  }
+  if(!d.self&&d.starlink&&d.starlink.role==='host') return 'host';
+  return null;
+}
+function openHostSettings(){
+  const b=$('nav button[data-tab="settings"]'); if(b) b.click();
+  setTimeout(()=>{
+    const el=$('#host-mode-card');
+    if(el){ el.scrollIntoView({behavior:'smooth',block:'start'}); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  },80);
+}
+function openHostTokens(scope){
+  openHostSettings();
+  setTimeout(()=>{
+    const sel=$('#hm-tok-scope'); if(sel&&scope) sel.value=scope;
+    const box=$('#hm-tokens-box');
+    if(box&&box.style.display!=='none') box.scrollIntoView({behavior:'smooth',block:'center'});
+    const inp=$('#hm-tok-name'); if(inp) inp.focus();
+  },180);
+}
+function copyMcpUrl(preferLocal){
+  const H=(S&&S.host)||{}, port=(((S&&S.adapters&&S.adapters.system&&S.adapters.system.note)||{}).port)||8787;
+  const remote=(!preferLocal&&H.role==='host'&&H.publicUrl)?(H.publicUrl.replace(/\/+$/,'')+'/mcp'):'';
+  const url=remote||`http://127.0.0.1:${port}/mcp`;
+  if(navigator.clipboard) navigator.clipboard.writeText(url).then(()=>toast(remote?'已复制主机远程 MCP 地址（外网/他机访问请配合 mcp 门禁卡）：'+url:'已复制本机 MCP 地址：'+url)).catch(()=>toast('复制失败',true));
+  else toast('MCP 地址：'+url);
+}
+function copyHostAddr(addr){
+  if(!addr) return;
+  if(navigator.clipboard) navigator.clipboard.writeText(addr).then(()=>toast('已复制地址：'+addr)).catch(()=>toast('复制失败',true));
+  else toast('地址：'+addr);
+}
+function drawHostContexts(){
+  const H=(S&&S.host)||{}, scopes=Array.isArray(H.shareScopes)?H.shareScopes:['music','notebook','vocab','marks','voice'];
+  const slBar=$('#slhostbar');
+  if(slBar){
+    if(H.role==='host'){
+      const slAddr=H.effectiveStarlinkHost||hostShortAddr(H.publicUrl||H.internalUrl)||'本机';
+      const port=H.starlinkPort||1716;
+      slBar.style.display='';
+      slBar.className='hm-ctx-bar';
+      slBar.innerHTML=`<span>✦ <b>因主机模式启用</b>：星链常驻锚点（<code>${esc(slAddr)}:${port}</code>）等待手机与卫星电脑主动回连${H.relay?' · 已开启跨网中继与同网直连升级':' · 跨网中继已关（仅固定接入）'}</span><span class="grow"></span><button type="button" class="hm-mini-btn" onclick="openHostSettings()">主机设置</button>`;
+    }else if(H.role==='satellite'){
+      const to=H.effectiveStarlinkHost||hostShortAddr(H.publicUrl||H.internalUrl)||'主机';
+      slBar.style.display='';
+      slBar.className='hm-ctx-bar sat';
+      slBar.innerHTML=`<span>◎ <b>卫星模式</b>：星链自动回连常驻主机（<code>${esc(to)}:${H.starlinkPort||1716}</code>），回到同一 Wi-Fi 自动切回高速直连</span><span class="grow"></span><button type="button" class="hm-mini-btn" onclick="openHostSettings()">主机设置</button>`;
+    }else{
+      slBar.style.display='none';
+    }
+  }
+  const eh=$('#enghost');
+  if(eh){
+    if(H.role==='host'){
+      eh.innerHTML=scopes.includes('notebook')
+        ?'<span class="hm-tag" title="因主机模式启用：手机、平板与卫星电脑共用本主机上的英语笔记本、词卡与标记库">✦ 主机集中存储 · 多端共享</span>'
+        :'<span class="hm-tag local">仅本机存储</span>';
+    }else if(H.role==='satellite'&&!eh.textContent.trim()){
+      const to=hostShortAddr(H.publicUrl||H.internalUrl||'自动');
+      eh.innerHTML=scopes.includes('notebook')
+        ?`<span class="hm-tag sat">◎ 托管至主机 · ${esc(to)}</span>`
+        :'<span class="hm-tag local">本机独立存储</span>';
+    }
+  }
+  const vh=$('#voicehost');
+  if(vh){
+    if(H.role==='host'){
+      vh.innerHTML=scopes.includes('voice')
+        ?'<span class="hm-tag" title="因主机模式启用：手机与卫星电脑分享或上传的音频，集中由本主机算力转写并归档">✦ 主机算力转写 · 多端共享归档</span>'
+        :'上传或星链分享音频 → 自动转文字并归档目录';
+    }else if(H.role==='satellite'){
+      const to=hostShortAddr(H.publicUrl||H.internalUrl||'自动');
+      vh.innerHTML=scopes.includes('voice')
+        ?`<span class="hm-tag sat">◎ 转发至主机转写 · ${esc(to)}</span>`
+        :'本机转写 · 上传或星链分享音频自动归档';
+    }else{
+      vh.textContent='上传或星链分享音频 → 自动转文字并归档目录';
+    }
+  }
+  const dh=$('#deckhost');
+  if(dh){
+    if(H.role==='host'&&(H.publicUrl||H.internalUrl)){
+      const dUrl=(H.publicUrl||H.internalUrl).replace(/\/+$/,'')+'/deck';
+      dh.innerHTML=`<span class="hm-tag">✦ 主机已托管</span> 平板或旧手机打开 <code>${esc(dUrl)}</code><button type="button" class="hm-mini-btn" onclick="copyHostAddr('${esc(dUrl.replace(/'/g,''))}')">复制平板链接</button>`;
+    }else{
+      dh.innerHTML='平板或旧手机浏览器打开 <code>/deck</code> 即可全屏当桌面大按钮控制台';
+    }
+  }
+  const bus=$('#ctl-bar-bus');
+  if(bus){
+    const port=(((S&&S.adapters&&S.adapters.system&&S.adapters.system.note)||{}).port)||8787;
+    if(H.role==='host'&&H.publicUrl){
+      bus.textContent='✦ 主机 MCP · '+hostShortAddr(H.publicUrl);
+      bus.title='因主机模式已解锁远程 MCP，点击复制远程地址（外网/他机访问请配合主机签发的 mcp 门禁卡）';
+    }else{
+      bus.textContent='● v1 & MCP :'+port;
+      bus.title='仅限本机访问（点击复制 http://127.0.0.1:'+port+'/mcp；开启主机模式可解锁远程 MCP）';
+    }
+  }
+  const wdNote=$('#wd-host-note');
+  if(wdNote){
+    if(H.role==='host'||H.role==='satellite'){
+      wdNote.style.display='';
+      wdNote.innerHTML='<span>✦ <b>与主机模式的分工</b>：主机模式负责实时在线直连、星链中继与多端共用服务；WebDAV 负责主机关机或离网时的云端冷备与离线同步，两者互补不冲突。</span>';
+    }else{
+      wdNote.style.display='none';
+    }
+  }
+  const ahr=$('#about-host-row'), ahu=$('#about-host-url'), air=$('#about-int-row'), aiu=$('#about-int-url');
+  if(ahr&&ahu){
+    if(H.role!=='standalone'&&H.publicUrl){
+      ahr.style.display='';
+      ahu.innerHTML=`${esc(H.publicUrl)}<button type="button" class="hm-mini-btn" onclick="copyHostAddr('${esc(H.publicUrl.replace(/'/g,''))}')">复制</button>`;
+    }else ahr.style.display='none';
+  }
+  if(air&&aiu){
+    if(H.role!=='standalone'&&H.internalUrl){
+      air.style.display='';
+      aiu.innerHTML=`${esc(H.internalUrl)}<button type="button" class="hm-mini-btn" onclick="copyHostAddr('${esc(H.internalUrl.replace(/'/g,''))}')">复制</button>`;
+    }else air.style.display='none';
+  }
+  const csh=$('#clipshot-hint');
+  if(csh){
+    csh.textContent=(H.role==='host'&&H.headless)?'无头主机模式下已自动停用（服务器无桌面剪贴板）':'手机截屏后自动写入电脑图片剪贴板，直接粘贴';
+  }
+}
+function drawHeaderHost(){
+  const pill=$('#host-pill'); if(!pill) return;
+  const H=(S&&S.host)||{};
+  if(H.role==='host'){
+    const addr=hostShortAddr(H.publicUrl||H.internalUrl||H.effectiveStarlinkHost);
+    pill.style.display='';
+    pill.className='host-pill';
+    pill.title=`当前为群星常驻主机${H.headless?'（无头服务器）':''}\n内网：${H.internalUrl||'未设置'}\n常驻：${H.publicUrl||'未设置'}\n星链：${H.effectiveStarlinkHost||'本机'}:${H.starlinkPort||1716}${H.relay?' · 中继开':''}\n点击管理主机设置`;
+    pill.innerHTML=`<span class="hp-dot"></span><span>✦ 常驻主机${addr?' · '+esc(addr):''}</span>`;
+  }else if(H.role==='satellite'){
+    const addr=hostShortAddr(H.publicUrl||H.internalUrl||H.effectiveStarlinkHost);
+    pill.style.display='';
+    pill.className='host-pill sat';
+    pill.title=`当前为卫星模式\n指向常驻主机：${H.publicUrl||H.internalUrl||'自动发现'}\n点击管理主机设置`;
+    pill.innerHTML=`<span class="hp-dot"></span><span>◎ 卫星${addr?' → '+esc(addr):''}</span>`;
+  }else{
+    pill.style.display='none';
+  }
+}
+
 function drawMap(devs){
-  // 轨道星图：电脑（Windows / Mac 等主控）在正中互绕成双星核；手机 / 平板等在双星之外分三圈当行星转；当前正在看页面的设备带柔和光环标出
+  // 轨道星图：若存在「常驻主机」，主机坐镇星图中央作金色主恒星，其余电脑在内圈环绕、手机/平板在外圈分三轨运行；单机模式下电脑双星核居中互绕
   const W=400,H=214,cx=W/2,cy=110;
   const curId=(S&&S.clientId)||((devs.find(d=>d.self)||{}).id)||null;
-  const hosts=devs.filter(d=>(d.type==='pc'||d.self)&&!(d.discovered&&!seen(d)));
-  const planets=devs.filter(d=>!hosts.includes(d)&&!(d.discovered&&!seen(d)));
+  const pcs=devs.filter(d=>(d.type==='pc'||d.self)&&!(d.discovered&&!seen(d)));
+  const anchorHost=pcs.find(d=>hostInfoOf(d)==='host')||null;
+  const satPcs=anchorHost?pcs.filter(d=>d!==anchorHost):pcs;
+  const planets=devs.filter(d=>!pcs.includes(d)&&!(d.discovered&&!seen(d)));
   const halo='paint-order:stroke;stroke:rgba(9,12,28,.85);stroke-width:4px;stroke-linejoin:round';
   const RING={ok:{rx:114,ry:56,sp:.05,col:'var(--ok)'},relay:{rx:150,ry:72,sp:.03,col:'var(--relay)'},off:{rx:182,ry:88,sp:.012,col:'#59627c'}};
   let g='';
   // 外圈行星轨道
   for(const k of ['off','relay','ok']){ const r=RING[k];
     g+=`<ellipse cx="${cx}" cy="${cy}" rx="${r.rx}" ry="${r.ry}" fill="none" stroke="${k==='off'?'rgba(255,255,255,.10)':r.col}" stroke-opacity="${k==='off'?1:.22}" ${k==='off'?'stroke-dasharray="3 6"':''}/>`; }
-  // 中心电脑双星核轨道
-  const coreRx=hosts.length>1?36:0, coreRy=hosts.length>1?19:0;
-  if(hosts.length>1){
-    g+=`<ellipse cx="${cx}" cy="${cy}" rx="${coreRx}" ry="${coreRy}" fill="none" stroke="var(--acc)" stroke-opacity=".28" stroke-dasharray="2 4"/>`;
-  }
-  hosts.forEach((d,i)=>{
-    const a0=i*Math.PI*2/Math.max(1,hosts.length)-0.4, on=d.self||seen(d), isCur=d.id===curId;
-    const col=isCur?'var(--acc)':(on?'#a99ce0':'#686c85'), rad=isCur?8:6.5;
-    g+=`<g class="orb" data-a="${a0}" data-s="${hosts.length>1?0.16:0}" data-rx="${coreRx}" data-ry="${coreRy}" style="cursor:pointer" onclick="dtOpen('${d.id}')">`+
-      `<circle r="${rad*2.5}" fill="${col}" opacity="${on?.10:.04}"/>`+
-      (isCur?`<circle r="${rad+5}" fill="none" stroke="${col}" stroke-width="1.3" stroke-opacity=".65"/>`:'')+
+  // 内圈：有常驻主机时，主恒星固定在正中央，其他卫星电脑在内轨环绕；无主机时保持双星核互绕
+  if(anchorHost){
+    const coreRx=satPcs.length?46:0, coreRy=satPcs.length?24:0;
+    if(satPcs.length){
+      g+=`<ellipse cx="${cx}" cy="${cy}" rx="${coreRx}" ry="${coreRy}" fill="none" stroke="#ffd98a" stroke-opacity=".28" stroke-dasharray="2 4"/>`;
+    }
+    const isCur=anchorHost.id===curId, rad=9.5, col='#ffd98a';
+    g+=`<g class="orb" data-a="0" data-s="0" data-rx="0" data-ry="0" style="cursor:pointer" onclick="dtOpen('${anchorHost.id}')">`+
+      `<circle r="28" fill="${col}" opacity=".10"/>`+
+      `<circle r="17" fill="${col}" opacity=".15"/>`+
+      `<circle r="14" fill="none" stroke="${col}" stroke-width="1.2" stroke-opacity=".55" stroke-dasharray="3 3"/>`+
+      (isCur?`<circle r="18.5" fill="none" stroke="var(--acc)" stroke-width="1.1" stroke-opacity=".6"/>`:'')+
       `<circle r="${rad}" fill="${col}"/>`+
-      `<text class="nm" y="${rad+14}" text-anchor="middle" style="${halo}${on?'':';fill:#787c96'}">${esc(d.name)}${isCur?' · 当前':''}</text></g>`;
-  });
+      `<text class="nm" y="${rad+15}" text-anchor="middle" style="${halo};fill:#ffe29e;font-weight:600">✦ ${esc(anchorHost.name)} · 主机${isCur?' · 当前':''}</text></g>`;
+    satPcs.forEach((d,i)=>{
+      const a0=i*Math.PI*2/Math.max(1,satPcs.length)-0.5, on=d.self||seen(d), isC=d.id===curId;
+      const c=isC?'var(--acc)':(on?'#8ad8ff':'#686c85'), r=isC?7:6;
+      g+=`<g class="orb" data-a="${a0}" data-s="0.14" data-rx="${coreRx}" data-ry="${coreRy}" style="cursor:pointer" onclick="dtOpen('${d.id}')">`+
+        `<circle r="${r*2.3}" fill="${c}" opacity="${on?.12:.04}"/>`+
+        (isC?`<circle r="${r+4.5}" fill="none" stroke="${c}" stroke-width="1.2" stroke-opacity=".65"/>`:'')+
+        `<circle r="${r}" fill="${c}"/>`+
+        `<text class="nm" y="${-r-6}" text-anchor="middle" style="${halo}${on?'':';fill:#787c96'}">${esc(d.name)}${isC?' · 当前':''}</text></g>`;
+    });
+  }else{
+    const coreRx=pcs.length>1?36:0, coreRy=pcs.length>1?19:0;
+    if(pcs.length>1){
+      g+=`<ellipse cx="${cx}" cy="${cy}" rx="${coreRx}" ry="${coreRy}" fill="none" stroke="var(--acc)" stroke-opacity=".28" stroke-dasharray="2 4"/>`;
+    }
+    pcs.forEach((d,i)=>{
+      const a0=i*Math.PI*2/Math.max(1,pcs.length)-0.4, on=d.self||seen(d), isCur=d.id===curId;
+      const col=isCur?'var(--acc)':(on?'#a99ce0':'#686c85'), rad=isCur?8:6.5;
+      g+=`<g class="orb" data-a="${a0}" data-s="${pcs.length>1?0.16:0}" data-rx="${coreRx}" data-ry="${coreRy}" style="cursor:pointer" onclick="dtOpen('${d.id}')">`+
+        `<circle r="${rad*2.5}" fill="${col}" opacity="${on?.10:.04}"/>`+
+        (isCur?`<circle r="${rad+5}" fill="none" stroke="${col}" stroke-width="1.3" stroke-opacity=".65"/>`:'')+
+        `<circle r="${rad}" fill="${col}"/>`+
+        `<text class="nm" y="${rad+14}" text-anchor="middle" style="${halo}${on?'':';fill:#787c96'}">${esc(d.name)}${isCur?' · 当前':''}</text></g>`;
+    });
+  }
   // 非主控设备（手机 / 平板）在双星之外当行星转
   const groups={ok:[],relay:[],off:[]};
   planets.forEach(d=>{ const k=link(d); groups[k.st==='ok'?'ok':k.st==='relay'?'relay':'off'].push([d,k]); });
@@ -1236,7 +1615,8 @@ function drawMap(devs){
         `<circle r="${rad}" fill="${col}"/>`+
         `<text class="nm" y="${-rad-6}" text-anchor="middle" style="${halo}${isCur?';fill:#ffd98a':on?'':';fill:#6c7090'}">${esc(d.name)}${isCur?' · 当前':''}</text>`+
         (k.ms!=null?`<text y="${rad+13}" text-anchor="middle" font-family="var(--mono)" style="${halo};font-size:10px;fill:${col}">${k.ms} ms</text>`:'')+`</g>`; }); }
-  g+=`<text x="8" y="${H-6}" style="${halo};font-size:10px;fill:#8a8fa8">中心 电脑主控 · 外圈 行星设备（直连 / 中转 / 离线）</text>`;
+  const legend=anchorHost?'✦ 主恒星 常驻主机 · 内圈 卫星电脑 · 外圈 行星设备（直连 / 中转 / 离线）':'中心 电脑主控 · 外圈 行星设备（直连 / 中转 / 离线）';
+  g+=`<text x="8" y="${H-6}" style="${halo};font-size:10px;fill:#8a8fa8">${legend}</text>`;
   $('#map').innerHTML=g;
   orbTick(true);
 }
@@ -1251,9 +1631,27 @@ function kOf(id){ const s=((S.devices||{})[id]||{}).starlink; return s&&s.online
 function devCard(d){
   const t=d.tailscale||{}, a=d.adb||{}, k=d.kde||{}, l=link(d);
   const on=seen(d)||a.state==='connected'||k.reachable, R=d.reach;
+  const hRole=hostInfoOf(d), H=(S&&S.host)||{};
+  const roleChip=hRole==='host'?`<span class="chip host-chip" title="群星常驻主机（点击顶部或主机行可配置）">✦ 常驻主机</span>`:(hRole==='satellite'?`<span class="chip sat-chip" title="卫星节点 · 数据同步至常驻主机">◎ 卫星</span>`:'');
   const chip=d.self?`<span class="chip"><span class="dot ok"></span>本机</span>`:(R||t.ip||(d.starlink&&d.starlink.online)||a.state==='connected')?`<span class="chip"><span class="dot ${l.st==='ok'?'ok':l.st==='relay'?'relay':''}"></span>${l.st!=='off'?esc(l.label)+(l.ms!=null?' · '+l.ms+'ms':''):'离线'}</span>`:'';
   const batt=a.battery!=null?`<span class="chip">${a.charging?'⚡':''}${a.battery}%</span>`:'';
   let rows='';
+  if(hRole==='host'&&d.self){
+    const parts=[];
+    if(H.internalUrl) parts.push('内网 '+hostShortAddr(H.internalUrl));
+    if(H.publicUrl) parts.push('常驻 '+hostShortAddr(H.publicUrl));
+    if(H.starlinkPort) parts.push('星链 :'+H.starlinkPort);
+    if(H.relay) parts.push('中继开');
+    if(H.headless) parts.push('无头');
+    const copyUrl=(H.publicUrl||H.internalUrl||'').replace(/'/g,'');
+    rows+=`<b>主机</b><span><span class="dot ok"></span> ${esc(parts.join(' · ')||'常驻模式已开启')}${copyUrl?`<button type="button" class="hm-mini-btn" onclick="copyHostAddr('${esc(copyUrl)}')">复制地址</button>`:''}<button type="button" class="hm-mini-btn" onclick="openHostSettings()">设置</button></span>`;
+  }else if(hRole==='host'&&!d.self){
+    const addr=H.publicUrl||H.internalUrl||(d.reach&&d.reach.host)||'';
+    rows+=`<b>主机</b><span><span class="dot ok"></span> 共享常驻主机${addr?' · '+esc(hostShortAddr(addr)):''}<button type="button" class="hm-mini-btn" onclick="openHostSettings()">设置</button></span>`;
+  }else if(hRole==='satellite'&&d.self){
+    const to=H.publicUrl||H.internalUrl||'自动发现';
+    rows+=`<b>主机</b><span><span class="dot ok"></span> 卫星节点 → ${esc(hostShortAddr(to))}<button type="button" class="hm-mini-btn" onclick="openHostSettings()">切换</button></span>`;
+  }
   if(R&&(R.channels||[]).length) rows+=`<b>通道</b><span class="chans">${R.channels.map(c=>`<span title="${esc(c.err||c.serial||c.host||'')}" style="opacity:${c.ok?1:.45};margin-right:8px;white-space:nowrap"><span class="dot ${c.ok?(c.relay?'relay':'ok'):''}"></span> ${esc(c.label)}${c.ok&&(c.host||c.serial)?' <span class="muted">'+esc(c.host||c.serial)+'</span>':''}</span>`).join('')}</span>`;
   if(!d.self&&t.ip&&!t.online&&t.lastSeen) rows+=`<b>组网</b><span>Tailscale 最后在线 ${ago(t.lastSeen)}</span>`;
   if(a.state){
@@ -1291,9 +1689,9 @@ function devCard(d){
     ${hasTs?`<span class="dev-sw" title="${esc(tsTip)}"><span>Tailscale</span><div class="sw sm${t.online?' on':''}${tsCan?'':' dis'}" onclick="${tsCan?`act('tailscale','toggle','${d.id}',{on:${!t.online}})`:`toast('${esc(tsTip)}',true)`}"></div></span>`:''}
     ${!d.self?`<span class="dev-sw" title="开启后，这台设备收到通知会同步到全部在线设备；关闭则不同步"><span>通知同步</span><div class="sw sm${notifOn?' on':''}" onclick="act('starlink','setNotifSync','${d.id}',{on:${!notifOn}})"></div></span>`:''}
   </div>`;
-  return `<div class="glass card dev ${on?'':'off'}">
+  return `<div class="glass card dev ${on?'':'off'}${hRole==='host'?' is-host':''}">
     <div class="top" title="点开看这台设备的详细信息和设置" onclick="dtOpen('${d.id}')"><div class="ico">${I(d.type)}</div><div style="flex:1;min-width:0"><div class="ttl">${esc(d.name)}${d.discovered?' <span class="muted">· 新发现</span>':''}</div>
-      <div class="sub">${esc([t.os,t.ip].filter(Boolean).join(' · '))}</div></div>${batt}${chip}</div>
+      <div class="sub">${esc([t.os,t.ip].filter(Boolean).join(' · '))}</div></div>${roleChip}${batt}${chip}</div>
     ${rows?`<div class="kv">${rows}</div>`:''}
     ${swRow}
     ${show?`<div class="acts">${d.self?'':(cp.role==='agent'?'':B('cast','投屏',`act('adb','mirror','${d.id}')`,ca,'adb 没连上'))}${d.self?'':(cp.role==='agent'?'':B('text','文字',`ask('${d.id}')`,ck))}${d.self?'':(cp.role==='agent'?B('clip','剪贴板',`act('clip','push','${d.id}')`,ag,'群星代理没在线'):B('clip','剪贴板',`act(kOf('${d.id}'),'sendClipboard','${d.id}')`,ck))}${!d.self&&cp.role==='phone'?B('clip','测剪贴板',`act('clip','testSync','${d.id}')`,1,'实测电脑到手机剪贴板同步'):''}${d.self?'':B('file','文件',`pick('${d.id}')`,ck||ca||ag)}${d.self?'':(cp.role==='agent'?'':B('bell','响铃',`act(kOf('${d.id}'),'ring','${d.id}')`,ck))}${d.self?'':(cp.role==='agent'?'':B('ping','Ping',`act(kOf('${d.id}'),'ping','${d.id}',{msg:'来自群星的问候 ✦'})`,ck))}${!d.self&&a.state&&!ca?B('retry','连 ADB',`act('adb','connect','${d.id}')`,1):''}${!d.self&&(d.type==='phone'||d.type==='pad'||a.state)?B('link','无线 ADB',`goTab('wadb')`,1,'打开无线 ADB 配对与 App 更新'):''}${!d.self&&slId&&sl.pair==='peer'?B('link','接受',`act('starlink','accept',null,{id:'${slId}'})`,1)+B('x','拒绝',`act('starlink','reject',null,{id:'${slId}'})`,1):''}${!d.self&&slId&&sl.pair==='none'&&sl.online?B('link','配对星链',`act('starlink','pair',null,{id:'${slId}'})`,1):''}${!d.self&&k.id&&!k.paired&&k.reachable?B('link','配对 KDE',`act('kde','pair','${d.id}')`,1):''}</div>`:''}
@@ -1318,10 +1716,13 @@ function drawConsole(devs){
   const A=S.adapters||{}, ts=A.tailscale||{}, br=sys.bridge||{}, adbDev=devs.filter(d=>d.adb);
   const adbOn=adbDev.filter(d=>d.adb&&d.adb.state==='connected').length;
   const tsOn=ts.ok&&ts.note&&ts.note.backend==='Running';
-  const hero=$('#con-hero');
+  const hero=$('#con-hero'), H=(S&&S.host)||{};
   if(hero){
+    const hubRoleTitle=H.role==='host'?'✦ 常驻主机':(H.role==='satellite'?'◎ 卫星节点':'群星中台');
+    const hubRoleVal=H.role==='host'?(hostShortAddr(H.publicUrl||H.internalUrl)||('v'+(S.version||''))):(H.role==='satellite'?('→ '+(hostShortAddr(H.publicUrl||H.internalUrl)||'自动')):`v${S.version||''} · ${Math.round((sys.uptime||0)/60)}m`);
+    const hubRoleCol=H.role==='host'?'#ffe29e':(H.role==='satellite'?'#a8e2ff':'');
     hero.innerHTML=
-      `<div class="con-kpi"><span class="ck-k"><img class="ui-ico" src="/icons/ui/core.svg" alt="">群星中台</span><span class="ck-v">v${esc(S.version||'')} · ${Math.round((sys.uptime||0)/60)}m</span></div>`+
+      `<div class="con-kpi" style="cursor:pointer" onclick="openHostSettings()" title="点击配置主机模式"><span class="ck-k"><img class="ui-ico" src="/icons/ui/core.svg" alt="">${hubRoleTitle}</span><span class="ck-v"${hubRoleCol?` style="color:${hubRoleCol}"`:''}>${esc(hubRoleVal)}</span></div>`+
       `<div class="con-kpi"><span class="ck-k"><img class="ui-ico" src="/icons/ui/tablet.svg" alt="">ADB 设备</span><span class="ck-v" style="color:${adbOn?'var(--ok)':'var(--faint)'}">${adbOn}/${adbDev.length} 在线</span></div>`+
       `<div class="con-kpi"><span class="ck-k"><img class="ui-ico" src="/icons/ui/mesh.svg" alt="">Tailscale</span><span class="ck-v" style="color:${tsOn?'var(--ok)':'var(--faint)'}">${tsOn?(esc((ts.note||{}).tailnet||'运行中')):'未开启'}</span></div>`+
       `<div class="con-kpi"><span class="ck-k"><img class="ui-ico" src="/icons/ui/ai.svg" alt="">AI 桥接</span><span class="ck-v" style="color:${br.alive?'var(--ok)':'var(--faint)'}">${br.alive?'运行中':'未运行'}</span></div>`;
@@ -1344,8 +1745,12 @@ function drawConsole(devs){
   // 服务状态（1:1 保持全部行与操作按钮）
   const row=(st,name,detail,btn='')=>`<div class="row"><span class="dot ${st}"></span><div class="main"><div>${name}</div><div>${detail}</div></div>${btn}</div>`;
   if($('#svc-sum')) $('#svc-sum').textContent=`${adbOn} 台 ADB · ${tsOn?'Tailscale 在线':'仅局域网'}`;
+  const scCnt=Array.isArray(H.shareScopes)?H.shareScopes.length:5;
+  const hostDetail=H.role==='host'
+    ?`✦ 常驻主机 · ${esc(hostShortAddr(H.internalUrl||''))}${H.publicUrl?' / '+esc(hostShortAddr(H.publicUrl)):''} · 共享 ${scCnt} 项服务 · 星链 :${H.starlinkPort||1716}${H.relay?' · 中继开':''}${H.activeTokens?` · ${H.activeTokens} 张门禁卡`:''}`
+    :(H.role==='satellite'?`◎ 卫星模式 → ${esc(hostShortAddr(H.publicUrl||H.internalUrl||'自动'))} · 已托管 ${scCnt} 项共享服务`:`v${esc(S.version||'')} · 已运行 ${Math.round((sys.uptime||0)/60)} 分钟 · ${esc(sys.host||'')}`);
   $('#svc').innerHTML=
-    row('ok','群星中台',`v${esc(S.version||'')} · 已运行 ${Math.round((sys.uptime||0)/60)} 分钟 · ${esc(sys.host||'')}`)+
+    row('ok',H.role==='host'?'群星中台（常驻主机）':(H.role==='satellite'?'群星中台（卫星节点）':'群星中台'),hostDetail,`<button class="btn" onclick="openHostSettings()">主机设置</button>`)+
     row(tsOn?'ok':'bad','Tailscale',ts.ok?`${esc((ts.note||{}).backend)} · ${esc((ts.note||{}).tailnet||'')}`:esc(ts.error||''),ts.ok?`<button class="btn" onclick="act('tailscale','toggle',null,{on:${!tsOn}})">${tsOn?'关闭':'开启'}</button>`:'')+
     row((A.kde||{}).ok?'ok':'bad','KDE Connect',(A.kde||{}).ok?'守护进程正常':esc((A.kde||{}).error||''),(A.kde||{}).ok?`<button class="btn" onclick="act('kde','refresh')">刷新</button>`:'')+
     adbDev.map(d=>row(d.adb.state==='connected'?'ok':d.adb.state==='unauthorized'?'bad':'', 'ADB · '+esc(d.name),
@@ -1377,8 +1782,10 @@ function drawConsole(devs){
 function render(){
   try{ navNeeds(); }catch(e){}
   if(!S) return;
+  try{ drawHeaderHost(); }catch(e){}
+  try{ drawHostContexts(); }catch(e){}
   const devs=visibleDevs(Object.values(S.devices||{})), ord={pc:0,pad:1,phone:2};
-  devs.sort((a,b)=>(b.self-a.self)||((ord[a.type]??9)-(ord[b.type]??9))||(a.discovered-b.discovered));
+  devs.sort((a,b)=>((hostInfoOf(b)==='host')-(hostInfoOf(a)==='host'))||(b.self-a.self)||((ord[a.type]??9)-(ord[b.type]??9))||(a.discovered-b.discovered));
   drawMap(devs);
   $('#devs').innerHTML=devs.map(devCard).join('');
   try{drawUsage(devs);}catch(e){} try{drawConsole(devs);}catch(e){} try{drawCaption();}catch(e){} try{drawStudy();}catch(e){} try{drawWadb();}catch(e){} try{drawSum();}catch(e){} try{drawVocab();}catch(e){} try{drawMemory();}catch(e){} try{drawStarlink();}catch(e){} try{drawLocalSend();}catch(e){} try{drawCtl();}catch(e){} try{drawAlerts();}catch(e){} try{drawEcoStudy();}catch(e){} try{if($('#plugins')&&$('#plugins').classList.contains('on')) renderEcoCenter();}catch(e){}
@@ -1664,7 +2071,9 @@ window.addEventListener('pageshow',()=>{ pullState(); if(!_es||_es.readyState!==
 let slLastChat='';
 function drawStarlink(){
   const n=((S.adapters||{}).starlink||{}).note; if(!n||!$('#sldevs')) return;
-  $('#slme').textContent=n.me.name+' · TCP '+n.me.port;
+  const meRole=n.me&&n.me.role==='host'?'✦ 常驻主机 · ':'';
+  const meRelay=n.me&&n.me.relay?' · 中继开':'';
+  $('#slme').textContent=meRole+n.me.name+' · TCP '+n.me.port+meRelay;
   if($('#slble')){
     const b=n.ble||{};
     const bMap={poweredOn:'扫描中',poweredOff:'未开启',unauthorized:'未授权',unsupported:'不支持',resetting:'重置中',off:'未启动',unknown:'检测中'};
@@ -1756,14 +2165,14 @@ function ctlPickPermDev(id){ ctlPermDevId=id||''; ctlLoadPerms(true); }
 function ctlScrollWadb(){ const el=$('#ctl-wadb-anchor'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); }
 function ctlRenderPermItems(items, opts){
   opts=opts||{};
-  const isMac=!!opts.isMac, devId=opts.device||'', adbOnline=opts.adbOnline!==false;
-  const stText=s=>s==='ok'?(isMac?'已授权':'正常'):(s==='warn'?(isMac?'待开启':'待优化'):(isMac?'未授权':'未开启'));
+  const isMac=!!opts.isMac, isDesktop=!!(opts.isDesktop||isMac), devId=opts.device||'', adbOnline=opts.adbOnline!==false;
+  const stText=s=>s==='ok'?(isMac?'已授权':'正常'):(s==='warn'?(isDesktop?'待开启':'待优化'):(isMac?'未授权':'未开启'));
   const stCls=s=>s==='ok'?' ok':(s==='warn'?' warn':' err');
   return (items||[]).map(it=>{
     let actBtn='';
-    if(isMac&&it.settingKey){
+    if(isDesktop&&it.settingKey){
       actBtn=`<button class="btn${it.status!=='ok'?' pri':''}" style="padding:3px 9px;font-size:11.5px" onclick="ctlOpenMacPerm('${esc(it.settingKey)}')">${it.status==='ok'?'系统设置':'去系统设置'}</button>`;
-    } else if(!isMac){
+    } else if(!isDesktop){
       if(!adbOnline&&it.id==='wadb'){
         actBtn=`<button class="btn pri" style="padding:3px 9px;font-size:11.5px" onclick="ctlScrollWadb()">去连无线 ADB</button>`;
       } else if(adbOnline&&it.fixable&&it.status!=='ok'){
@@ -1807,14 +2216,16 @@ function ctlRenderPerms(rep){
     }
     listEl.innerHTML=ctlRenderPermItems(rep.items,{isMac:false,device:rep.device,adbOnline:rep.adbOnline});
   } else {
-    const isMac=rep.platform==='darwin';
-    if(titleEl) titleEl.textContent=isMac?'星枢 · Mac 本机权限检测':'星枢 · 本机权限检测';
+    const isMac=rep.platform==='darwin', isWin=rep.platform==='win32', isDesktop=isMac||isWin;
+    if(titleEl) titleEl.textContent=isMac?'星枢 · Mac 本机权限检测':(isWin?'星枢 · Windows 本机环境与权限检测':'星枢 · 本机权限检测');
     if(subEl) subEl.textContent=isMac
       ?`检测当前 Mac（${rep.host||'本机'}）的辅助功能、自动化控制、系统通知、蓝牙 BLE、本地网络与工具链；缺失项可一键直达 macOS 系统设置。`
-      :`检测当前电脑（${rep.host||'本机'}）的群星运行环境与工具链状态。`;
+      :(isWin
+        ?`检测当前 Windows（${rep.host||'本机'}）的托盘小窗、系统通知、浏览器接力、蓝牙 BLE、本地网络与工具链；缺失项可一键直达 Windows 系统设置。`
+        :`检测当前电脑（${rep.host||'本机'}）的群星运行环境与工具链状态。`);
     if(devSel) devSel.style.display='none';
     if(fixAllBtn) fixAllBtn.style.display='none';
-    listEl.innerHTML=ctlRenderPermItems(rep.items,{isMac});
+    listEl.innerHTML=ctlRenderPermItems(rep.items,{isMac,isDesktop});
   }
 }
 async function ctlLoadPerms(force){
@@ -1890,14 +2301,19 @@ function drawCtl(){
   const sys=((S.adapters||{}).system||{}).note||{}, br=sys.bridge||{}, ts=sys.port||8787;
   const mcpBox=$('#ctlmcpbody'), mcpSt=$('#ctlmcpst');
   if(mcpBox){
+    const H=(S&&S.host)||{};
     const wd=devs.map(d=>{ const a=d.adb||{}; return `<span class="wdbadge" style="${a.state==='connected'?'border-color:#8fd3ff;color:#8fd3ff':'opacity:.55'}">${esc(d.name)}：${a.state==='connected'?(a.via==='usb'?'有线':a.via==='tailscale'?'Tailscale':'局域网'):'离线'}</span>`; }).join('');
     const tools=['devices','device_state','screen_read','tap','type_text','press_key','swipe','open_app','screenshot','background_screen','adb_shell','notifications','study_stats','list_actions','hub_action'];
-    if(mcpSt) mcpSt.textContent=br.alive?`Bridge 运行中${br.age!=null?' · '+br.age+'s 前心跳':''}`:'HTTP MCP 就绪';
-    mcpBox.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px">
-      <span class="wdbadge" style="border-color:var(--acc);color:var(--acc)">Streamable HTTP: http://127.0.0.1:${ts}/mcp</span>
+    const remoteMcp=(H.role==='host'&&H.publicUrl)?(H.publicUrl.replace(/\/+$/,'')+'/mcp'):'';
+    if(mcpSt) mcpSt.textContent=br.alive?`Bridge 运行中${br.age!=null?' · '+br.age+'s 前心跳':''}`:(remoteMcp?'✦ 远程 + 本机 MCP 就绪':'本机 HTTP MCP 就绪');
+    const hostMcpRow=remoteMcp
+      ?`<div class="hm-ctx-bar" style="margin-bottom:8px"><span>✦ <b>主机远程 MCP 已启用</b>：<code>${esc(remoteMcp)}</code>（外网或其他电脑上的 AI 需携带 <code>mcp</code> 独立门禁卡接入）</span><span class="grow"></span><button class="btn" style="padding:2px 8px;font-size:11.5px" onclick="copyMcpUrl(false)">复制远程 MCP</button><button class="btn pri" style="padding:2px 8px;font-size:11.5px" onclick="openHostTokens('mcp')">签发 AI 门禁卡</button></div>`
+      :`<div class="hm-ctx-bar muted-bar" style="margin-bottom:8px"><span>本机 MCP 仅限当前电脑（127.0.0.1）访问；如需外网或其他电脑上的 AI 远程控端，请先开启「主机模式」并签发 <code>mcp</code> 门禁卡。</span><span class="grow"></span><button class="btn" style="padding:2px 8px;font-size:11.5px" onclick="openHostSettings()">去开启主机模式</button></div>`;
+    mcpBox.innerHTML=`${hostMcpRow}<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px">
+      <span class="wdbadge" style="border-color:var(--acc);color:var(--acc)">本机 HTTP: http://127.0.0.1:${ts}/mcp</span>
       <span class="wdbadge" style="${br.alive?'border-color:#7ef0c0;color:#7ef0c0':'opacity:.6'}">${br.alive?'✓ 桥接在线':'○ 桥接未运行'}</span>
       ${br.alive?`<button class="btn" onclick="act('system','bridgeStop')">停止桥接</button>`:`<button class="btn" onclick="act('system','bridgeStart')">启动桥接</button>`}
-      <button class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('http://127.0.0.1:${ts}/mcp').then(()=>toast('已复制 MCP 地址'))">复制 MCP 地址</button>
+      <button class="btn" onclick="copyMcpUrl(true)">复制本机 MCP</button>
     </div>
     <div style="margin-bottom:8px"><span class="muted" style="font-size:11.5px;margin-right:6px">无线 ADB 状态：</span>${wd||'<span class="muted" style="font-size:11.5px">暂无安卓设备</span>'}</div>
     <div class="muted" style="font-size:11.5px;margin-bottom:4px">已暴露 MCP 工具（${tools.length} 个，参数统一使用 target）：</div>
@@ -2055,9 +2471,16 @@ function handleNotifyOpen(url){
       }
     } else if(p==='/vocab'||p==='/vocab.html'){ goTab('english'); engOpen('/vocab'); }
     else if(p==='/notebook'){ goTab('english'); engOpen('/notebook'); }
+    else if(p==='/voice'||h==='voice'){ goTab('voice'); }
     else if(p==='/music'){ goTab('music'); }
+    else if(h==='starlink'||h==='overview'){ goTab('overview'); }
+    else if(h==='control'||h==='wadb'){ goTab(h); }
+    else if(h==='plugins'||h==='settings'){ goTab(h); }
   }catch(e){}
 }
+window.addEventListener('message',e=>{
+  if(e.data==='pin:on'||e.data==='pin:off'||e.data==='open:voice') tell(e.data);
+});
 if(WV) WV.addEventListener('message',e=>{
   if(e.data==='shown'&&S) render();
   if(e.data&&e.data.type==='notify') handleNotifyOpen(e.data.url||'');
@@ -2065,7 +2488,7 @@ if(WV) WV.addEventListener('message',e=>{
 
 // ---------- 功能管理（三层：核心底座 / 跨端服务 / 扩展生态） ----------
 const FEAT_LAYER={link:['核心底座 · CORE','负责设备发现、4 路选路与星链加密传输（必需）'],service:['跨端服务 · SERVICE','建立在底座之上的通用共享与外部会话服务'],plugin:['扩展生态 · PLUGINS','按需插拔的个人效率与媒体模块，随时可开关']};
-const FEAT_NAME={reach:'选路',tailscale:'Tailscale 组网',adb:'ADB 安卓中控',starlink:'群星链接',kde:'KDE Connect（旧）',clip:'共享剪贴板',device:'设备详情 · 综合 · 权限管家',stats:'使用统计',music:'群星音乐',system:'控制台',maint:'维护工具',study:'学习计时',wallpaper:'视频壁纸',caption:'实时字幕',vocab:'单词复习',memory:'内存管家',shine:'群星闪耀',heal:'自愈重装',modules:'平板模块',location:'定位（已停用）',notebook:'英语笔记本',keys:'API 密钥（统一）',media:'媒体登录（Agent Reach）',handoff:'跨端接力',island:'安卓灵动岛',deck:'Stream Deck 快捷面板'};
+const FEAT_NAME={reach:'选路',tailscale:'Tailscale 组网',adb:'ADB 安卓中控',starlink:'群星链接',kde:'KDE Connect（旧）',clip:'共享剪贴板',device:'设备详情 · 综合 · 权限管家',stats:'使用统计',music:'群星音乐',system:'控制台',maint:'维护工具',study:'学习计时',wallpaper:'视频壁纸',caption:'实时字幕',vocab:'单词复习',memory:'内存管家',shine:'群星闪耀',heal:'自愈重装',modules:'平板模块',location:'定位（已停用）',notebook:'英语笔记本',voice:'录音转写（Subtitle Edit）',keys:'API 密钥（统一）',media:'媒体登录（Agent Reach）',handoff:'跨端接力',island:'安卓灵动岛',deck:'Stream Deck 快捷面板'};
 let FEAT=null;
 async function featLoad(){
   try{ const r=await (await fetch('/api/adapters',{cache:'no-store'})).json(); if(!r.ok) throw new Error(r.error); FEAT=r; featDraw(); $('#featst').textContent=''; }
@@ -2307,7 +2730,7 @@ function islRender(d){
     const pc=ho.pcTab;
     $('#isl-ho-hint').textContent=pc?(pc.title||pc.url)+(pc.positionText?' · '+pc.positionText:''):(ho.phoneTarget||'视频带时间戳 · 网页直达');
   }
-  if($('#isl-fg-hint')) $('#isl-fg-hint').textContent=(pdev&&pdev.fgAppName)?('当前 '+pdev.fgAppName):'';
+  if($('#isl-fg-hint')) $('#isl-fg-hint').textContent=(pdev&&pdev.fgAppName)?('当前 '+pdev.fgAppName):((pdev&&pdev.recentAppName)?('最近 '+pdev.recentAppName):'');
   const qa=$('#isl-quick-apps');
   if(qa){
     const apps=(d&&d.quickApps)||[{name:'微信',pkg:'com.tencent.mm',iconUrl:'/icons/apps/com.tencent.mm.png'},{name:'小红书',pkg:'com.xingin.xhs',iconUrl:'/icons/apps/com.xingin.xhs.png'},{name:'B站',pkg:'tv.danmaku.bili',iconUrl:'/icons/apps/tv.danmaku.bili.png'},{name:'抖音',pkg:'com.ss.android.ugc.aweme',iconUrl:'/icons/apps/com.ss.android.ugc.aweme.png'},{name:'知乎',pkg:'com.zhihu.android',iconUrl:'/icons/apps/com.zhihu.android.png'}];
@@ -2335,7 +2758,8 @@ async function islPoll(force){
 }
 async function islCmd(cmd,pkgOverride,nameOverride){
   const dev=(ISL_CUR&&ISL_CUR.device)||(ISL_SNAP&&ISL_SNAP.primaryDevice&&ISL_SNAP.primaryDevice.id)||'';
-  const pkg=pkgOverride!==undefined?pkgOverride:((ISL_CUR&&ISL_CUR.pkg)||(ISL_SNAP&&ISL_SNAP.primaryDevice&&ISL_SNAP.primaryDevice.fgPkg)||'');
+  // 点击「单窗当前 App」（无显式 pkgOverride）时传空 pkg，让后端实时读取手机当前前台 App，避免误开后台音乐或过期缓存
+  const pkg=pkgOverride!==undefined?pkgOverride:(cmd==='mirror_app'?'':((ISL_CUR&&ISL_CUR.pkg)||(ISL_SNAP&&ISL_SNAP.primaryDevice&&ISL_SNAP.primaryDevice.fgPkg)||''));
   if(!dev&&cmd!=='handoff_to_pc') return toast('没有已连接的手机设备',true);
   try{
     const body={device:dev,cmd,pkg};
@@ -2403,26 +2827,38 @@ function renderEcoCenter(){
   const mOk=mn.sites?Object.values(mn.sites).filter(x=>x&&x.loggedIn).length:0;
   const vn=(ads.vocab||{}).note||{};
   const vTodo=(vn.counts||{}).todo;
+  const von=(ads.voice||{}).note||{};
+  const voiceStat=von.total!=null?`已归档 ${von.total} 条${von.running?` · 转写中 ${von.running}`:''}${von.starlinkAuto?' · 星链自动转写开':''}`:'Subtitle Edit 自动转文字 · 目录归档';
+  const H=(S&&S.host)||{}, hScopes=Array.isArray(H.shareScopes)?H.shareScopes:['music','notebook','vocab','marks','voice'];
   const items=[
-    { tab:'plugins', need:'island', icon:'island', name:'安卓灵动岛 · 接力与单窗', src:'v1 接口', cls:'v1', stat:'媒体胶囊 · B站跳转 · 独立窗口', perms:['手机悬浮窗（B站胶囊 APK）','手机通知使用权（媒体）','ADB + scrcpy（单窗）','Mac 浏览器自动化（接力）'], desc:'实时同步手机正在播的音乐/视频、复制 B站链接弹出手机灵动岛跳转、一键跨端接力与单应用独立窗口。', onOpen:()=>islToggle(true), extraBtn:`<button class="btn" onclick="goTab('control');togglePermsDrawer(true)">查权限</button>` },
-    { tab:'deck', need:'deck', icon:'tablet', name:'Stream Deck 快捷面板', src:'v1 接口', cls:'v1', stat:'大按钮桌面控制台', perms:['免额外系统权限（走 /v1/ 总线）','同局域网或 Tailscale 可达'], desc:'平板/旧手机一键控媒体、接力、拉截图与单窗启动。', extraBtn:`<button class="btn" onclick="window.open('/deck','_blank')">独立页</button>` },
-    { tab:'music', need:'music', icon:'music', name:'群星音乐', src:'内置扩展', cls:'in', stat:'DLNA 遥控 · 同步歌词', perms:['本地网络（DLNA / FTP 传歌）','音乐服务端口可用'], desc:'局域网无线遥控播放、实时歌词与 FTP 传歌。', extraBtn:`<button class="btn" data-pc="1" onclick="open_('music')">独立窗</button>` },
-    { tab:'media', need:'media', icon:'media', name:'媒体登录中枢', src:'独立服务', cls:'svc', stat:mOk?`${mOk} 个平台已登录`:'19 平台共享会话', perms:['本机 Chrome / Playwright','19 平台首次扫码登录态'], desc:'统一管理 Agent Reach 浏览器登录态与风控状态。' },
-    { tab:'english', need:'notebook', icon:'english', name:'英语笔记本与词卡', src:'内置扩展', cls:'in', stat:vTodo!=null?`今日待背 ${vTodo} 词`:'双语字幕 · 间隔复习', perms:['欧路词典口令（生词本同步）','WebDAV 云同步 / 共享主机（可选）'], desc:'聚合收视频、双语精讲与欧路生词本间隔复习。' },
-    { tab:'cap', need:'caption', icon:'caption', name:'实时字幕', src:'内置扩展', cls:'in', stat:'离线语音转文字', perms:['Mac/PC 麦克风或系统音频捕获','本地离线语音识别模型'], desc:'跨端实时语音识别与悬浮双语字幕显示。' },
-    { tab:'mem', need:'memory', icon:'memory', name:'内存管家', src:'内置扩展', cls:'in', stat:'平板后台策略守护', perms:['平板 Root（Magisk / KernelSU）','无线或有线 ADB（策略下发）'], desc:'监控并按规则自动清理平板后台高占用进程。' },
+    { tab:'plugins', need:'island', icon:'island', name:'安卓灵动岛 · 接力与单窗', src:'v1 接口', cls:'v1', localOnly:true, stat:'媒体胶囊 · B站跳转 · 独立窗口', perms:['手机悬浮窗（B站胶囊 APK）','手机通知使用权（媒体）','ADB + scrcpy（单窗）','电脑浏览器接力（Mac 自动化 / Win UIA）'], desc:'实时同步手机正在播的音乐/视频、复制 B站链接弹出手机灵动岛跳转、一键跨端接力与单应用独立窗口。', onOpen:()=>islToggle(true), extraBtn:`<button class="btn" onclick="goTab('control');togglePermsDrawer(true)">查权限</button>` },
+    { tab:'voice', need:'voice', icon:'voice', name:'录音转写与目录归档', src:'内置扩展', cls:'in', scope:'voice', stat:voiceStat, perms:['本机 Subtitle Edit（Faster-Whisper-XXL）','手机星链分享音频可选自动入队','MCP 工具供 AI 检索文字稿'], desc:'多端上传录音或星链分享音频，静默调用 Subtitle Edit 转文字并按分类落盘、自动生成目录.md。', extraBtn:`<button class="btn" onclick="window.open('/voice','_blank')">独立页</button>` },
+    { tab:'deck', need:'deck', icon:'tablet', name:'Stream Deck 快捷面板', src:'v1 接口', cls:'v1', scope:'deck', stat:'大按钮桌面控制台', perms:['免额外系统权限（走 /v1/ 总线）','同局域网或 Tailscale 可达'], desc:'平板/旧手机一键控媒体、接力、拉截图与单窗启动。', extraBtn:`<button class="btn" onclick="window.open('/deck','_blank')">独立页</button>` },
+    { tab:'music', need:'music', icon:'music', name:'群星音乐', src:'内置扩展', cls:'in', scope:'music', stat:'DLNA 遥控 · 同步歌词', perms:['本地网络（DLNA / FTP 传歌）','音乐服务端口可用'], desc:'局域网无线遥控播放、实时歌词与 FTP 传歌。', extraBtn:`<button class="btn" data-pc="1" onclick="open_('music')">独立窗</button>` },
+    { tab:'media', need:'media', icon:'media', name:'媒体登录中枢', src:'独立服务', cls:'svc', localOnly:true, stat:mOk?`${mOk} 个平台已登录`:'19 平台共享会话', perms:['本机 Chrome / Playwright','19 平台首次扫码登录态'], desc:'统一管理 Agent Reach 浏览器登录态与风控状态。' },
+    { tab:'english', need:'notebook', icon:'english', name:'英语笔记本与词卡', src:'内置扩展', cls:'in', scope:'notebook', stat:vTodo!=null?`今日待背 ${vTodo} 词`:'双语字幕 · 间隔复习', perms:['欧路词典口令（生词本同步）','WebDAV 云同步 / 共享主机（可选）'], desc:'聚合收视频、双语精讲与欧路生词本间隔复习。' },
+    { tab:'cap', need:'caption', icon:'caption', name:'实时字幕', src:'内置扩展', cls:'in', localOnly:true, stat:'离线语音转文字', perms:['Mac/PC 麦克风或系统音频捕获','本地离线语音识别模型'], desc:'跨端实时语音识别与悬浮双语字幕显示。' },
+    { tab:'mem', need:'memory', icon:'memory', name:'内存管家', src:'内置扩展', cls:'in', localOnly:true, stat:'平板后台策略守护', perms:['平板 Root（Magisk / KernelSU）','无线或有线 ADB（策略下发）'], desc:'监控并按规则自动清理平板后台高占用进程。' },
   ];
   const onCnt=items.filter(it=>!it.need||!S||!ads||!!ads[it.need]).length;
   if($('#eco-count-badge')) $('#eco-count-badge').textContent=`${onCnt}/${items.length} 已启用`;
   box.innerHTML=items.map((it,i)=>{
     const on=!it.need||!S||!ads||!!ads[it.need];
     const pTags=(it.perms||[]).map(p=>`<span class="ep-tag">${esc(p)}</span>`).join('');
+    let hostTag='';
+    if(H.role==='host'&&it.scope&&hScopes.includes(it.scope)){
+      hostTag='<span class="hm-tag" title="因主机模式启用：此模块由本主机集中存放与运算，手机/卫星电脑共用同一份数据">✦ 主机共享</span>';
+    }else if(H.role==='satellite'&&it.scope&&hScopes.includes(it.scope)){
+      hostTag='<span class="hm-tag sat" title="卫星模式：此模块读写转发至常驻主机，本机不重复存一份">◎ 主机托管</span>';
+    }else if(H.role==='satellite'&&it.localOnly){
+      hostTag='<span class="hm-tag local" title="硬件级能力保留在当前电脑本地运行">本机执行</span>';
+    }
     return `<div class="eco-card">
       <div class="eco-top">
         <div class="eco-icon"><img class="ui-ico-lg" src="/icons/ui/${it.icon}.svg" alt=""></div>
         <div style="flex:1;min-width:0">
           <div style="font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it.name}</div>
-          <div style="margin-top:2px;display:flex;align-items:center;gap:6px"><span class="eco-badge ${it.cls}">${it.src}</span><span class="muted" style="font-size:11px">${on?'● 已启用':'未启用'}</span></div>
+          <div style="margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="eco-badge ${it.cls}">${it.src}</span>${hostTag}<span class="muted" style="font-size:11px">${on?'● 已启用':'未启用'}</span></div>
         </div>
       </div>
       <div class="eco-stat"><span>${esc(it.stat)}</span></div>
@@ -2471,6 +2907,284 @@ function copyV1Curl(){
   const txt='curl -s http://127.0.0.1:8787/v1/devices\ncurl -N "http://127.0.0.1:8787/v1/events?topics=device,media,clip,notif"\ncurl -s "http://127.0.0.1:8787/v1/devices/neo8/screen?width=900" -o screen.jpg';
   if(navigator.clipboard) navigator.clipboard.writeText(txt).then(()=>toast('已复制 v1 调用示例')).catch(()=>toast('复制失败',true));
   else toast('示例：curl http://127.0.0.1:8787/v1/devices');
+}
+
+/* ---------- 主机模式（常驻固定 IP / 域名）设置 ---------- */
+var HM_ROLE='standalone', HM_CFG=null, HM_TOKENS=[], HM_SCOPES=['music','notebook','vocab','marks','voice'];
+var HM_SCOPE_META=[
+  ['music','群星音乐','曲库与播控'],
+  ['notebook','英语笔记本','精讲与笔记'],
+  ['vocab','单词复习','生词本与间隔记忆'],
+  ['marks','标记收件箱','网页/视频收藏'],
+  ['voice','录音转写','主机算力转文字与归档'],
+  ['study','学习统计','多端学习时长汇总'],
+  ['deck','快捷面板','平板控制台入口'],
+  ['keys','密钥与配置','AI/服务口令共用']
+];
+var HM_SCOPE_LABEL={ device:'手机 / 平板', satellite:'卫星电脑', mcp:'AI / MCP', full:'完全权限', readonly:'只读' };
+var HM_HINTS={
+  standalone:'当前为「独立模式」：本机本地互联（星链、ADB、剪贴板、学习、音乐）全部照常运行，但下方依赖主机模式的跨网登录、星链中继、多端共享中心与独立门禁卡不会启用。',
+  host:'当前为「常驻主机」：本机将作为 24×7 中心节点，手机、平板与卫星电脑均可经双地址接入，并自动解锁跨网登录、星链中继、多端共享数据与独立设备门禁卡。',
+  satellite:'当前为「卫星机」：选中共享的功能会自动转发给常驻主机（在家优先局域网、离家自动走常驻地址），而本机 ADB、投屏、灵动岛与桌面剪贴板继续留在本地执行。'
+};
+function hmFeedback(msg,kind){
+  const el=$('#hm-msg'); if(!el) return;
+  if(!msg){ el.className='wd-feedback'; el.textContent=''; return; }
+  el.className='wd-feedback show'+(kind==='ok'?' ok':kind==='err'?' err':'');
+  el.textContent=msg;
+}
+function hmToggleOpt(el){
+  if(!el) return;
+  el.classList.toggle('on');
+  hmRenderCaps();
+}
+function hmToggleScope(k){
+  const idx=HM_SCOPES.indexOf(k);
+  if(idx>=0) HM_SCOPES.splice(idx,1); else HM_SCOPES.push(k);
+  hmRenderScopes();
+  hmRenderCaps();
+}
+function hmRenderScopes(){
+  const box=$('#hm-scopes'); if(!box) return;
+  const isSat=HM_ROLE==='satellite';
+  if($('#hm-scopes-title')) $('#hm-scopes-title').textContent=isSat?'哪些模块托管给常驻主机':'主机对外共享哪些功能';
+  if($('#hm-scopes-sub')) $('#hm-scopes-sub').textContent=isSat?'选中的模块自动读写常驻主机，取消选中则保留在这台卫星机本地':'选中的模块由常驻主机集中存放与运算，手机与卫星电脑共用同一份数据';
+  box.innerHTML=HM_SCOPE_META.map(([k,label,sub])=>{
+    const on=HM_SCOPES.includes(k);
+    return `<button type="button" class="hm-scope${isSat?' sat':''}${on?' on':''}" title="${esc(sub)}" onclick="hmToggleScope('${k}')">${on?'✓ ':'＋ '}${esc(label)}</button>`;
+  }).join('');
+}
+function hmRenderCaps(){
+  const box=$('#hm-cap-list'); if(!box) return;
+  const cur=hmCollect();
+  const isHost=cur.role==='host', isSat=cur.role==='satellite';
+  const pubShort=hostShortAddr(cur.publicUrl), intShort=hostShortAddr(cur.internalUrl);
+  const slHost=cur.starlinkHost||pubShort||intShort||'本机';
+  const slPort=cur.starlinkPort||1716;
+  const activeToks=(HM_TOKENS||[]).filter(t=>!t.revoked).length;
+  const scNames=HM_SCOPES.map(k=>(HM_SCOPE_META.find(x=>x[0]===k)||[k,k])[1]);
+  const sub=$('#hm-cap-sub');
+  if(sub){
+    sub.textContent=isHost?'以下 6 项能力因本机设为「常驻主机」而生效，开关变化会即时预览'
+      :(isSat?'卫星机自动连接常驻主机享用以下能力，同时保留本机硬件控制':'切到「设为常驻主机」即可开启以下能力（单机模式下默认不启用）');
+  }
+  const caps=[
+    {
+      title:'双地址选路 & 跨网登录页',
+      dep:isHost?'主机解锁':'依赖主机',
+      desc:'在家自动走局域网直连（快且不绕公网），离家自动切常驻地址；跨网打开面板受登录页与防爆破保护。',
+      cls:isHost?(cur.allowPublic?'active':''):(isSat?'sat':'locked'),
+      dot:isHost?(cur.allowPublic?'ok':'relay'):(isSat?'ok':''),
+      st:isHost?(cur.allowPublic?`已随主机启用${intShort||pubShort?' · '+[intShort,pubShort].filter(Boolean).join(' / '):''}`:'已关闭跨网登录（仅限本机与 Tailnet）')
+        :(isSat?`自动选路 → ${[intShort,pubShort].filter(Boolean).join(' / ')||'请填写主机地址'}`:'需设为主机后开启（单机仅本机/Tailnet）')
+    },
+    {
+      title:'星链常驻锚点 & 跨网中继',
+      dep:isHost?'主机解锁':'依赖主机',
+      desc:'手机/电脑主动连向主机固定端口（:'+slPort+'）；异地自动经主机中转聊天与剪贴板，回同 Wi-Fi 后自动通知升级直连。',
+      cls:isHost?(cur.relay?'active':''):(isSat?'sat':'locked'),
+      dot:isHost?(cur.relay?'ok':'relay'):(isSat?'ok':''),
+      st:isHost?(cur.relay?`已随主机启用 · ${slHost}:${slPort} 中继开`:`仅固定接入（${slHost}:${slPort} · 中继已关）`)
+        :(isSat?`已指向主机锚点 · ${slHost}:${slPort}`:'需设为主机后开启（单机仅局域网/直连）')
+    },
+    {
+      title:'多端共享数据与算力中心',
+      dep:isHost?'主机提供':(isSat?'主机托管':'依赖主机'),
+      desc:'把音乐、英语笔记本、单词复习、录音转写等集中在一台主机上，多设备读写同一份数据不冲突。',
+      cls:isHost?(scNames.length?'active':''):(isSat?(scNames.length?'sat':''):'locked'),
+      dot:isHost?(scNames.length?'ok':''):(isSat?(scNames.length?'ok':''):''),
+      st:isHost?(scNames.length?`对外共享 ${scNames.length} 项：${scNames.slice(0,3).join('、')}${scNames.length>3?' 等':''}`:'未勾选任何共享模块')
+        :(isSat?(scNames.length?`已托管 ${scNames.length} 项至主机`:'全部保留在本机'):'单机独享（设主机后可多端共用）')
+    },
+    {
+      title:'独立设备门禁卡（单独吊销）',
+      dep:'仅主机模式',
+      desc:'给手机、Mac、AI 各签发一张 sdt_… 独立凭证；设备丢失或停用时单独作废，不必更换全家主口令。',
+      cls:isHost?'active':(isSat?'sat':'locked'),
+      dot:isHost?'ok':(isSat?'ok':''),
+      st:isHost?`已启用 · 当前有效 ${activeToks} 张门禁卡`:(isSat?'在下方填入主机签发的卫星凭证':'仅主机模式可用'),
+      act:isHost?`<button type="button" class="hm-mini-btn" onclick="openHostTokens('device')">去签发</button>`:''
+    },
+    {
+      title:'远程 AI（MCP）与跨端总线',
+      dep:'主机解锁外网',
+      desc:'支持外网或其他电脑上的 Claude / AI 工具经主机地址 + mcp 门禁卡远程读屏、控端、查学习与录音。',
+      cls:isHost?(cur.publicUrl?'active':''):(isSat?'sat':'locked'),
+      dot:isHost?(cur.publicUrl?'ok':'relay'):(isSat?'ok':''),
+      st:isHost?(cur.publicUrl?`远程 MCP 就绪 · ${pubShort}/mcp`:'填写常驻访问地址后解锁远程 MCP')
+        :(isSat?'本机与主机 MCP 均可独立接入':'单机仅限本机 127.0.0.1 访问'),
+      act:(isHost&&cur.publicUrl)?`<button type="button" class="hm-mini-btn" onclick="copyMcpUrl(false)">复制 MCP</button>`:''
+    },
+    {
+      title:'无头服务器模式（VPS / NAS）',
+      dep:'仅主机模式',
+      desc:'部署在无图形界面的 Linux 服务器时，自动停用桌面剪贴板监听、前台窗口识别、弹窗与热重载退出。',
+      cls:isHost?(cur.headless?'active':''):'locked',
+      dot:isHost?(cur.headless?'ok':''):'',
+      st:isHost?(cur.headless?'无头服务器模式运行中':'桌面主机模式（保留本机桌面体验）'):'仅主机模式可用（普通电脑无需开启）'
+    }
+  ];
+  box.innerHTML=caps.map(c=>`<div class="hm-cap ${c.cls}">
+    <div class="hm-cap-h"><span>${esc(c.title)}</span><span class="hm-cap-dep">${esc(c.dep)}</span></div>
+    <div class="hm-cap-d">${esc(c.desc)}</div>
+    <div class="hm-cap-f"><span class="dot ${c.dot}"></span><span style="flex:1">${esc(c.st)}</span>${c.act||''}</div>
+  </div>`).join('');
+}
+function hmCopySatGuide(){
+  const c=hmCollect();
+  const lines=[
+    '【群星 · 卫星机接入信息】',
+    '在另一台电脑打开 群星 → 设置 → 主机模式 → 选择「连向常驻主机（卫星机）」：',
+    c.publicUrl?('1. 常驻访问地址：'+c.publicUrl):'',
+    c.internalUrl?('2. 家里局域网地址：'+c.internalUrl):'',
+    '3. 星链固定地址：'+(c.starlinkHost||hostShortAddr(c.publicUrl||c.internalUrl)||'')+':'+(c.starlinkPort||1716),
+    '4. 接入凭证：在主机下方「独立设备门禁卡」选「卫星电脑」签发一张填入即可'
+  ].filter(Boolean).join('\n');
+  if(navigator.clipboard) navigator.clipboard.writeText(lines).then(()=>toast('已复制卫星机接入指引')).catch(()=>toast('复制失败',true));
+  else toast(lines);
+}
+function hmRenderOnboard(cfg){
+  const box=$('#hm-onboard-box'), rows=$('#hm-onboard-rows');
+  if(!box||!rows) return;
+  if(!cfg||cfg.role!=='host'){ box.style.display='none'; return; }
+  box.style.display='';
+  const pub=cfg.publicUrl||'', intr=cfg.internalUrl||'', best=pub||intr;
+  const slHost=cfg.effectiveStarlinkHost||hostShortAddr(best)||'本机 IP';
+  const slPort=cfg.starlinkPort||1716;
+  const mcpUrl=pub?(pub.replace(/\/+$/,'')+'/mcp'):'';
+  rows.innerHTML=
+    `<div class="hm-ob-row"><span class="hm-ob-k">1. 手机 / 平板面板</span><span class="hm-ob-v">${best?`浏览器或群星安卓壳打开 <code>${esc(best)}</code>${intr&&pub?`（在家自动优先 <code>${esc(hostShortAddr(intr))}</code>）`:''}`:'请先在上方填写常驻地址并保存'}</span>${best?`<button type="button" class="btn" style="padding:2px 8px;font-size:11.5px" onclick="copyHostAddr('${esc(best.replace(/'/g,''))}')">复制地址</button>`:''}</div>`+
+    `<div class="hm-ob-row"><span class="hm-ob-k">2. 群星链接星链</span><span class="hm-ob-v">手机与本主机同网配对一次，即自动记住主机坐标 <code>${esc(slHost)}:${slPort}</code>，离家也能主动回连。</span></div>`+
+    `<div class="hm-ob-row"><span class="hm-ob-k">3. 另一台电脑（Mac）</span><span class="hm-ob-v">在 Mac 群星「设置 → 主机模式」选<b>连向常驻主机</b>，填上方地址并配一张 <code>卫星电脑</code> 门禁卡。</span><button type="button" class="btn" style="padding:2px 8px;font-size:11.5px" onclick="hmCopySatGuide()">复制接入指引</button><button type="button" class="btn pri" style="padding:2px 8px;font-size:11.5px" onclick="openHostTokens('satellite')">发卫星卡</button></div>`+
+    `<div class="hm-ob-row"><span class="hm-ob-k">4. 远程 AI（MCP）</span><span class="hm-ob-v">${mcpUrl?`接入地址 <code>${esc(mcpUrl)}</code>，请求头带 <code>mcp</code> 门禁卡即可远程控端与查资料。`:'填写常驻访问地址后即可解锁远程 AI 接入'}</span>${mcpUrl?`<button type="button" class="btn" style="padding:2px 8px;font-size:11.5px" onclick="copyMcpUrl(false)">复制 MCP</button><button type="button" class="btn" style="padding:2px 8px;font-size:11.5px" onclick="openHostTokens('mcp')">发 AI 卡</button>`:''}</div>`;
+}
+function hmPickRole(role){
+  HM_ROLE=role||'standalone';
+  $$('#hm-roles [data-hmr]').forEach(b=>b.classList.toggle('on',b.dataset.hmr===HM_ROLE));
+  if($('#hm-hint')) $('#hm-hint').textContent=HM_HINTS[HM_ROLE]||'';
+  if($('#hm-fields')) $('#hm-fields').style.display=HM_ROLE==='standalone'?'none':'';
+  if($('#hm-host-opts')) $('#hm-host-opts').style.display=HM_ROLE==='host'?'':'none';
+  if($('#hm-token-wrap')) $('#hm-token-wrap').style.display=HM_ROLE==='satellite'?'':'none';
+  if($('#hm-tokens-box')) $('#hm-tokens-box').style.display=HM_ROLE==='host'?'':'none';
+  if($('#hm-onboard-box')) $('#hm-onboard-box').style.display=(HM_ROLE==='host'&&HM_CFG&&HM_CFG.role==='host')?'':'none';
+  hmRenderScopes();
+  hmRenderCaps();
+}
+function hmRenderStatus(cfg,tokens){
+  if(Array.isArray(tokens)) HM_TOKENS=tokens;
+  const badge=$('#hm-badge');
+  if(badge&&cfg){
+    if(cfg.role==='host'){ badge.className='wdbadge ok'; badge.textContent='✦ 常驻主机'+(cfg.headless?' · 无头':''); }
+    else if(cfg.role==='satellite'){ badge.className='wdbadge ok'; badge.textContent='◎ 卫星机'; }
+    else{ badge.className='wdbadge'; badge.textContent='独立模式'; }
+  }
+  hmRenderOnboard(cfg);
+  hmRenderCaps();
+  const list=$('#hm-tok-list');
+  if(list&&Array.isArray(HM_TOKENS)){
+    if(!HM_TOKENS.length){ list.innerHTML='<div class="muted" style="font-size:11.5px">尚未签发独立设备门禁卡（当前兼容主口令登录；给每台设备单独发卡更安全）</div>'; return; }
+    list.innerHTML=HM_TOKENS.map(t=>`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 9px;border-radius:8px;background:rgba(255,255,255,.035);border:1px solid var(--edge);font-size:12px${t.revoked?';opacity:.45':''}"><b>${esc(t.name)}</b><span class="chip">${esc(HM_SCOPE_LABEL[t.scope]||t.scope)}</span><code style="font-family:var(--mono);font-size:11px;opacity:.75">${esc(t.prefix)}</code>${t.lastUsedAt?`<span class="muted" style="font-size:11px">最近使用 ${ago(t.lastUsedAt)}</span>`:''}<span class="grow"></span>${t.revoked?'<span class="muted">已吊销</span>':`<button type="button" class="btn" style="padding:2px 8px;font-size:11px;color:#ff9b9b" onclick="hmRevokeToken('${esc(t.id)}')">吊销</button>`}</div>`).join('');
+  }
+}
+function hmCollect(){
+  return {
+    role:HM_ROLE,
+    publicUrl:($('#hm-pub')?.value||'').trim(),
+    internalUrl:($('#hm-int')?.value||'').trim(),
+    starlinkHost:($('#hm-slhost')?.value||'').trim(),
+    starlinkPort:Number($('#hm-slport')?.value??1716),
+    token:$('#hm-token')?.value||'',
+    shareScopes:HM_SCOPES.slice(),
+    allowPublic:$('#hm-allowpub')?.classList.contains('on')!==false,
+    trustProxy:$('#hm-proxy')?.classList.contains('on')!==false,
+    relay:$('#hm-relay')?.classList.contains('on')!==false,
+    headless:$('#hm-headless')?.classList.contains('on')===true,
+    strictAuth:$('#hm-strict')?.classList.contains('on')===true
+  };
+}
+async function loadHostMode(){
+  if(!$('#host-mode-card')) return;
+  try{
+    const r=await fetch('/api/host').then(x=>x.json());
+    if(!r||!r.ok||!r.config) return;
+    const c=r.config; HM_CFG=c; HM_TOKENS=r.tokens||[];
+    HM_SCOPES=Array.isArray(c.shareScopes)?c.shareScopes.slice():['music','notebook','vocab','marks','voice'];
+    if($('#hm-pub')) $('#hm-pub').value=c.publicUrl||'';
+    if($('#hm-int')) $('#hm-int').value=c.internalUrl||'';
+    if($('#hm-slhost')) $('#hm-slhost').value=c.starlinkHost||'';
+    if($('#hm-slport')) $('#hm-slport').value=String(c.starlinkPort??1716);
+    if($('#hm-token')){ $('#hm-token').value=''; $('#hm-token').placeholder=c.hasToken?'已保存凭证（留空则保持不变）':'sdt_… 或主机主口令'; }
+    if($('#hm-allowpub')) $('#hm-allowpub').classList.toggle('on',c.allowPublic!==false);
+    if($('#hm-proxy')) $('#hm-proxy').classList.toggle('on',c.trustProxy!==false);
+    if($('#hm-relay')) $('#hm-relay').classList.toggle('on',c.relay!==false);
+    if($('#hm-headless')) $('#hm-headless').classList.toggle('on',!!c.headless);
+    if($('#hm-strict')) $('#hm-strict').classList.toggle('on',!!c.strictAuth);
+    if($('#hm-adv')&&(c.headless||c.strictAuth)) $('#hm-adv').open=true;
+    hmPickRole(c.role||'standalone');
+    hmRenderStatus(c,r.tokens||[]);
+  }catch(e){ hmFeedback('读取主机模式配置失败：'+e.message,'err'); }
+}
+async function hmSave(){
+  hmFeedback('正在保存主机模式设置…');
+  try{
+    const r=await fetch('/api/host',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify(hmCollect())}).then(x=>x.json());
+    if(!r.ok) throw new Error(r.error||'保存失败');
+    HM_CFG=r.config;
+    if(Array.isArray(r.config.shareScopes)) HM_SCOPES=r.config.shareScopes.slice();
+    if($('#hm-token')){ $('#hm-token').value=''; $('#hm-token').placeholder=r.config.hasToken?'已保存凭证（留空则保持不变）':'sdt_… 或主机主口令'; }
+    hmRenderScopes();
+    hmRenderStatus(r.config,r.tokens||[]);
+    const roleCn={standalone:'独立模式',host:'常驻主机',satellite:'卫星机'}[r.config.role]||r.config.role;
+    hmFeedback('已保存至 data/host.json 并立即生效（当前角色：'+roleCn+'）','ok');
+    toast('主机模式设置已保存');
+    pullState();
+  }catch(e){ hmFeedback('保存失败：'+e.message,'err'); toast(e.message,true); }
+}
+async function hmTest(){
+  const btn=$('#hm-test-btn'); if(btn) btn.disabled=true;
+  hmFeedback('正在同时探测 HTTP(S) 面板与星链 TCP 端口…');
+  try{
+    const r=await fetch('/api/host/test',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify(hmCollect())}).then(x=>x.json());
+    hmFeedback(r.msg||(r.ok?'连通正常':'连通失败'),r.ok?'ok':'err');
+    toast(r.msg||(r.ok?'连通正常':'连通失败'),!r.ok);
+  }catch(e){ hmFeedback('测试异常：'+e.message,'err'); toast(e.message,true); }
+  finally{ if(btn) btn.disabled=false; }
+}
+async function hmReset(){
+  if(!confirm('确定恢复单机独立模式？跨网登录页、星链中继与多端共享将停用；已签发的设备门禁卡记录会保留。')) return;
+  try{
+    const r=await fetch('/api/host',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({clear:true})}).then(x=>x.json());
+    if(!r.ok) throw new Error(r.error||'重置失败');
+    hmFeedback('已恢复单机独立模式','ok');
+    toast('已恢复独立模式');
+    loadHostMode();
+    pullState();
+  }catch(e){ hmFeedback('重置失败：'+e.message,'err'); toast(e.message,true); }
+}
+async function hmCreateToken(){
+  const name=($('#hm-tok-name')?.value||'').trim(), scope=$('#hm-tok-scope')?.value||'device';
+  const box=$('#hm-tok-new');
+  try{
+    const r=await fetch('/api/host/tokens',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({name,scope})}).then(x=>x.json());
+    if(!r.ok) throw new Error(r.error||'签发失败');
+    if($('#hm-tok-name')) $('#hm-tok-name').value='';
+    const safeTok=String(r.token||'').replace(/'/g,'');
+    if(box){ box.className='wd-feedback show ok'; box.innerHTML=`<span>请立即复制该门禁卡（只显示一次）：<code style="font-family:var(--mono);user-select:all">${esc(r.token)}</code></span> <button type="button" class="hm-mini-btn" onclick="copyHostAddr('${esc(safeTok)}')">复制</button>`; }
+    if(navigator.clipboard) navigator.clipboard.writeText(r.token).catch(()=>{});
+    hmRenderStatus(HM_CFG,r.tokens||[]);
+    pullState();
+    toast('已签发独立设备门禁卡并尝试复制');
+  }catch(e){ if(box){ box.className='wd-feedback show err'; box.textContent=e.message; } toast(e.message,true); }
+}
+async function hmRevokeToken(id){
+  if(!confirm('确定吊销该设备门禁卡？对应设备将无法继续访问本主机。')) return;
+  try{
+    const r=await fetch('/api/host/tokens/revoke',{method:'POST',headers:{'Content-Type':'application/json','X-Starry':'1'},body:JSON.stringify({id})}).then(x=>x.json());
+    if(!r.ok) throw new Error(r.error||'吊销失败');
+    toast('已吊销设备门禁卡');
+    loadHostMode();
+    pullState();
+  }catch(e){ toast(e.message,true); }
 }
 
 /* ---------- 通用 WebDAV 云同步设置 ---------- */

@@ -6,6 +6,7 @@ const Adapter = require('../../lib/adapter');
 const fs = require('fs');
 const path = require('path');
 const mac = process.platform === 'darwin' ? require('../../lib/mac') : null;
+const win = process.platform === 'win32' ? require('../../lib/win') : null;
 
 const APP_ICONS_DIR = path.join(__dirname, '..', '..', 'ui', 'icons', 'apps');
 function iconUrlOf(pkg) {
@@ -131,8 +132,9 @@ class HandoffAdapter extends Adapter {
   }
 
   async currentPcTab() {
-    if (mac && mac.frontBrowserTab) {
-      const tab = await mac.frontBrowserTab();
+    const reader = (mac && mac.frontBrowserTab) ? mac.frontBrowserTab : (win && win.frontBrowserTab ? win.frontBrowserTab : null);
+    if (reader) {
+      const tab = await reader();
       if (tab && tab.url) {
         const positionSec = Math.max(0, Math.floor(Number(tab.positionSec) || 0));
         return {
@@ -144,8 +146,14 @@ class HandoffAdapter extends Adapter {
         };
       }
     }
-    if (mac && mac.readClip) {
-      const clip = String((await mac.readClip()) || '').trim();
+    const clipAdapter = this.hub && this.hub.adapter ? this.hub.adapter('clip') : null;
+    const cachedClip = String((clipAdapter && (clipAdapter.lastText || clipAdapter.last || (clipAdapter.cur && clipAdapter.cur.text))) || '').trim();
+    if (/^https?:\/\//i.test(cachedClip)) {
+      return { url: cachedClip, rawUrl: cachedClip, title: '来自电脑剪贴板', positionSec: 0, positionText: '' };
+    }
+    const clipReader = (mac && mac.readClip) ? mac.readClip : (win && win.readClip ? win.readClip : null);
+    if (clipReader) {
+      const clip = String((await clipReader().catch(() => '')) || '').trim();
       if (/^https?:\/\//i.test(clip)) return { url: clip, rawUrl: clip, title: '来自电脑剪贴板', positionSec: 0, positionText: '' };
     }
     return null;
@@ -195,9 +203,10 @@ class HandoffAdapter extends Adapter {
 
   async readClipboardUrl() {
     const clip = this.hub.adapter('clip');
+    const clipReader = (mac && mac.readClip) ? mac.readClip : (win && win.readClip ? win.readClip : null);
     const candidates = [
       clip && (clip.lastText || clip.last || (clip.cur && clip.cur.text)),
-      mac && mac.readClip ? await mac.readClip().catch(() => '') : '',
+      clipReader ? await clipReader().catch(() => '') : '',
     ];
     for (const raw of candidates) {
       const m = String(raw || '').match(/https?:\/\/[^\s"'<>]+/i);
@@ -315,7 +324,8 @@ class HandoffAdapter extends Adapter {
     if (!targetUrl) throw new Error('未在手机浏览器、正在看的视频或跨端剪贴板中找到可接力内容');
     if (mac && mac.openFront) mac.openFront(targetUrl);
     else if (mac && mac.open) mac.open(targetUrl);
-    else if (process.platform === 'win32') require('child_process').spawn('cmd', ['/c', 'start', '', targetUrl], { detached: true, stdio: 'ignore' }).unref();
+    else if (win && win.openFront) win.openFront(targetUrl);
+    else if (process.platform === 'win32') require('child_process').spawn('rundll32.exe', ['url.dll,FileProtocolHandler', targetUrl], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     const tsTag = positionSec > 0 ? `（${formatTime(positionSec)}）` : '';
     this.pushHist({ dir: 'to_pc', device: dev || null, url: targetUrl, title, positionSec, source });
     return {

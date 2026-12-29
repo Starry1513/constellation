@@ -86,3 +86,75 @@ test('IslandAdapter.parseForegroundPkg 与 control 支持 Handoff 与单应用�
   assert.equal(handoffCalled.dir, 'to_pc');
   assert.match(rToPc.toast, /已在电脑打开/);
 });
+
+test('IslandAdapter.mirror_app 优先真前台 App 而非后台音乐，跳过桌面/锁屏并回退最近应用', async () => {
+  // 1. 过滤桌面与系统界面，从 dumpsys activity activities 兜底读取前台
+  assert.equal(
+    IslandAdapter.parseForegroundPkg(
+      '  mCurrentFocus=Window{d97c075 u0 NotificationShade}\n  mFocusedApp=null',
+      '  ResumedActivity: ActivityRecord{1 u0 com.android.launcher/.Launcher t2}'
+    ),
+    null
+  );
+  assert.equal(
+    IslandAdapter.parseForegroundPkg(
+      '  mCurrentFocus=Window{d97c075 u0 NotificationShade}\n  mFocusedApp=null',
+      '  topResumedActivity=ActivityRecord{1 u0 com.tencent.mm/.ui.LauncherUI t9}'
+    ),
+    'com.tencent.mm'
+  );
+  assert.equal(
+    IslandAdapter.parseRecentPkg(
+      '  * Recent #0: Task{1 #2 I=com.android.launcher/.Launcher}\n  * Recent #1: Task{2 #3 I=com.starry.link/.android.ClipReadActivity}\n    realActivity={com.tencent.mm/com.tencent.mm.ui.LauncherUI}'
+    ),
+    'com.tencent.mm'
+  );
+
+  // 2. 后台正在播群星音乐，但前台是小红书 → mirror_app 必须单窗打开小红书，而非群星音乐
+  const island = new IslandAdapter();
+  let mirrored = null;
+  let shellOut = [
+    '  package=com.starry.music',
+    '  state=PlaybackState {state=PLAYING, position=61000, speed=1.0}',
+    '  description=归期, 钱润玉, null',
+    '@@VOL@@',
+    'volume is 90 in range [0..160]',
+    '@@FG@@',
+    '  mCurrentFocus=Window{1 u0 com.xingin.xhs/com.xingin.xhs.index.v2.IndexActivityV2}',
+    '@@ACT@@',
+    '@@REC@@',
+    '  realActivity={com.tencent.mm/com.tencent.mm.ui.LauncherUI}',
+  ].join('\n');
+  const mockAdb = {
+    serial: { x9: '192.168.101.88:34911' },
+    adb: async () => ({ code: 0, out: shellOut }),
+    actions: () => ({
+      mirrorApp: async (args) => { mirrored = args; return `已为 ${args.name} 打开独立窗口`; },
+    }),
+  };
+  island.hub = {
+    cfg: { devices: [{ id: 'x9', name: 'OPPO Find X9 Ultra' }] },
+    adapter: (name) => (name === 'adb' ? mockAdb : null),
+  };
+
+  await island.control({ device: 'x9', cmd: 'mirror_app' });
+  assert.deepEqual(mirrored, { device: 'x9', pkg: 'com.xingin.xhs', name: '小红书' });
+
+  // 3. 锁屏/桌面且无播放中媒体 → 回退最近使用的用户 App（跳过 com.android.launcher 与 ClipReadActivity）
+  mirrored = null;
+  shellOut = [
+    '@@VOL@@',
+    'volume is 90 in range [0..160]',
+    '@@FG@@',
+    '  mCurrentFocus=Window{d97c075 u0 NotificationShade}',
+    '  mFocusedApp=null',
+    '@@ACT@@',
+    '  ResumedActivity: ActivityRecord{1 u0 com.android.launcher/.Launcher t2}',
+    '@@REC@@',
+    '  * Recent #0: Task{1 #2 I=com.android.launcher/.Launcher}',
+    '  * Recent #1: Task{2 #3 I=com.starry.link/.android.ClipReadActivity}',
+    '    realActivity={com.tencent.mm/com.tencent.mm.ui.LauncherUI}',
+  ].join('\n');
+  await island.control({ device: 'x9', cmd: 'mirror_app', pkg: 'com.android.launcher' });
+  assert.deepEqual(mirrored, { device: 'x9', pkg: 'com.tencent.mm', name: '微信' });
+});

@@ -20,10 +20,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
+import hmac
 import json
 import os
 import platform
+import secrets
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -32,7 +35,10 @@ from pathlib import Path
 
 COMPANY_ID = 0xFFFF
 MAGIC = b"STAR"
+MAGIC_V2 = b"S2"
 VERSION = 1
+PACKET_V2_LEN = 24
+ROTATE_SEC = 60
 MAX_NAME_BYTES = 12
 GONE_SEC = 15 * 60
 TYPE_LABEL = {0: "设备", 1: "手机", 2: "平板", 3: "电脑", 4: "Mac", 5: "手表", 6: "车机"}
@@ -67,6 +73,99 @@ def decode(data: bytes):
     pid = data[6:10].hex()
     name = data[10:].decode("utf-8", "replace").strip() or f"星 {pid[:4]}"
     return {"type": data[5], "id": pid, "name": name}
+
+
+# ---------- v2 加密协议（与 lib/ble-crypto.js / Shine.java / main.swift 字节级一致） ----------
+
+def derive_keys_v2(secret: str):
+    if not secret:
+        return None
+    psk = hashlib.sha256(("starry-ble-v2:" + secret).encode("utf-8")).digest()
+    enc_key = hmac.new(psk, b"enc", hashlib.sha256).digest()
+    mac_key = hmac.new(psk, b"mac", hashlib.sha256).digest()
+    return enc_key, mac_key
+
+
+def encode_v2(secret: str, ip: str, port: int, id2: bytes, nonce: bytes | None = None) -> bytes:
+    keys = derive_keys_v2(secret)
+    if not keys:
+        raise ValueError("missing secret")
+    enc_key, mac_key = keys
+    ip_bytes = socket.inet_aton(ip)
+    if ip_bytes == b"\x00\x00\x00\x00":
+        raise ValueError("invalid ip")
+    if port <= 0 or port > 65535:
+        raise ValueError("invalid port")
+    if len(id2) < 2:
+        raise ValueError("id2 must be >= 2 bytes")
+    n = nonce if nonce is not None else secrets.token_bytes(8)
+    if len(n) != 8:
+        raise ValueError("nonce must be 8 bytes")
+    plain = ip_bytes + struct.pack("!H", port) + id2[:2]
+    ks = hmac.new(enc_key, n, hashlib.sha256).digest()[:8]
+    ct = bytes(a ^ b for a, b in zip(plain, ks))
+    body = MAGIC_V2 + n + ct
+    tag = hmac.new(mac_key, body, hashlib.sha256).digest()[:6]
+    return body + tag
+
+
+def decode_v2(secret: str, data: bytes):
+    keys = derive_keys_v2(secret)
+    if not keys or not data or len(data) != PACKET_V2_LEN or data[:2] != MAGIC_V2:
+        return None
+    enc_key, mac_key = keys
+    body = data[:18]
+    tag = data[18:24]
+    expected = hmac.new(mac_key, body, hashlib.sha256).digest()[:6]
+    if not hmac.compare_digest(tag, expected):
+        return None
+    nonce = data[2:10]
+    ct = data[10:18]
+    ks = hmac.new(enc_key, nonce, hashlib.sha256).digest()[:8]
+    plain = bytes(a ^ b for a, b in zip(ct, ks))
+    ip = socket.inet_ntoa(plain[:4])
+    port = struct.unpack("!H", plain[4:6])[0]
+    sid = plain[6:8].hex()
+    if port == 0 or ip == "0.0.0.0":
+        return None
+    return {"version": 2, "ip": ip, "port": port, "id": sid}
+
+
+def pick_lan_ip() -> str | None:
+    """获取本机优先用于局域网直连的 IPv4（跳过回环、169.254 与 Tailscale 100.64-127）"""
+    cands: list[str] = []
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(("8.8.8.8", 80))
+            cands.append(s.getsockname()[0])
+        finally:
+            s.close()
+    except Exception:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if ip not in cands:
+                cands.append(ip)
+    except Exception:
+        pass
+
+    def is_private(ip: str) -> bool:
+        p = [int(x) for x in ip.split(".")]
+        return p[0] == 10 or (p[0] == 192 and p[1] == 168) or (p[0] == 172 and 16 <= p[1] <= 31)
+
+    def is_skip(ip: str) -> bool:
+        p = [int(x) for x in ip.split(".")]
+        return p[0] == 127 or (p[0] == 169 and p[1] == 254) or (p[0] == 100 and 64 <= p[1] <= 127)
+
+    for ip in cands:
+        if is_private(ip):
+            return ip
+    for ip in cands:
+        if not is_skip(ip):
+            return ip
+    return cands[0] if cands else None
 
 
 # ---------- 通知 ----------
@@ -133,12 +232,18 @@ class WinAdvertiser:
         return {0: "准备", 1: "等待蓝牙", 2: "广播中", 3: "停止中", 4: "已停止", 5: "被系统中止"}.get(
             int(self.publisher.status), str(self.publisher.status))
 
+    def update(self, payload: bytes) -> str:
+        self.stop()
+        self.payload = payload
+        return self.start()
+
     def stop(self) -> None:
         if self.publisher:
             try:
                 self.publisher.stop()
             except Exception:
                 pass
+            self.publisher = None
 
 
 # ---------- 主循环 ----------
@@ -155,31 +260,57 @@ def log_event(ev: dict) -> None:
         pass
 
 
-async def run(name: str, rssi_min: int, quiet: bool) -> None:
+async def run(name: str, rssi_min: int, quiet: bool, secret: str = "", tcp_port: int = 1716) -> None:
     from bleak import BleakScanner
 
     id4 = make_id(f"{socket.gethostname()}-{uuid.getnode():012x}")
     self_id = id4.hex()
-    payload = encode(default_type(), id4, name)
+    self_id2 = id4[:2].hex()
+
+    def build_payload() -> tuple[bytes, str]:
+        if secret and tcp_port > 0:
+            ip = pick_lan_ip()
+            if ip:
+                return encode_v2(secret, ip, tcp_port, id4[:2]), f"v2 加密 ({ip}:{tcp_port})"
+        return encode(default_type(), id4, name), "v1 明文"
+
+    payload, mode_desc = build_payload()
 
     adv = None
     if platform.system() == "Windows":
         adv = WinAdvertiser(payload)
-        print("广播:", adv.start())
+        print(f"广播: {adv.start()} [{mode_desc}]")
     else:
         print("广播: 这个系统暂不支持（Mac 的 CoreBluetooth 不允许自定义厂商数据），只扫描")
 
     peers: dict[str, dict] = {}
+    v2_seen: dict[str, float] = {}
 
     def on_adv(device, ad) -> None:
         data = (ad.manufacturer_data or {}).get(COMPANY_ID)
-        p = decode(bytes(data)) if data else None
-        if not p or p["id"] == self_id:
+        if not data:
             return
+        raw = bytes(data)
         rssi = ad.rssi if ad.rssi is not None else -127
         if rssi < rssi_min:
             return
         now = time.time()
+
+        # 优先解 v2 加密广播包
+        if secret:
+            v2 = decode_v2(secret, raw)
+            if v2 and v2["id"] != self_id2:
+                key = f"{v2['id']}:{v2['ip']}:{v2['port']}"
+                if now - v2_seen.get(key, 0) >= 15:
+                    v2_seen[key] = now
+                    ev = {"ip": v2["ip"], "port": v2["port"], "id": v2["id"], "rssi": rssi}
+                    print("BLE_V2 " + json.dumps(ev, ensure_ascii=False))
+                    log_event({"ts": int(now), "event": "ble_v2", **ev})
+                return
+
+        p = decode(raw)
+        if not p or p["id"] == self_id:
+            return
         old = peers.get(p["id"])
         fresh = old is None or now - old["last"] > GONE_SEC
         p.update(rssi=rssi, last=now, first=now if fresh else old["first"], addr=device.address)
@@ -194,20 +325,27 @@ async def run(name: str, rssi_min: int, quiet: bool) -> None:
 
     scanner = BleakScanner(detection_callback=on_adv)
     await scanner.start()
-    print(f"扫描中… 名字={name} id={self_id} 门槛={rssi_min} dBm，Ctrl+C 退出")
+    print(f"扫描中… 名字={name} id={self_id} 加密={'开' if secret else '关'} 门槛={rssi_min} dBm，Ctrl+C 退出")
     last_adv = None
+    last_rotate = time.time()
     try:
         while True:
             if adv and adv.status() != last_adv:
                 last_adv = adv.status()
                 print("广播状态:", last_adv)
-            await asyncio.sleep(10 if last_adv in (None, "准备", "等待蓝牙") else 60)
+            await asyncio.sleep(10 if last_adv in (None, "准备", "等待蓝牙") else 20)
             now = time.time()
             for pid in [k for k, v in peers.items() if now - v["last"] > GONE_SEC]:
                 log_event({"ts": int(now), "event": "gone", "id": pid, "name": peers[pid]["name"]})
                 del peers[pid]
-            if adv and adv.status() in ("已停止", "被系统中止"):
-                print("广播被中止，重启:", adv.start())
+            # 防追踪：每 60 秒轮换一次动态 Nonce（同时自动刷新变化的局域网 IP）
+            if adv and secret and now - last_rotate >= ROTATE_SEC:
+                last_rotate = now
+                new_payload, _ = build_payload()
+                adv.update(new_payload)
+            elif adv and adv.status() in ("已停止", "被系统中止"):
+                new_payload, _ = build_payload()
+                print("广播被中止，重启:", adv.update(new_payload))
     finally:
         await scanner.stop()
         if adv:
@@ -236,6 +374,10 @@ def main() -> None:
     ap.add_argument("--name", default=os.environ.get("STARRY_NAME") or socket.gethostname(),
                     help="这颗星的名字（最多 12 字节，约 4 个汉字）")
     ap.add_argument("--rssi", type=int, default=-85, help="信号门槛 dBm，默认 -85")
+    ap.add_argument("--tcp-port", type=int, default=int(os.environ.get("STARRY_TCP_PORT") or "1716"),
+                    help="本机星链 TCP 端口（用于 v2 加密广播）")
+    ap.add_argument("--secret", default=os.environ.get("STARRY_BLE_SECRET") or "",
+                    help="共享密钥（建议通过 STARRY_BLE_SECRET 环境变量传入）")
     ap.add_argument("--quiet", action="store_true", help="不弹通知，只记录")
     a = ap.parse_args()
     if sys.platform == "win32":
@@ -244,7 +386,7 @@ def main() -> None:
         except Exception:
             pass
     try:
-        asyncio.run(run(a.name, a.rssi, a.quiet))
+        asyncio.run(run(a.name, a.rssi, a.quiet, secret=a.secret, tcp_port=a.tcp_port))
     except KeyboardInterrupt:
         pass
 
